@@ -7,6 +7,10 @@ import 'app_theme.dart';
 import 'player_stats_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/tournament_firebase_service.dart';
+import 'services/tournament_sorter.dart';
+import 'widgets/match_filter_dialog.dart';
+import 'widgets/add_set_dialog.dart';
+import 'tournament_settings_screen.dart';
 
 class TournamentScreen extends StatefulWidget {
   const TournamentScreen({super.key});
@@ -19,6 +23,15 @@ class _TournamentScreenState extends State<TournamentScreen> {
   TournamentState? state;
   bool isLoading = true;
   bool isSyncing = false;
+  
+  // Filter state
+  List<String> _filterTeam1 = [];
+  List<String> _filterTeam2 = [];
+  List<String> _filterSittingOut = [];
+  bool _isFilterActive = false;
+  
+  // Scroll controller for auto-scroll to top
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -30,6 +43,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
   void dispose() {
     // Save state on dispose (when leaving screen)
     _saveState();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -40,6 +54,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
       setState(() {
         state = TournamentState.fromJson(jsonDecode(stateStr));
         isLoading = false;
+        
+        // Re-sort schedule on load
+        _resortSchedule();
         
         // Calculate serving order for current match if it doesn't have one
         if (state != null && state!.currentSetIndex >= 0 && state!.currentSetIndex < state!.schedule.length) {
@@ -108,6 +125,166 @@ class _TournamentScreenState extends State<TournamentScreen> {
           player.wins++;
         }
       }
+    }
+  }
+  
+  /// Get 6-player group matchups (0, 1, or 2)
+  List<Map<String, dynamic>> _get6PlayerGroupMatchups(List<String> playerNames, int groupIndex) {
+    final p = playerNames;
+    
+    // Group 0: 15 sets
+    final group0 = [
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[3]], 'sitting': '${p[4]}, ${p[5]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[4], p[5]], 'sitting': '${p[2]}, ${p[3]}'},
+      {'team1': [p[2], p[3]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[3], p[5]], 'sitting': '${p[1]}, ${p[4]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[4]], 'sitting': '${p[3]}, ${p[5]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[0]}, ${p[2]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[4]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[1]}, ${p[5]}'},
+      {'team1': [p[1], p[5]], 'team2': [p[2], p[4]], 'sitting': '${p[0]}, ${p[3]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[1], p[3]], 'sitting': '${p[2]}, ${p[5]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[2], p[5]], 'sitting': '${p[1]}, ${p[3]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[5]], 'sitting': '${p[0]}, ${p[4]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[2]], 'sitting': '${p[3]}, ${p[4]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[1]}, ${p[2]}'},
+      {'team1': [p[1], p[2]], 'team2': [p[3], p[4]], 'sitting': '${p[0]}, ${p[5]}'},
+    ];
+    
+    // Group 1: 15 sets
+    final group1 = [
+      {'team1': [p[0], p[1]], 'team2': [p[3], p[2]], 'sitting': '${p[4]}, ${p[5]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[4], p[5]], 'sitting': '${p[3]}, ${p[2]}'},
+      {'team1': [p[3], p[2]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[2], p[5]], 'sitting': '${p[1]}, ${p[4]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[4]], 'sitting': '${p[2]}, ${p[5]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[5]], 'sitting': '${p[0]}, ${p[3]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[5]], 'sitting': '${p[3]}, ${p[4]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[3], p[4]], 'sitting': '${p[1]}, ${p[5]}'},
+      {'team1': [p[1], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[0]}, ${p[2]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[1], p[2]], 'sitting': '${p[3]}, ${p[5]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[1]}, ${p[2]}'},
+      {'team1': [p[1], p[2]], 'team2': [p[3], p[5]], 'sitting': '${p[0]}, ${p[4]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[3]], 'sitting': '${p[2]}, ${p[4]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[2], p[4]], 'sitting': '${p[1]}, ${p[3]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[0]}, ${p[5]}'},
+    ];
+    
+    // Group 2: 15 sets
+    final group2 = [
+      {'team1': [p[1], p[2]], 'team2': [p[0], p[3]], 'sitting': '${p[4]}, ${p[5]}'},
+      {'team1': [p[1], p[2]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[4], p[5]], 'sitting': '${p[1]}, ${p[2]}'},
+      {'team1': [p[1], p[0]], 'team2': [p[3], p[5]], 'sitting': '${p[2]}, ${p[4]}'},
+      {'team1': [p[1], p[0]], 'team2': [p[2], p[4]], 'sitting': '${p[3]}, ${p[5]}'},
+      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[1]}, ${p[0]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[5]], 'sitting': '${p[0]}, ${p[4]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[0], p[4]], 'sitting': '${p[2]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[0], p[4]], 'sitting': '${p[1]}, ${p[3]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[0]}, ${p[5]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[0], p[5]], 'sitting': '${p[2]}, ${p[3]}'},
+      {'team1': [p[2], p[3]], 'team2': [p[0], p[5]], 'sitting': '${p[1]}, ${p[4]}'},
+      {'team1': [p[1], p[5]], 'team2': [p[2], p[0]], 'sitting': '${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[2]}, ${p[0]}'},
+      {'team1': [p[2], p[0]], 'team2': [p[3], p[4]], 'sitting': '${p[1]}, ${p[5]}'},
+    ];
+    
+    // Return the requested group (cycle through 0, 1, 2)
+    final selectedGroupIndex = groupIndex % 3;
+    if (selectedGroupIndex == 1) return group1;
+    if (selectedGroupIndex == 2) return group2;
+    return group0;
+  }
+  
+  // Ensure there's always a current set (unless all are finished)
+  void _ensureCurrentSet() {
+    if (state == null) return;
+    
+    // Check if there's already a current set
+    final hasCurrentSet = state!.schedule.any((match) => match.status == 'current');
+    
+    if (!hasCurrentSet) {
+      // Find first upcoming set and make it current
+      final firstUpcoming = state!.schedule.firstWhere(
+        (match) => match.status == 'upcoming',
+        orElse: () => state!.schedule.first, // Fallback
+      );
+      
+      if (firstUpcoming.status == 'upcoming') {
+        firstUpcoming.status = 'current';
+      }
+    }
+  }
+  
+  // Re-sort the schedule using the dynamic sorting algorithm
+  void _resortSchedule() {
+    if (state == null) return;
+    
+    // Don't sort if auto-sort is disabled
+    if (!state!.autoSort) return;
+    
+    // Don't sort if filter is active - filter has its own display order
+    if (_isFilterActive) return;
+    
+    // Get current set (if any)
+    PadelMatch? forcedCurrent;
+    for (final match in state!.schedule) {
+      if (match.status == 'current') {
+        forcedCurrent = match;
+        break;
+      }
+    }
+    
+    // Get all players
+    final allPlayers = state!.players.map((p) => p.name).toList();
+    
+    // Run sorting algorithm
+    try {
+      final sortedSchedule = TournamentSorter.sortSchedule(
+        allSets: state!.schedule,
+        allPlayers: allPlayers,
+        forcedCurrentSet: forcedCurrent,
+      );
+      
+      // Update schedule with sorted version
+      state!.schedule = sortedSchedule;
+      
+      // Ensure current set is still properly set
+      _ensureCurrentSet();
+    } catch (e) {
+      print('⚠️ Error sorting schedule: $e');
+      // Continue without sorting rather than crashing
+    }
+  }
+  
+  // Scroll to top and show message
+  void _scrollToTopWithMessage(String message) {
+    // Scroll to top
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+    
+    // Show message at top
+    if (mounted) {
+      final screenHeight = MediaQuery.of(context).size.height;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.only(
+            top: 80, // Below AppBar
+            left: 16,
+            right: 16,
+            bottom: screenHeight - 160, // Near top
+          ),
+          backgroundColor: AppTheme.primaryTeal,
+        ),
+      );
     }
   }
 
@@ -342,6 +519,8 @@ class _TournamentScreenState extends State<TournamentScreen> {
       
       if (gamesCount == null) return; // User cancelled
       
+      final wasCurrentSet = match.status == 'current';
+      
       setState(() {
         match.gamesCount = gamesCount;
         match.status = 'done';
@@ -366,26 +545,65 @@ class _TournamentScreenState extends State<TournamentScreen> {
         
         _updatePlayerWins();
         _updateCurrentSet();
+        
+        // Re-sort schedule after completing a set
+        _resortSchedule();
+        
+        // If this was the current set, scroll to top and show new current
+        if (wasCurrentSet) {
+          final newCurrent = state!.schedule.firstWhere(
+            (m) => m.status == 'current',
+            orElse: () => match,
+          );
+          
+          if (newCurrent != match) {
+            _scrollToTopWithMessage('Set completed! Now playing: ${newCurrent.team1.join(" & ")} vs ${newCurrent.team2.join(" & ")}');
+          }
+        }
       });
     } else {
       setState(() {
         switch (action) {
           case 'skip':
+            final wasCurrentSet = match.status == 'current';
             match.status = 'skipped';
-            if (index == state!.currentSetIndex) {
+            
+            if (wasCurrentSet) {
               _updateCurrentSet();
+              
+              // Re-sort schedule after skipping
+              _resortSchedule();
+              
+              // Find the new current set
+              final newCurrent = state!.schedule.firstWhere(
+                (m) => m.status == 'current',
+                orElse: () => match,
+              );
+              
+              if (newCurrent != match) {
+                _scrollToTopWithMessage('Set skipped. Now playing: ${newCurrent.team1.join(" & ")} vs ${newCurrent.team2.join(" & ")}');
+              }
             }
             break;
 
           case 'play':
-            if (state!.currentSetIndex != -1 && state!.currentSetIndex < state!.schedule.length) {
-              state!.schedule[state!.currentSetIndex].status = 'upcoming';
+            // Set old current to upcoming
+            for (var m in state!.schedule) {
+              if (m.status == 'current') {
+                m.status = 'upcoming';
+              }
             }
             match.status = 'current';
             state!.currentSetIndex = index;
             
             // Calculate serving order for this match
             match.servingOrder = _calculateServingOrder(match);
+            
+            // Re-sort schedule after changing current set
+            _resortSchedule();
+            
+            // Scroll to top and show message
+            _scrollToTopWithMessage('Now playing: ${match.team1.join(" & ")} vs ${match.team2.join(" & ")}');
             break;
 
         case 'start-edit':
@@ -514,12 +732,12 @@ class _TournamentScreenState extends State<TournamentScreen> {
                                   color: AppTheme.textSecondary.withOpacity(0.3),
                                 ),
                                 const SizedBox(width: AppTheme.spacingSmall),
-                                Icon(
+                                const Icon(
                                   Icons.sports_tennis,
-                                  size: 14,
+                                  size: AppTheme.fontSizeMedium,
                                   color: AppTheme.primaryTeal,
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: AppTheme.spacingXSmall),
                                 Text(
                                   '${servingCounts[player.name] ?? 0} Serves',
                                   style: AppTheme.smallText.copyWith(
@@ -531,9 +749,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
                           ],
                         ),
                       ),
-                      Icon(
+                      const Icon(
                         Icons.arrow_forward_ios,
-                        size: 16,
+                        size: AppTheme.fontSizeBody,
                         color: AppTheme.textSecondary,
                       ),
                     ],
@@ -599,20 +817,56 @@ class _TournamentScreenState extends State<TournamentScreen> {
       setState(() {
         final currentMaxIndex = state!.schedule.map((m) => m.originalIndex).reduce((a, b) => a > b ? a : b);
         
-        // Create copies of all existing matches with new indices
+        // Check if there's a current set before extending
+        final hasCurrentSet = state!.schedule.any((m) => m.status == 'current');
+        
         final newMatches = <PadelMatch>[];
-        for (var i = 0; i < originalSetCount; i++) {
-          final originalMatch = state!.schedule[i];
-          newMatches.add(PadelMatch(
-            team1: List<String>.from(originalMatch.team1),
-            team2: List<String>.from(originalMatch.team2),
-            sittingOut: originalMatch.sittingOut,
-            status: 'upcoming',
-            originalIndex: currentMaxIndex + 1 + i,
-          ));
+        
+        // For 6-player tournaments: use next group rotation (15 sets)
+        if (state!.players.length == 6) {
+          // Move to next group
+          state!.currentRotationGroup = (state!.currentRotationGroup + 1) % 3;
+          
+          // Generate new sets from the next group
+          final playerNames = state!.players.map((p) => p.name).toList();
+          final nextGroupSets = _get6PlayerGroupMatchups(playerNames, state!.currentRotationGroup);
+          
+          for (var i = 0; i < nextGroupSets.length; i++) {
+            final matchup = nextGroupSets[i];
+            newMatches.add(PadelMatch(
+              team1: List<String>.from(matchup['team1'] as List),
+              team2: List<String>.from(matchup['team2'] as List),
+              sittingOut: matchup['sitting'] as String,
+              status: (i == 0 && !hasCurrentSet) ? 'current' : 'upcoming',
+              originalIndex: currentMaxIndex + 1 + i,
+            ));
+          }
+        } else {
+          // For other formats: duplicate existing sets
+          for (var i = 0; i < originalSetCount; i++) {
+            final originalMatch = state!.schedule[i];
+            newMatches.add(PadelMatch(
+              team1: List<String>.from(originalMatch.team1),
+              team2: List<String>.from(originalMatch.team2),
+              sittingOut: originalMatch.sittingOut,
+              status: (i == 0 && !hasCurrentSet) ? 'current' : 'upcoming',
+              originalIndex: currentMaxIndex + 1 + i,
+            ));
+          }
         }
         
         state!.schedule.addAll(newMatches);
+        
+        // Re-sort schedule after extending
+        _resortSchedule();
+        
+        // If we set first new match as current, scroll to top and show message
+        if (!hasCurrentSet && newMatches.isNotEmpty) {
+          final groupMsg = state!.players.length == 6 
+            ? ' (Group ${state!.currentRotationGroup + 1})' 
+            : '';
+          _scrollToTopWithMessage('Tournament extended$groupMsg! Now playing: ${newMatches[0].team1.join(" & ")} vs ${newMatches[0].team2.join(" & ")}');
+        }
       });
       
       // Save state (includes history backup)
@@ -733,8 +987,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                 state!.gameCode!,
                 style: AppTheme.heroText.copyWith(
                   color: AppTheme.primaryTeal,
-                  letterSpacing: 8,
-                  fontSize: 32,
+                  letterSpacing: AppTheme.spacingSmall,
                 ),
               ),
             ),
@@ -764,6 +1017,159 @@ class _TournamentScreenState extends State<TournamentScreen> {
     );
   }
 
+  // Add Set methods
+  void _showAddSetDialog() async {
+    // Clear filter before adding new set
+    if (_isFilterActive) {
+      setState(() {
+        _filterTeam1 = [];
+        _filterTeam2 = [];
+        _filterSittingOut = [];
+        _isFilterActive = false;
+      });
+    }
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => AddSetDialog(
+        allPlayers: state!.players.map((p) => p.name).toList(),
+        totalPlayers: state!.players.length,
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        final newMatch = PadelMatch(
+          team1: List<String>.from(result['team1']),
+          team2: List<String>.from(result['team2']),
+          sittingOut: result['sittingOut'],
+          status: result['makeCurrent'] ? 'current' : 'upcoming',
+          originalIndex: state!.schedule.length,
+        );
+
+        // If making current, set all other matches to upcoming
+        if (result['makeCurrent']) {
+          for (var match in state!.schedule) {
+            if (match.status == 'current') {
+              match.status = 'upcoming';
+            }
+          }
+        }
+
+        state!.schedule.add(newMatch);
+        
+        // Re-sort schedule after adding new set
+        _resortSchedule();
+        
+        if (result['makeCurrent']) {
+          // Scroll to top and show message
+          _scrollToTopWithMessage('New set added and set as current!');
+        }
+        
+        _saveState();
+      });
+    }
+  }
+
+  // Filter methods
+  void _showFilterDialog() async {
+    final result = await showDialog<Map<String, List<String>>>(
+      context: context,
+      builder: (context) => MatchFilterDialog(
+        allPlayers: state!.players.map((p) => p.name).toList(),
+        totalPlayers: state!.players.length,
+        initialTeam1: _filterTeam1,
+        initialTeam2: _filterTeam2,
+        initialSittingOut: _filterSittingOut,
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _filterTeam1 = result['team1'] ?? [];
+        _filterTeam2 = result['team2'] ?? [];
+        _filterSittingOut = result['sittingOut'] ?? [];
+        _isFilterActive = _filterTeam1.isNotEmpty ||
+            _filterTeam2.isNotEmpty ||
+            _filterSittingOut.isNotEmpty;
+      });
+    }
+  }
+
+  void _clearFilter() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear Filter'),
+        content: const Text('Are you sure you want to clear the current filter?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: AppTheme.primaryButton(),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() {
+        _filterTeam1 = [];
+        _filterTeam2 = [];
+        _filterSittingOut = [];
+        _isFilterActive = false;
+        
+        // Re-sort schedule after clearing filter
+        _resortSchedule();
+      });
+    }
+  }
+
+  bool _matchesFilter(PadelMatch match) {
+    if (!_isFilterActive) return true;
+
+    // Helper to check if a list contains all items from another list (order-independent)
+    bool containsAll(List<String> list, List<String> items) {
+      return items.every((item) => list.contains(item));
+    }
+
+    // Check sitting out filter
+    if (_filterSittingOut.isNotEmpty) {
+      final matchSittingOut = match.sittingOut?.split(',').map((s) => s.trim()).toList() ?? [];
+      if (!containsAll(matchSittingOut, _filterSittingOut)) {
+        return false;
+      }
+    }
+
+    // If only sitting out filter is active, we're done
+    if (_filterTeam1.isEmpty && _filterTeam2.isEmpty) {
+      return true;
+    }
+
+    // Check team filters (order-independent, team1/team2 interchangeable)
+    final hasTeam1Filter = _filterTeam1.isNotEmpty;
+    final hasTeam2Filter = _filterTeam2.isNotEmpty;
+
+    if (hasTeam1Filter && hasTeam2Filter) {
+      // Both teams specified - check both combinations
+      final match1 = containsAll(match.team1, _filterTeam1) && containsAll(match.team2, _filterTeam2);
+      final match2 = containsAll(match.team1, _filterTeam2) && containsAll(match.team2, _filterTeam1);
+      return match1 || match2;
+    } else if (hasTeam1Filter) {
+      // Only team1 filter - check if either team contains these players
+      return containsAll(match.team1, _filterTeam1) || containsAll(match.team2, _filterTeam1);
+    } else if (hasTeam2Filter) {
+      // Only team2 filter - check if either team contains these players
+      return containsAll(match.team1, _filterTeam2) || containsAll(match.team2, _filterTeam2);
+    }
+
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -782,10 +1188,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Tournament Schedule'),
             if (isSyncing) ...[
-              const SizedBox(width: 12),
               const SizedBox(
                 width: 16,
                 height: 16,
@@ -794,15 +1199,56 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
                 ),
               ),
+              const SizedBox(width: 8),
             ],
+            if (_isFilterActive)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryTeal,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'FILTERED',
+                  style: AppTheme.smallText.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textLight,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TournamentSettingsScreen(
+                    state: state!,
+                    onAutoSortChanged: (value) async {
+                      setState(() {
+                        state!.autoSort = value;
+                      });
+                      await _saveState();
+                    },
+                  ),
+                ),
+              );
+            },
+            tooltip: 'Tournament Settings',
+          ),
           if (state!.gameCode != null) ...[
             if (!isSyncing)
-              const Padding(
-                padding: EdgeInsets.only(right: 8),
-                child: Icon(Icons.cloud_done, color: Colors.white70, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(right: AppTheme.spacingSmall),
+                child: Icon(
+                  Icons.cloud_done,
+                  color: AppTheme.textLight.withOpacity(0.7),
+                  size: AppTheme.iconSizeSmall,
+                ),
               ),
             IconButton(
               icon: const Icon(Icons.share),
@@ -812,33 +1258,55 @@ class _TournamentScreenState extends State<TournamentScreen> {
           ],
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppTheme.spacingMedium),
-            child: Text(
-              '${state!.players.length} Players · ${state!.schedule.length} Total Sets',
-              style: AppTheme.bodyTextSecondary,
-            ),
-          ),
-          Expanded(
-            child: Builder(
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppTheme.spacingMedium),
+                child: Builder(
+                  builder: (context) {
+                    // Calculate remaining sets
+                    final remainingSets = state!.schedule.where((m) => m.status == 'upcoming' || m.status == 'current').length;
+                    
+                    // Calculate filtered count if filter is active
+                    final filteredCount = _isFilterActive
+                        ? state!.schedule.where((m) => _matchesFilter(m)).length
+                        : state!.schedule.length;
+                    
+                    return Text(
+                      _isFilterActive
+                          ? '$filteredCount Sets (filtered)'
+                          : '${state!.schedule.length} Total Sets ($remainingSets remaining)',
+                      style: AppTheme.bodyTextSecondary,
+                      textAlign: TextAlign.center,
+                    );
+                  },
+                ),
+              ),
+              Expanded(
+                child: Builder(
               builder: (context) {
-                // Sort matches: done/skipped first, then current, then upcoming
-                // But maintain within each group their original order
-                final sortedMatches = List<MapEntry<int, PadelMatch>>.from(
-                  state!.schedule.asMap().entries,
-                );
+                // Apply filter first
+                final filteredMatches = state!.schedule.asMap().entries
+                    .where((entry) => _matchesFilter(entry.value))
+                    .toList();
+                
+                // Sort matches: current (top), upcoming, skipped, finished (bottom)
+                // Within each group, maintain sorted algorithm order (schedule index)
+                final sortedMatches = List<MapEntry<int, PadelMatch>>.from(filteredMatches);
                 
                 sortedMatches.sort((a, b) {
                   final aMatch = a.value;
                   final bMatch = b.value;
                   
-                  // Priority: done/skipped (2) > upcoming/current (0)
-                  // Don't separate current from upcoming - only move completed to top
+                  // Priority: current (4) > upcoming (3) > skipped (2) > done (1)
                   int getPriority(String status) {
-                    if (status == 'done' || status == 'skipped') return 2;
-                    return 0; // Both current and upcoming stay in original order
+                    if (status == 'current') return 4;
+                    if (status == 'upcoming') return 3;
+                    if (status == 'skipped') return 2;
+                    if (status == 'done') return 1;
+                    return 0;
                   }
                   
                   final aPriority = getPriority(aMatch.status);
@@ -848,16 +1316,54 @@ class _TournamentScreenState extends State<TournamentScreen> {
                     return bPriority.compareTo(aPriority); // Higher priority first
                   }
                   
-                  // Within same priority, maintain original order
-                  return aMatch.originalIndex.compareTo(bMatch.originalIndex);
+                  // Within same priority, maintain schedule order (from sorting algorithm)
+                  return a.key.compareTo(b.key); // Use schedule index, not originalIndex
                 });
                 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(AppTheme.spacingMedium),
-                  itemCount: sortedMatches.length,
-                  itemBuilder: (context, displayIndex) {
-                    final originalIndex = sortedMatches[displayIndex].key;
-                    return _buildMatchCard(originalIndex);
+                // Show message if no matches after filtering
+                if (sortedMatches.isEmpty && _isFilterActive) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.filter_alt_off,
+                          size: 64, // Large icon for empty state
+                          color: AppTheme.textSecondary,
+                        ),
+                        const SizedBox(height: AppTheme.spacingMedium),
+                        Text(
+                          'No sets match the current filter',
+                          style: AppTheme.bodyText.copyWith(
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.spacingSmall),
+                        ElevatedButton(
+                          onPressed: _clearFilter,
+                          style: AppTheme.primaryButton(),
+                          child: const Text('Clear Filter'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: EdgeInsets.all(
+                        constraints.maxWidth < 400 
+                          ? AppTheme.spacingSmall 
+                          : AppTheme.spacingMedium
+                      ),
+                      itemCount: sortedMatches.length,
+                      itemBuilder: (context, displayIndex) {
+                        final originalIndex = sortedMatches[displayIndex].key;
+                        return _buildMatchCard(originalIndex);
+                      },
+                    );
                   },
                 );
               },
@@ -865,38 +1371,77 @@ class _TournamentScreenState extends State<TournamentScreen> {
           ),
           Padding(
             padding: const EdgeInsets.all(AppTheme.spacingMedium),
-            child: Row(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _showRankings,
+                        style: AppTheme.secondaryButton(),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Rankings'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.spacingSmall),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _confirmExtendTournament,
+                        style: AppTheme.primaryButton(),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Extend'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.spacingSmall),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _confirmEndTournament,
+                        style: AppTheme.dangerButton(),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('End'),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+            ],
+          ),
+          // Floating Action Buttons positioned above bottom bar on the right
+          Positioned(
+            right: 16,
+            bottom: 96, // Above the bottom button bar with more spacing
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _showRankings,
-                    style: AppTheme.secondaryButton(),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Rankings'),
-                    ),
+                // Add Set button
+                FloatingActionButton(
+                  heroTag: 'addSet',
+                  onPressed: _showAddSetDialog,
+                  backgroundColor: AppTheme.primaryTeal,
+                  tooltip: 'Add new set',
+                  child: const Icon(
+                    Icons.add,
+                    color: AppTheme.textLight,
                   ),
                 ),
-                const SizedBox(width: AppTheme.spacingSmall),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _confirmExtendTournament,
-                    style: AppTheme.primaryButton(),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Extend'),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppTheme.spacingSmall),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _confirmEndTournament,
-                    style: AppTheme.dangerButton(),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('End'),
-                    ),
+                const SizedBox(height: AppTheme.spacingMedium),
+                // Filter button
+                FloatingActionButton(
+                  heroTag: 'filter',
+                  onPressed: _isFilterActive ? _clearFilter : _showFilterDialog,
+                  backgroundColor: _isFilterActive ? AppTheme.errorRed : AppTheme.warningAmber,
+                  tooltip: _isFilterActive ? 'Clear filter' : 'Filter sets',
+                  child: Icon(
+                    _isFilterActive ? Icons.close : Icons.filter_alt,
+                    color: AppTheme.textLight,
                   ),
                 ),
               ],
@@ -924,7 +1469,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       actionButtons = [
         const SizedBox(height: AppTheme.spacingMedium),
         SizedBox(
-          height: 52,
+          height: AppTheme.buttonHeightStandard,
           child: Row(
             children: [
               Expanded(
@@ -974,7 +1519,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                   border: Border.all(
                     color: AppTheme.primaryTeal.withOpacity(0.3),
-                    width: 1,
+                    width: AppTheme.borderWidthThin,
                   ),
                 ),
                 child: DropdownButton<int>(
@@ -1048,7 +1593,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
           actionButtons = [
             const SizedBox(height: AppTheme.spacingMedium),
             SizedBox(
-              height: 52,
+              height: AppTheme.buttonHeightStandard,
               child: Row(
                 children: [
                   Expanded(
@@ -1057,7 +1602,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                       onPressed: () => _handleMatchAction(index, 'win', team: 1),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.team1Bg,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.textLight,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                         ),
@@ -1087,7 +1632,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                       onPressed: () => _handleMatchAction(index, 'win', team: 2),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.team2Bg,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.textLight,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                         ),
@@ -1112,7 +1657,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
             const SizedBox(height: AppTheme.spacingMedium),
             Center(
               child: SizedBox(
-                width: 200,
+                width: AppTheme.buttonWidthNarrow,
                 child: ElevatedButton(
                   onPressed: () => _handleMatchAction(index, 'play'),
                   style: AppTheme.primaryButton(fontSize: AppTheme.fontSizeMedium),
@@ -1130,7 +1675,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
             const SizedBox(height: AppTheme.spacingMedium),
             Center(
               child: SizedBox(
-                width: 200,
+                width: AppTheme.buttonWidthNarrow,
                 child: ElevatedButton(
                   onPressed: () => _handleMatchAction(index, 'play'),
                   style: AppTheme.secondaryButton(fontSize: AppTheme.fontSizeMedium),
@@ -1200,7 +1745,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                       border: match.status == 'done' && match.winner == 1
                           ? Border.all(
                               color: AppTheme.successGreen,
-                              width: 3,
+                              width: AppTheme.borderWidthThick,
                             )
                           : null,
                     ),
@@ -1248,7 +1793,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                       border: match.status == 'done' && match.winner == 2
                           ? Border.all(
                               color: AppTheme.successGreen,
-                              width: 3,
+                              width: AppTheme.borderWidthThick,
                             )
                           : null,
                     ),
@@ -1291,7 +1836,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
                   border: Border.all(
                     color: AppTheme.primaryTeal.withOpacity(0.3),
-                    width: 1,
+                    width: AppTheme.borderWidthThin,
                   ),
                 ),
                 child: Row(
@@ -1299,7 +1844,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   children: [
                     const Icon(
                       Icons.sports_tennis,
-                      size: 16,
+                      size: AppTheme.fontSizeBody,
                       color: AppTheme.primaryTeal,
                     ),
                     const SizedBox(width: AppTheme.spacingXSmall),
@@ -1322,20 +1867,25 @@ class _TournamentScreenState extends State<TournamentScreen> {
   }
 
   Widget _buildStatusChip(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.spacingSmall,
-        vertical: AppTheme.spacingXSmall,
-      ),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
-      ),
-      child: Text(
-        text,
-        style: AppTheme.smallText.copyWith(
-          color: color,
-          fontWeight: FontWeight.bold,
+    return Flexible(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spacingSmall,
+          vertical: AppTheme.spacingXSmall,
+        ),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            style: AppTheme.smallText.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ),
     );

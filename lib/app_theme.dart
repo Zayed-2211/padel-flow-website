@@ -13,6 +13,7 @@ class AppTheme {
   static const Color borderGray = Color(0xFF64748B); // Lighter gray
   static const Color textPrimary = Color(0xFFFFFFFF); // Pure white
   static const Color textSecondary = Color(0xFFCBD5E1); // Brighter gray
+  static const Color textLight = Color(0xFFFFFFFF); // Alias for text on dark backgrounds
   static const Color successGreen = Color(0xFF22C55E); // Brighter green
   static const Color errorRed = Color(0xFFF87171); // Brighter red
   static const Color warningAmber = Color(0xFFFBBF24);
@@ -33,11 +34,17 @@ class AppTheme {
   static const double fontSizeHero = 32.0;
 
   // Spacing
+  static const double spacingTiny = 2.0;
   static const double spacingXSmall = 4.0;
   static const double spacingSmall = 8.0;
   static const double spacingMedium = 16.0;
   static const double spacingLarge = 24.0;
   static const double spacingXLarge = 32.0;
+  
+  // Icon Sizes
+  static const double iconSizeSmall = 20.0;
+  static const double iconSizeMedium = 24.0;
+  static const double iconSizeLarge = 32.0;
 
   // Border Radius - Subtle & Modern
   static const double borderRadiusSmall = 8.0;
@@ -48,6 +55,11 @@ class AppTheme {
   // Border Width
   static const double borderWidthThin = 1.0;
   static const double borderWidthMedium = 2.0;
+  static const double borderWidthThick = 3.0; // For winner highlights
+  
+  // Component Sizes
+  static const double buttonHeightStandard = 52.0; // Standard button height
+  static const double buttonWidthNarrow = 200.0; // Narrow button width
 
   // Button Styles
   static ButtonStyle primaryButton({double? fontSize}) {

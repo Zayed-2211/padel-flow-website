@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+import 'app_theme.dart';
+import 'main.dart';
+
+class TournamentSettingsScreen extends StatefulWidget {
+  final TournamentState state;
+  final Function(bool) onAutoSortChanged;
+
+  const TournamentSettingsScreen({
+    super.key,
+    required this.state,
+    required this.onAutoSortChanged,
+  });
+
+  @override
+  State<TournamentSettingsScreen> createState() => _TournamentSettingsScreenState();
+}
+
+class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
+  late bool autoSort;
+
+  @override
+  void initState() {
+    super.initState();
+    autoSort = widget.state.autoSort;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Tournament Settings'),
+        elevation: 0,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingLarge),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  AppTheme.primaryTeal,
+                  AppTheme.primaryTealDark,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.sports_tennis,
+                  size: AppTheme.iconSizeLarge,
+                  color: AppTheme.textLight,
+                ),
+                const SizedBox(width: AppTheme.spacingMedium),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tournament Settings',
+                        style: AppTheme.titleText.copyWith(
+                          color: AppTheme.textLight,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spacingTiny),
+                      Text(
+                        'Configure tournament behavior',
+                        style: AppTheme.bodyText.copyWith(
+                          color: AppTheme.textLight.withOpacity(0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppTheme.spacingLarge),
+
+          // Schedule Section
+          _buildSectionHeader('Schedule Management'),
+          const SizedBox(height: AppTheme.spacingSmall),
+          
+          Card(
+            color: AppTheme.surfaceDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              side: const BorderSide(color: AppTheme.borderGray, width: 1),
+            ),
+            child: SwitchListTile(
+              title: const Text(
+                'Auto-sort schedule',
+                style: AppTheme.bodyText,
+              ),
+              subtitle: const Text(
+                'Automatically reorder sets for optimal balance when actions are performed',
+                style: AppTheme.smallText,
+              ),
+              value: autoSort,
+              onChanged: (value) {
+                setState(() {
+                  autoSort = value;
+                  widget.onAutoSortChanged(value);
+                });
+                
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      value 
+                        ? 'Auto-sort enabled - schedule will reorder automatically'
+                        : 'Auto-sort disabled - schedule order is fixed',
+                    ),
+                    backgroundColor: AppTheme.successGreen,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+              activeColor: AppTheme.primaryTeal,
+              secondary: Container(
+                padding: const EdgeInsets.all(AppTheme.spacingSmall),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryTeal.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                ),
+                child: const Icon(
+                  Icons.sort,
+                  color: AppTheme.primaryTeal,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: AppTheme.spacingMedium),
+
+          // Info card explaining auto-sort
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingMedium),
+            decoration: BoxDecoration(
+              color: AppTheme.cardDark,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      color: AppTheme.primaryTeal,
+                      size: AppTheme.iconSizeSmall,
+                    ),
+                    const SizedBox(width: AppTheme.spacingSmall),
+                    Text(
+                      'About Auto-Sort',
+                      style: AppTheme.bodyText.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryTeal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingSmall),
+                const Text(
+                  'When enabled, the schedule automatically reorders after each action (complete set, skip, play now, etc.) to maintain optimal balance.',
+                  style: AppTheme.smallText,
+                ),
+                const SizedBox(height: AppTheme.spacingSmall),
+                const Text(
+                  'The algorithm considers:\n'
+                  '• Play count balance\n'
+                  '• Preventing back-to-back teams\n'
+                  '• Sit-out rotation (5-6 players)\n'
+                  '• Rest period fairness',
+                  style: AppTheme.smallText,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppTheme.spacingLarge),
+
+          // Tournament Info Section
+          _buildSectionHeader('Tournament Info'),
+          const SizedBox(height: AppTheme.spacingSmall),
+          
+          _buildInfoCard(
+            icon: Icons.people,
+            title: 'Players',
+            value: '${widget.state.players.length}',
+          ),
+
+          _buildInfoCard(
+            icon: Icons.event,
+            title: 'Total Sets',
+            value: '${widget.state.schedule.length}',
+          ),
+
+          _buildInfoCard(
+            icon: Icons.check_circle,
+            title: 'Completed',
+            value: '${widget.state.schedule.where((s) => s.status == 'done').length}',
+          ),
+
+          if (widget.state.gameCode != null)
+            _buildInfoCard(
+              icon: Icons.qr_code,
+              title: 'Game Code',
+              value: widget.state.gameCode!,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: AppTheme.spacingSmall),
+      child: Text(
+        title,
+        style: AppTheme.labelText.copyWith(
+          color: AppTheme.primaryTeal,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoCard({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
+      color: AppTheme.surfaceDark,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+        side: const BorderSide(color: AppTheme.borderGray, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppTheme.spacingSmall),
+              decoration: BoxDecoration(
+                color: AppTheme.cardDark,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+              ),
+              child: Icon(
+                icon,
+                color: AppTheme.textSecondary,
+                size: AppTheme.iconSizeMedium,
+              ),
+            ),
+            const SizedBox(width: AppTheme.spacingMedium),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTheme.bodyText,
+              ),
+            ),
+            Text(
+              value,
+              style: AppTheme.bodyText.copyWith(
+                color: AppTheme.textSecondary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
