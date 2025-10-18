@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'main.dart';
 import 'app_theme.dart';
 import 'player_stats_screen.dart';
+import 'services/firebase_service.dart';
+import 'services/tournament_firebase_service.dart';
 
 class TournamentScreen extends StatefulWidget {
   const TournamentScreen({super.key});
@@ -15,6 +18,7 @@ class TournamentScreen extends StatefulWidget {
 class _TournamentScreenState extends State<TournamentScreen> {
   TournamentState? state;
   bool isLoading = true;
+  bool isSyncing = false;
 
   @override
   void initState() {
@@ -56,52 +60,37 @@ class _TournamentScreenState extends State<TournamentScreen> {
     if (state != null) {
       final prefs = await SharedPreferences.getInstance();
       
-      // Save active tournament state
+      // Save active tournament state locally
       await prefs.setString('padelTournamentState', jsonEncode(state!.toJson()));
       
-      // Also save to history with updated end time (for backup)
-      await _saveToHistory();
+      // Sync to Firebase if this is an online tournament
+      if (state!.gameCode != null && FirebaseService().isInitialized) {
+        setState(() => isSyncing = true);
+        try {
+          await TournamentFirebaseService().updateTournament(
+            gameCode: state!.gameCode!,
+            tournamentData: state!,
+          );
+          print('✅ Synced to Firebase: ${state!.gameCode}');
+          if (mounted) {
+            setState(() => isSyncing = false);
+          }
+        } catch (e) {
+          print('⚠️ Firebase sync failed: $e');
+          if (mounted) {
+            setState(() => isSyncing = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Sync failed: $e'),
+                backgroundColor: AppTheme.errorRed,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+          // Continue anyway - local save is more important
+        }
+      }
     }
-  }
-  
-  Future<void> _saveToHistory() async {
-    if (state == null) return;
-
-    _updatePlayerWins();
-    state!.players.sort((a, b) => b.wins.compareTo(a.wins));
-
-    // Load history
-    final prefs = await SharedPreferences.getInstance();
-    final historyStr = prefs.getString('padelTournamentsHistory');
-    List<TournamentHistory> history = [];
-    if (historyStr != null) {
-      final historyJson = jsonDecode(historyStr) as List;
-      history = historyJson.map((h) => TournamentHistory.fromJson(h)).toList();
-    }
-
-    // Check if this tournament already exists in history
-    final existingIndex = history.indexWhere((h) => h.date == state!.id);
-    
-    final tournamentHistory = TournamentHistory(
-      date: state!.id ?? DateTime.now().millisecondsSinceEpoch,
-      endDate: DateTime.now().millisecondsSinceEpoch, // Always set current time as end date
-      players: state!.players,
-      schedule: state!.schedule,
-    );
-
-    if (existingIndex != -1) {
-      // Update existing tournament
-      history[existingIndex] = tournamentHistory;
-    } else {
-      // Add new tournament
-      history.add(tournamentHistory);
-    }
-
-    // Save history
-    await prefs.setString(
-      'padelTournamentsHistory',
-      jsonEncode(history.map((h) => h.toJson()).toList()),
-    );
   }
 
   void _updatePlayerWins() {
@@ -280,6 +269,11 @@ class _TournamentScreenState extends State<TournamentScreen> {
   Future<void> _handleMatchAction(int index, String action, {int? team}) async {
     if (state == null) return;
     
+    // If tournament was finished, mark it as active again when any change is made
+    if (state!.isFinished) {
+      state!.isFinished = false;
+    }
+    
     final match = state!.schedule[index];
 
     if (action == 'win') {
@@ -433,7 +427,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     }
     
     // Save state (includes history backup) after every action to prevent data loss
-    _saveState();
+    await _saveState();
   }
 
   void _showRankings() {
@@ -563,6 +557,11 @@ class _TournamentScreenState extends State<TournamentScreen> {
   Future<void> _confirmExtendTournament() async {
     if (state == null) return;
     
+    // If tournament was finished, mark it as active again
+    if (state!.isFinished) {
+      state!.isFinished = false;
+    }
+    
     final originalSetCount = state!.schedule.length;
     
     final confirm = await showDialog<bool>(
@@ -672,32 +671,22 @@ class _TournamentScreenState extends State<TournamentScreen> {
     );
 
     if (confirm == true) {
-      _updatePlayerWins();
-      state!.players.sort((a, b) => b.wins.compareTo(a.wins));
-
-      // Load history
+      // Mark tournament as finished and save to history
+      state!.isFinished = true;
+      
+      // Save to history
       final prefs = await SharedPreferences.getInstance();
       final historyStr = prefs.getString('padelTournamentsHistory');
-      List<TournamentHistory> history = [];
+      List<Map<String, dynamic>> history = [];
       if (historyStr != null) {
         final historyJson = jsonDecode(historyStr) as List;
-        history = historyJson.map((h) => TournamentHistory.fromJson(h)).toList();
+        history = historyJson.map((h) => h as Map<String, dynamic>).toList();
       }
-
-      // Add current tournament with full match history and end time
-      history.add(TournamentHistory(
-        date: state!.id ?? DateTime.now().millisecondsSinceEpoch,
-        endDate: DateTime.now().millisecondsSinceEpoch,
-        players: state!.players,
-        schedule: state!.schedule,
-      ));
-
-      // Save history
-      await prefs.setString(
-        'padelTournamentsHistory',
-        jsonEncode(history.map((h) => h.toJson()).toList()),
-      );
-
+      
+      // Add finished tournament to history
+      history.add(state!.toJson());
+      await prefs.setString('padelTournamentsHistory', jsonEncode(history));
+      
       // Clear active tournament - remove saved state completely
       await prefs.remove('padelTournamentState');
 
@@ -705,6 +694,74 @@ class _TournamentScreenState extends State<TournamentScreen> {
         Navigator.popUntil(context, (route) => route.isFirst);
       }
     }
+  }
+
+  void _showGameCodeDialog(BuildContext context) {
+    if (state?.gameCode == null) return;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Row(
+          children: [
+            Icon(Icons.share, color: AppTheme.primaryTeal),
+            SizedBox(width: 8),
+            Text('Share Tournament', style: AppTheme.titleText),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Share this code with other players to let them join:',
+              style: AppTheme.bodyText,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppTheme.spacingLarge),
+            Container(
+              padding: const EdgeInsets.all(AppTheme.spacingLarge),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceDark,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                border: Border.all(
+                  color: AppTheme.primaryTeal,
+                  width: 2,
+                ),
+              ),
+              child: Text(
+                state!.gameCode!,
+                style: AppTheme.heroText.copyWith(
+                  color: AppTheme.primaryTeal,
+                  letterSpacing: 8,
+                  fontSize: 32,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingLarge),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: state!.gameCode!));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Game code ${state!.gameCode!} copied!'),
+                      backgroundColor: AppTheme.successGreen,
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                  Navigator.pop(context);
+                },
+                icon: const Icon(Icons.copy),
+                label: const Text('Copy Code'),
+                style: AppTheme.primaryButton(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -724,7 +781,36 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tournament Schedule'),
+        title: Row(
+          children: [
+            const Text('Tournament Schedule'),
+            if (isSyncing) ...[
+              const SizedBox(width: 12),
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (state!.gameCode != null) ...[
+            if (!isSyncing)
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Icon(Icons.cloud_done, color: Colors.white70, size: 20),
+              ),
+            IconButton(
+              icon: const Icon(Icons.share),
+              onPressed: () => _showGameCodeDialog(context),
+              tooltip: 'Share game code',
+            ),
+          ],
+        ],
       ),
       body: Column(
         children: [
@@ -976,7 +1062,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
                           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                         ),
                       ),
-                      child: const Text('Team 1 Won', textAlign: TextAlign.center),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Team 1 Won', textAlign: TextAlign.center),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppTheme.spacingSmall),
@@ -1003,7 +1092,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
                           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                         ),
                       ),
-                      child: const Text('Team 2 Won', textAlign: TextAlign.center),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Team 2 Won', textAlign: TextAlign.center),
+                      ),
                     ),
                   ),
                 ],

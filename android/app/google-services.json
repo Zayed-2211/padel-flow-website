@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1047920570933",
+    "project_id": "padel-manager-47248",
+    "storage_bucket": "padel-manager-47248.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1047920570933:android:776ed39106f3003d63777c",
+        "android_client_info": {
+          "package_name": "com.padelmanager.padel_manager"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgMjjKquCRMV59neHYcOuvCfQzK60Amho"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

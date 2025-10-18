@@ -1,13 +1,50 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 import 'app_theme.dart';
+import 'theme_provider.dart';
 import 'tournament_screen.dart';
-import 'history_screen.dart';
+import 'join_tournament_screen.dart';
 import 'continue_tournament_screen.dart';
+import 'services/firebase_service.dart';
+import 'services/tournament_firebase_service.dart';
 
-void main() {
-  runApp(const PadelManagerApp());
+void main() async {
+  // Ensure Flutter bindings are initialized
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Firebase in background (non-blocking)
+  // If Firebase fails, app will work in offline-only mode
+  _initializeFirebaseInBackground();
+  
+  // Initialize theme provider
+  final themeProvider = ThemeProvider();
+  await themeProvider.loadTheme();
+  
+  runApp(
+    ChangeNotifierProvider.value(
+      value: themeProvider,
+      child: const PadelManagerApp(),
+    ),
+  );
+}
+
+/// Initialize Firebase in background without blocking app startup
+void _initializeFirebaseInBackground() async {
+  try {
+    await FirebaseService().initialize().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {
+        print('Firebase initialization timed out - continuing in offline mode');
+      },
+    );
+    print('Firebase initialized successfully');
+  } catch (e) {
+    print('Firebase initialization failed: $e');
+    print('App will work in offline-only mode');
+    // App continues to work without Firebase
+  }
 }
 
 // Models
@@ -83,16 +120,24 @@ class TournamentState {
   List<PadelMatch> schedule;
   int currentSetIndex;
   bool isTournamentActive;
+  bool isFinished; // True if tournament was ended by user
   int? id;
   List<String> servingHistoryOrder; // Order players served (for tiebreaker)
+  String? gameCode; // Firebase game code for sharing
+  bool? allowEditsByJoiners; // Whether others can edit (null for offline tournaments)
+  String? userRole; // User's role: 'Admin', 'Editor', or 'Viewer'
 
   TournamentState({
     this.players = const [],
     this.schedule = const [],
     this.currentSetIndex = -1,
     this.isTournamentActive = false,
+    this.isFinished = false,
     this.id,
     this.servingHistoryOrder = const [],
+    this.gameCode,
+    this.allowEditsByJoiners,
+    this.userRole,
   });
 
   Map<String, dynamic> toJson() => {
@@ -100,8 +145,12 @@ class TournamentState {
         'schedule': schedule.map((s) => s.toJson()).toList(),
         'currentSetIndex': currentSetIndex,
         'isTournamentActive': isTournamentActive,
+        'isFinished': isFinished,
         'id': id,
         'servingHistoryOrder': servingHistoryOrder,
+        'gameCode': gameCode,
+        'allowEditsByJoiners': allowEditsByJoiners,
+        'userRole': userRole,
       };
 
   factory TournamentState.fromJson(Map<String, dynamic> json) =>
@@ -114,45 +163,14 @@ class TournamentState {
             .toList(),
         currentSetIndex: json['currentSetIndex'] ?? -1,
         isTournamentActive: json['isTournamentActive'] ?? false,
+        isFinished: json['isFinished'] ?? false,
         id: json['id'],
         servingHistoryOrder: json['servingHistoryOrder'] != null
             ? List<String>.from(json['servingHistoryOrder'])
             : [],
-      );
-}
-
-class TournamentHistory {
-  int date; // Start date/time
-  int? endDate; // End date/time (null if not finished)
-  List<Player> players;
-  List<PadelMatch> schedule; // Store full match history
-
-  TournamentHistory({
-    required this.date,
-    this.endDate,
-    required this.players,
-    required this.schedule,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'date': date,
-        'endDate': endDate,
-        'players': players.map((p) => p.toJson()).toList(),
-        'schedule': schedule.map((m) => m.toJson()).toList(),
-      };
-
-  factory TournamentHistory.fromJson(Map<String, dynamic> json) =>
-      TournamentHistory(
-        date: json['date'],
-        endDate: json['endDate'],
-        players: (json['players'] as List)
-            .map((p) => Player.fromJson(p))
-            .toList(),
-        schedule: json['schedule'] != null
-            ? (json['schedule'] as List)
-                .map((m) => PadelMatch.fromJson(m))
-                .toList()
-            : [], // Backward compatibility for old history entries
+        gameCode: json['gameCode'],
+        allowEditsByJoiners: json['allowEditsByJoiners'],
+        userRole: json['userRole'],
       );
 }
 
@@ -161,11 +179,48 @@ class PadelManagerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Padel Manager',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme(),
-      home: const HomeScreen(),
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, child) {
+        final config = themeProvider.currentTheme;
+        
+        return MaterialApp(
+          title: 'Padel Manager',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            brightness: config.palette.isDark ? Brightness.dark : Brightness.light,
+            primaryColor: config.palette.primaryColor,
+            scaffoldBackgroundColor: config.palette.backgroundDark,
+            cardColor: config.palette.cardDark,
+            colorScheme: ColorScheme(
+              brightness: config.palette.isDark ? Brightness.dark : Brightness.light,
+              primary: config.palette.primaryColor,
+              onPrimary: Colors.white,
+              secondary: config.palette.secondaryColor,
+              onSecondary: Colors.white,
+              error: config.palette.errorRed,
+              onError: Colors.white,
+              surface: config.palette.surfaceDark,
+              onSurface: config.palette.textPrimary,
+            ),
+            appBarTheme: AppBarTheme(
+              backgroundColor: config.palette.surfaceDark,
+              elevation: 0,
+              titleTextStyle: TextStyle(
+                color: config.palette.textPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+              iconTheme: IconThemeData(color: config.palette.textPrimary),
+            ),
+            textTheme: TextTheme(
+              bodyLarge: TextStyle(color: config.palette.textPrimary),
+              bodyMedium: TextStyle(color: config.palette.textPrimary),
+              titleLarge: TextStyle(color: config.palette.textPrimary),
+            ),
+          ),
+          home: const HomeScreen(),
+        );
+      },
     );
   }
 }
@@ -178,30 +233,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool hasSavedTournament = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkSavedTournament();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Re-check when returning to this screen
-    _checkSavedTournament();
-  }
-
-  Future<void> _checkSavedTournament() async {
-    final prefs = await SharedPreferences.getInstance();
-    final historyStr = prefs.getString('padelTournamentsHistory');
-    
-    // Show continue button if there's any tournament history
-    setState(() {
-      hasSavedTournament = historyStr != null && historyStr.isNotEmpty;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,43 +247,153 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Padel Manager', style: AppTheme.heroText),
+                  const Text(
+                    'Padel Manager',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: AppTheme.spacingXLarge),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const SetupScreen()),
-                      ).then((_) => _checkSavedTournament()),
-                      style: AppTheme.primaryButton(),
-                      child: const Text('Start New Tournament'),
-                    ),
-                  ),
-                  if (hasSavedTournament) ...[
-                    const SizedBox(height: AppTheme.spacingMedium),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppTheme.primaryTeal, Color(0xFF00BFA5)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.primaryTeal.withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton.icon(
                         onPressed: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const ContinueTournamentScreen()),
-                        ).then((_) => _checkSavedTournament()),
-                        style: AppTheme.secondaryButton(),
-                        child: const Text('Continue Tournament'),
+                          MaterialPageRoute(builder: (context) => const SetupScreen()),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_circle_outline, size: 24, color: Colors.white),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Start New Tournament',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                   const SizedBox(height: AppTheme.spacingMedium),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const HistoryScreen()),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF7B1FA2), Color(0xFF9C27B0)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF7B1FA2).withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      style: AppTheme.secondaryButton(),
-                      child: const Text('View History'),
+                      child: ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const JoinTournamentScreen()),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                          ),
+                        ),
+                        icon: const Icon(Icons.group_add, size: 24, color: Colors.white),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Join Tournament',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMedium),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFF6F00), Color(0xFFFF8F00)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFF6F00).withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const ContinueTournamentScreen()),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                          ),
+                        ),
+                        icon: const Icon(Icons.history, size: 24, color: Colors.white),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Tournament History',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -276,6 +417,7 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   int playerCount = 4;
   List<TextEditingController> controllers = [];
+  bool allowEditsByJoiners = true; // Default: Allow others to edit (collaborative mode)
 
   @override
   void initState() {
@@ -333,32 +475,109 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   Future<void> _startTournament() async {
-    // Use entered names, or fallback to "Player X" if empty
-    final playerNames = controllers
-        .asMap()
-        .entries
-        .map((entry) {
-          final text = entry.value.text.trim();
-          return text.isNotEmpty ? text : 'Player ${entry.key + 1}';
-        })
-        .toList();
+    try {
+      print('🎾 Starting tournament creation...');
+      
+      // Use entered names, or fallback to "Player X" if empty
+      final playerNames = controllers
+          .asMap()
+          .entries
+          .map((entry) {
+            final text = entry.value.text.trim();
+            return text.isNotEmpty ? text : 'Player ${entry.key + 1}';
+          })
+          .toList();
 
-    if (playerNames.length < 4 || playerNames.length > 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tournament requires 4-6 players!')),
-      );
-      return;
-    }
+      print('👥 Players: $playerNames');
 
-    final state = _generateTournament(playerNames);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('padelTournamentState', jsonEncode(state.toJson()));
+      if (playerNames.length < 4 || playerNames.length > 6) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tournament requires 4-6 players!')),
+        );
+        return;
+      }
 
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const TournamentScreen()),
-      );
+      print('📋 Generating tournament...');
+      final state = _generateTournament(playerNames);
+      print('✅ Tournament generated with ${state.schedule.length} matches');
+      
+      // Save locally first
+      print('💾 Saving tournament locally...');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('padelTournamentState', jsonEncode(state.toJson()));
+      print('✅ Tournament saved locally');
+
+      // Create tournament in Firebase and get game code (only if Firebase is available)
+      if (FirebaseService().isInitialized) {
+        print('🔥 Firebase available - creating online tournament...');
+        try {
+          final tournamentService = TournamentFirebaseService();
+          final gameCode = await tournamentService.createTournament(
+            tournamentData: state,
+            allowEditsByJoiners: allowEditsByJoiners,
+          );
+          
+          // Store game code, edit permissions, and role in state
+          state.gameCode = gameCode;
+          state.allowEditsByJoiners = allowEditsByJoiners;
+          state.userRole = 'Admin'; // Creator is always Admin
+          await prefs.setString('padelTournamentState', jsonEncode(state.toJson()));
+          
+          print('✅ Tournament created with game code: $gameCode');
+          
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Tournament created! Code: $gameCode'),
+                backgroundColor: AppTheme.successGreen,
+              ),
+            );
+          }
+        } catch (e) {
+          print('❌ Error creating Firebase tournament: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Tournament created locally (offline mode)'),
+                backgroundColor: AppTheme.warningAmber,
+              ),
+            );
+          }
+        }
+      } else {
+        print('📱 Firebase not available - tournament is local-only');
+        state.userRole = 'Admin'; // Offline tournaments: user is Admin
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tournament created (offline mode)'),
+              backgroundColor: AppTheme.warningAmber,
+            ),
+          );
+        }
+      }
+
+      print('🚀 Navigating to tournament screen...');
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const TournamentScreen()),
+        );
+      }
+      print('✅ Navigation complete');
+    } catch (e, stackTrace) {
+      print('💥 CRITICAL ERROR in _startTournament: $e');
+      print('Stack trace: $stackTrace');
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error creating tournament: $e'),
+            backgroundColor: AppTheme.errorRed,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
   }
 
@@ -754,6 +973,26 @@ class _SetupScreenState extends State<SetupScreen> {
                           ),
                         );
                       },
+                    ),
+                    const SizedBox(height: AppTheme.spacingLarge),
+                    // Allow others to edit checkbox
+                    CheckboxListTile(
+                      title: const Text(
+                        'Allow other players to edit this tournament',
+                        style: AppTheme.bodyText,
+                      ),
+                      subtitle: const Text(
+                        'Anyone with the game code can make changes',
+                        style: AppTheme.smallText,
+                      ),
+                      value: allowEditsByJoiners,
+                      onChanged: (value) {
+                        setState(() {
+                          allowEditsByJoiners = value ?? false;
+                        });
+                      },
+                      activeColor: AppTheme.primaryTeal,
+                      checkColor: AppTheme.backgroundDark,
                     ),
                     const SizedBox(height: AppTheme.spacingLarge),
                     Row(

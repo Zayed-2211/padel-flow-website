@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
 /// Unified Design System for Padel Manager App
+/// NOTE: These are static fallback colors (Midnight Teal theme)
+/// For dynamic theming, use Provider<ThemeProvider> in your widgets
 class AppTheme {
-  // Color Palette - Modern & Vibrant
+  // Color Palette - Midnight Teal (Original Theme)
   static const Color primaryTeal = Color(0xFF06B6D4); // Brighter cyan
   static const Color primaryTealDark = Color(0xFF0891B2);
   static const Color backgroundDark = Color(0xFF0F172A);
   static const Color surfaceDark = Color(0xFF1E293B);
   static const Color cardDark = Color(0xFF334155);
   static const Color borderGray = Color(0xFF64748B); // Lighter gray
-  static const Color textPrimary = Color(0xFFF8FAFC);
+  static const Color textPrimary = Color(0xFFFFFFFF); // Pure white
   static const Color textSecondary = Color(0xFFCBD5E1); // Brighter gray
   static const Color successGreen = Color(0xFF22C55E); // Brighter green
   static const Color errorRed = Color(0xFFF87171); // Brighter red
