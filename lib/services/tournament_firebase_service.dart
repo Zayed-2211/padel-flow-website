@@ -6,7 +6,9 @@ import '../main.dart';
 /// Service for managing tournament operations with Firestore
 class TournamentFirebaseService {
   final FirebaseService _firebaseService = FirebaseService();
-  final FirebaseFirestore _firestore = FirebaseService().firestore;
+  
+  /// Get Firestore instance (lazy access)
+  FirebaseFirestore get _firestore => _firebaseService.firestore;
 
   /// Generate a unique 6-character uppercase alphanumeric game code
   Future<String> generateUniqueGameCode() async {

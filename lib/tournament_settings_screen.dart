@@ -5,11 +5,13 @@ import 'main.dart';
 class TournamentSettingsScreen extends StatefulWidget {
   final TournamentState state;
   final Function(bool) onAutoSortChanged;
+  final Function(GameFormat)? onGameFormatChanged;
 
   const TournamentSettingsScreen({
     super.key,
     required this.state,
     required this.onAutoSortChanged,
+    this.onGameFormatChanged,
   });
 
   @override
@@ -131,6 +133,44 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                   color: AppTheme.primaryTeal,
                 ),
               ),
+            ),
+          ),
+
+          const SizedBox(height: AppTheme.spacingMedium),
+
+          // Game Format Setting
+          Card(
+            color: AppTheme.surfaceDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              side: const BorderSide(color: AppTheme.borderGray, width: 1),
+            ),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(AppTheme.spacingSmall),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryTeal.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                ),
+                child: const Icon(
+                  Icons.sports_tennis,
+                  color: AppTheme.primaryTeal,
+                ),
+              ),
+              title: const Text(
+                'Game Format',
+                style: AppTheme.bodyText,
+              ),
+              subtitle: Text(
+                getGameFormatDisplayName(widget.state.gameFormat),
+                style: AppTheme.smallText,
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+                color: AppTheme.textSecondary,
+              ),
+              onTap: () => _showGameFormatDialog(),
             ),
           ),
 
@@ -273,6 +313,60 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showGameFormatDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+        ),
+        title: const Text(
+          'Select Game Format',
+          style: AppTheme.titleText,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: GameFormat.values.map((format) {
+            return RadioListTile<GameFormat>(
+              title: Text(
+                getGameFormatDisplayName(format),
+                style: AppTheme.bodyText,
+              ),
+              value: format,
+              groupValue: widget.state.gameFormat,
+              activeColor: AppTheme.primaryTeal,
+              onChanged: (value) {
+                Navigator.pop(context);
+                if (value != null && widget.onGameFormatChanged != null) {
+                  widget.onGameFormatChanged!(value);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Game format changed to ${getGameFormatDisplayName(value)}',
+                      ),
+                      backgroundColor: AppTheme.successGreen,
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              },
+            );
+          }).toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppTheme.primaryTeal),
+            ),
+          ),
+        ],
       ),
     );
   }

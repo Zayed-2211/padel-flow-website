@@ -145,6 +145,47 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
       state!.userRole = role;
       
       final prefs = await SharedPreferences.getInstance();
+      
+      // Save existing active tournament to history before replacing it
+      final existingStateStr = prefs.getString('padelTournamentState');
+      if (existingStateStr != null) {
+        try {
+          print('📦 Found existing tournament, saving to history before joining new one...');
+          final existingJson = jsonDecode(existingStateStr);
+          final existingTournament = TournamentState.fromJson(existingJson);
+          
+          // Load existing history
+          final historyStr = prefs.getString('padelTournamentsHistory');
+          List<Map<String, dynamic>> history = [];
+          if (historyStr != null) {
+            final historyJson = jsonDecode(historyStr) as List;
+            history = historyJson.map((h) => h as Map<String, dynamic>).toList();
+          }
+          
+          // Add existing tournament to history (avoid duplicates by ID)
+          final existingId = existingTournament.id;
+          if (existingId != null) {
+            // Remove any existing entry with same ID
+            history.removeWhere((item) {
+              try {
+                final t = TournamentState.fromJson(item);
+                return t.id == existingId;
+              } catch (e) {
+                return false;
+              }
+            });
+          }
+          
+          // Add to history
+          history.add(existingTournament.toJson());
+          await prefs.setString('padelTournamentsHistory', jsonEncode(history));
+          print('✅ Existing tournament saved to history');
+        } catch (e) {
+          print('⚠️ Error saving existing tournament to history: $e');
+        }
+      }
+      
+      // Save new joined tournament as active
       await prefs.setString('padelTournamentState', jsonEncode(state!.toJson()));
     } catch (e) {
       print('Error saving to local: $e');
@@ -510,7 +551,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
               children: [
                 Flexible(
                   child: Text(
-                    'Set ${match.originalIndex + 1}',
+                    match.setName ?? 'Set ${match.originalIndex + 1}',
                     style: AppTheme.labelText,
                   ),
                 ),
