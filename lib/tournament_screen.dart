@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
 import 'app_theme.dart';
 import 'player_stats_screen.dart';
@@ -19,10 +21,12 @@ class TournamentScreen extends StatefulWidget {
   State<TournamentScreen> createState() => _TournamentScreenState();
 }
 
-class _TournamentScreenState extends State<TournamentScreen> {
+class _TournamentScreenState extends State<TournamentScreen> with SingleTickerProviderStateMixin {
   TournamentState? state;
   bool isLoading = true;
   bool isSyncing = false;
+  String? _syncError; // Track sync errors
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _firebaseListener;
 
   // Filter state
   List<String> _filterTeam1 = [];
@@ -32,6 +36,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
   // Scroll controller for auto-scroll to top
   final ScrollController _scrollController = ScrollController();
+  
+  // New current set visual effect
+  bool _showNewCurrentSetEffect = false;
 
   @override
   void initState() {
@@ -41,10 +48,28 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
   @override
   void dispose() {
+    // Cancel Firebase listener
+    _firebaseListener?.cancel();
     // Save state on dispose (when leaving screen)
     _saveState();
     _scrollController.dispose();
     super.dispose();
+  }
+  
+  // Trigger visual effect for new current set
+  void _triggerNewCurrentSetEffect() {
+    setState(() {
+      _showNewCurrentSetEffect = true;
+    });
+    
+    // Hide effect after 2 seconds
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _showNewCurrentSetEffect = false;
+        });
+      }
+    });
   }
 
   Future<void> _loadState() async {
@@ -70,10 +95,65 @@ class _TournamentScreenState extends State<TournamentScreen> {
           }
         }
       });
+      
+      // Set up Firebase listener for online tournaments
+      _setupFirebaseListener();
     } else {
       setState(() {
         isLoading = false;
       });
+    }
+  }
+  
+  // Set up real-time Firebase listener
+  void _setupFirebaseListener() {
+    if (state == null || state!.gameCode == null) return;
+    if (!FirebaseService().isInitialized) return;
+    
+    // Cancel existing listener if any
+    _firebaseListener?.cancel();
+    
+    // Listen to tournament changes
+    _firebaseListener = TournamentFirebaseService()
+        .listenToTournament(state!.gameCode!)
+        .listen(
+      (snapshot) {
+        if (!snapshot.exists || !mounted) return;
+        
+        final data = snapshot.data();
+        if (data == null) return;
+        
+        final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
+        if (tournamentData == null) return;
+        
+        // Parse new state from Firebase
+        final newState = TournamentState.fromJson(tournamentData);
+        newState.gameCode = state!.gameCode; // Preserve game code
+        
+        // Update state if different
+        setState(() {
+          state = newState;
+          // Re-sort after receiving updates
+          _resortSchedule();
+        });
+        
+        // Save to local storage
+        _saveStateLocally();
+      },
+      onError: (error) {
+        print('⚠️ Firebase listener error: $error');
+      },
+    );
+  }
+  
+  // Save state locally without syncing to Firebase
+  Future<void> _saveStateLocally() async {
+    if (state != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'padelTournamentState',
+        jsonEncode(state!.toJson()),
+      );
     }
   }
 
@@ -89,7 +169,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
       // Sync to Firebase if this is an online tournament
       if (state!.gameCode != null && FirebaseService().isInitialized) {
-        setState(() => isSyncing = true);
+        setState(() {
+          isSyncing = true;
+          _syncError = null;
+        });
         try {
           await TournamentFirebaseService().updateTournament(
             gameCode: state!.gameCode!,
@@ -97,22 +180,102 @@ class _TournamentScreenState extends State<TournamentScreen> {
           );
           print('✅ Synced to Firebase: ${state!.gameCode}');
           if (mounted) {
-            setState(() => isSyncing = false);
+            setState(() {
+              isSyncing = false;
+              _syncError = null;
+            });
           }
         } catch (e) {
           print('⚠️ Firebase sync failed: $e');
           if (mounted) {
-            setState(() => isSyncing = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Sync failed: $e'),
-                backgroundColor: AppTheme.errorRed,
-                duration: const Duration(seconds: 2),
-              ),
-            );
+            setState(() {
+              isSyncing = false;
+              _syncError = e.toString();
+            });
           }
           // Continue anyway - local save is more important
         }
+      }
+    }
+  }
+  
+  // Manual sync method for cloud icon - syncs both ways
+  Future<void> _manualSync() async {
+    if (state == null || state!.gameCode == null) return;
+    
+    if (!FirebaseService().isInitialized) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Firebase not initialized'),
+          backgroundColor: AppTheme.errorRed,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    
+    setState(() {
+      isSyncing = true;
+      _syncError = null;
+    });
+    
+    try {
+      // First, push local changes to Firebase
+      await TournamentFirebaseService().updateTournament(
+        gameCode: state!.gameCode!,
+        tournamentData: state!,
+      );
+      
+      // Then, pull latest from Firebase to ensure we're in sync
+      final doc = await FirebaseFirestore.instance
+          .collection('tournaments')
+          .doc(state!.gameCode!)
+          .get();
+      
+      if (doc.exists && mounted) {
+        final data = doc.data();
+        if (data != null) {
+          final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
+          if (tournamentData != null) {
+            final newState = TournamentState.fromJson(tournamentData);
+            newState.gameCode = state!.gameCode;
+            
+            setState(() {
+              state = newState;
+              _resortSchedule();
+            });
+            
+            await _saveStateLocally();
+          }
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          isSyncing = false;
+          _syncError = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Synced successfully'),
+            backgroundColor: AppTheme.successGreen,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          isSyncing = false;
+          _syncError = e.toString();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Sync failed: $e'),
+            backgroundColor: AppTheme.errorRed,
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     }
   }
@@ -120,16 +283,26 @@ class _TournamentScreenState extends State<TournamentScreen> {
   void _updatePlayerWins() {
     if (state == null) return;
 
+    // Reset wins and losses
     for (var player in state!.players) {
       player.wins = 0;
+      player.losses = 0;
     }
 
+    // Calculate wins and losses from completed matches
     for (var match in state!.schedule) {
       if (match.status == 'done' && match.winner != null) {
         final winningTeam = match.winner == 1 ? match.team1 : match.team2;
+        final losingTeam = match.winner == 1 ? match.team2 : match.team1;
+        
         for (var playerName in winningTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.wins++;
+        }
+        
+        for (var playerName in losingTeam) {
+          final player = state!.players.firstWhere((p) => p.name == playerName);
+          player.losses++;
         }
       }
     }
@@ -404,6 +577,8 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
       if (firstUpcoming.status == 'upcoming') {
         firstUpcoming.status = 'current';
+        // Trigger visual effect
+        _triggerNewCurrentSetEffect();
       }
     }
   }
@@ -644,6 +819,8 @@ class _TournamentScreenState extends State<TournamentScreen> {
       state!.schedule[nextIndex].servingOrder = _calculateServingOrder(
         state!.schedule[nextIndex],
       );
+      // Trigger visual effect for new current set
+      _triggerNewCurrentSetEffect();
     }
   }
 
@@ -825,6 +1002,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
             // Calculate serving order for this match
             match.servingOrder = _calculateServingOrder(match);
 
+            // Trigger visual effect for new current set
+            _triggerNewCurrentSetEffect();
+
             // Re-sort schedule after changing current set
             _resortSchedule();
 
@@ -953,36 +1133,36 @@ class _TournamentScreenState extends State<TournamentScreen> {
                                 Row(
                                   children: [
                                     Text(
-                                      '${player.wins} Wins',
+                                      '${player.wins}',
                                       style: AppTheme.smallText.copyWith(
                                         color: AppTheme.successGreen,
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                    ),
-                                    const SizedBox(
-                                      width: AppTheme.spacingSmall,
-                                    ),
-                                    Container(
-                                      width: 1,
-                                      height: 12,
-                                      color: AppTheme.textSecondary.withOpacity(
-                                        0.3,
-                                      ),
-                                    ),
-                                    const SizedBox(
-                                      width: AppTheme.spacingSmall,
-                                    ),
-                                    const Icon(
-                                      Icons.sports_tennis,
-                                      size: AppTheme.fontSizeMedium,
-                                      color: AppTheme.primaryTeal,
-                                    ),
-                                    const SizedBox(
-                                      width: AppTheme.spacingXSmall,
                                     ),
                                     Text(
-                                      '${servingCounts[player.name] ?? 0} Serves',
+                                      ' | ',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${player.losses}',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.errorRed,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      ' | ',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${servingCounts[player.name] ?? 0}',
                                       style: AppTheme.smallText.copyWith(
                                         color: AppTheme.primaryTeal,
+                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ],
@@ -1516,15 +1696,27 @@ class _TournamentScreenState extends State<TournamentScreen> {
             tooltip: 'Tournament Settings',
           ),
           if (state!.gameCode != null) ...[
-            if (!isSyncing)
-              Padding(
-                padding: const EdgeInsets.only(right: AppTheme.spacingSmall),
-                child: Icon(
-                  Icons.cloud_done,
-                  color: AppTheme.textLight.withOpacity(0.7),
-                  size: AppTheme.iconSizeSmall,
-                ),
+            // Interactive cloud sync icon
+            IconButton(
+              icon: Icon(
+                isSyncing
+                    ? Icons.cloud_sync
+                    : _syncError != null
+                        ? Icons.cloud_off
+                        : Icons.cloud_done,
+                color: isSyncing
+                    ? AppTheme.primaryTeal
+                    : _syncError != null
+                        ? AppTheme.errorRed
+                        : AppTheme.successGreen,
               ),
+              onPressed: isSyncing ? null : _manualSync,
+              tooltip: isSyncing
+                  ? 'Syncing...'
+                  : _syncError != null
+                      ? 'Sync failed - tap to retry'
+                      : 'Tap to sync/reload',
+            ),
             IconButton(
               icon: const Icon(Icons.share),
               onPressed: () => _showGameCodeDialog(context),
@@ -2011,18 +2203,30 @@ class _TournamentScreenState extends State<TournamentScreen> {
       }
     }
 
-    return Container(
+    // Check if this is the new current set with visual effect
+    // Apply effect to current set (which is always at top after sorting)
+    final bool showEffect = _showNewCurrentSetEffect && match.status == 'current';
+    
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.only(bottom: AppTheme.spacingMedium),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        border:
-            borderColor != null
-                ? Border.all(
-                  color: borderColor,
-                  width: AppTheme.borderWidthMedium,
-                )
-                : null,
+        border: Border.all(
+          color: borderColor,
+          width: AppTheme.borderWidthMedium,
+        ),
+        // Add glowing shadow effect for new current set
+        boxShadow: showEffect
+            ? [
+                BoxShadow(
+                  color: AppTheme.primaryTeal.withOpacity(0.6),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ]
+            : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),

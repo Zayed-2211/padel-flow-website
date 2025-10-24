@@ -222,6 +222,55 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             ),
           ),
 
+          const SizedBox(height: AppTheme.spacingMedium),
+
+          // Info card explaining game format
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingMedium),
+            decoration: BoxDecoration(
+              color: AppTheme.cardDark,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      color: AppTheme.primaryTeal,
+                      size: AppTheme.iconSizeSmall,
+                    ),
+                    const SizedBox(width: AppTheme.spacingSmall),
+                    Text(
+                      'About Game Format',
+                      style: AppTheme.bodyText.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryTeal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingSmall),
+                const Text(
+                  'The game format determines how many games are played in each set and how winners are decided.',
+                  style: AppTheme.smallText,
+                ),
+                const SizedBox(height: AppTheme.spacingSmall),
+                const Text(
+                  'Available formats:\n'
+                  '• Best of 3: First to win 2 games\n'
+                  '• Best of 5: First to win 3 games\n'
+                  '• First to 4: First to win 4 games\n'
+                  '• First to 6: First to win 6 games\n'
+                  '• Mix: Flexible (2-13 games)',
+                  style: AppTheme.smallText,
+                ),
+              ],
+            ),
+          ),
+
           const SizedBox(height: AppTheme.spacingLarge),
 
           // Tournament Info Section
@@ -246,12 +295,29 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             value: '${widget.state.schedule.where((s) => s.status == 'done').length}',
           ),
 
-          if (widget.state.gameCode != null)
+          // Online status
+          _buildInfoCard(
+            icon: widget.state.gameCode != null ? Icons.cloud : Icons.cloud_off,
+            title: 'Tournament Type',
+            value: widget.state.gameCode != null ? 'Online' : 'Offline',
+          ),
+
+          if (widget.state.gameCode != null) ...[
             _buildInfoCard(
               icon: Icons.qr_code,
               title: 'Game Code',
               value: widget.state.gameCode!,
             ),
+            _buildInfoCard(
+              icon: (widget.state.allowEditsByJoiners ?? false)
+                  ? Icons.edit 
+                  : Icons.visibility,
+              title: 'Guest Access',
+              value: (widget.state.allowEditsByJoiners ?? false)
+                  ? 'Editor' 
+                  : 'Viewer',
+            ),
+          ],
         ],
       ),
     );

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
-import 'themes_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -60,23 +59,6 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: AppTheme.spacingLarge),
 
-          // Appearance Section
-          _buildSectionHeader('Appearance'),
-          const SizedBox(height: AppTheme.spacingSmall),
-          
-          _buildSettingCard(
-            context: context,
-            icon: Icons.palette,
-            title: 'Themes',
-            subtitle: 'Customize colors and design',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ThemesScreen()),
-              );
-            },
-          ),
-
           const SizedBox(height: AppTheme.spacingLarge),
 
           // About Section
@@ -108,71 +90,6 @@ class SettingsScreen extends StatelessWidget {
           fontSize: 16,
           fontWeight: FontWeight.bold,
           color: AppTheme.primaryTeal,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingCard({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-      color: AppTheme.surfaceDark,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        side: const BorderSide(color: AppTheme.borderGray, width: 1),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingMedium),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spacingSmall),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryTeal.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppTheme.primaryTeal,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppTheme.spacingMedium),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTheme.bodyText.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: AppTheme.smallText.copyWith(
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                color: AppTheme.textSecondary,
-              ),
-            ],
-          ),
         ),
       ),
     );

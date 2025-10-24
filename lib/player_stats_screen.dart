@@ -123,7 +123,6 @@ class PlayerStatsScreen extends StatelessWidget {
     final setNumber = matchInfo['setNumber'] as int;
     final teammate = matchInfo['teammate'] as String;
     final opponents = matchInfo['opponents'] as List<String>;
-    final servingPlayer = matchInfo['servingPlayer'] as String?;
     final gamesCount = matchInfo['gamesCount'] as int;
     final servingOrder = matchInfo['servingOrder'] as List<String>?;
     

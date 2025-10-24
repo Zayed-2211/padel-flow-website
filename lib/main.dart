@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:provider/provider.dart';
 import 'app_theme.dart';
-import 'theme_provider.dart';
 import 'tournament_screen.dart';
 import 'join_tournament_screen.dart';
 import 'continue_tournament_screen.dart';
@@ -60,16 +58,7 @@ void main() async {
   // If Firebase fails, app will work in offline-only mode
   _initializeFirebaseInBackground();
 
-  // Initialize theme provider
-  final themeProvider = ThemeProvider();
-  await themeProvider.loadTheme();
-
-  runApp(
-    ChangeNotifierProvider.value(
-      value: themeProvider,
-      child: const PadelManagerApp(),
-    ),
-  );
+  runApp(const PadelManagerApp());
 }
 
 /// Initialize Firebase in background without blocking app startup
@@ -89,17 +78,31 @@ void _initializeFirebaseInBackground() async {
   }
 }
 
+// Enums
+enum TournamentType {
+  mixer,  // Current tournament type - players mix and rotate
+  team,   // New tournament type - fixed teams compete
+}
+
 // Models
 class Player {
   String name;
   int wins;
+  int losses;
 
-  Player({required this.name, this.wins = 0});
+  Player({required this.name, this.wins = 0, this.losses = 0});
 
-  Map<String, dynamic> toJson() => {'name': name, 'wins': wins};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'wins': wins,
+        'losses': losses,
+      };
 
-  factory Player.fromJson(Map<String, dynamic> json) =>
-      Player(name: json['name'], wins: json['wins'] ?? 0);
+  factory Player.fromJson(Map<String, dynamic> json) => Player(
+        name: json['name'],
+        wins: json['wins'] ?? 0,
+        losses: json['losses'] ?? 0,
+      );
 }
 
 class PadelMatch {
@@ -236,50 +239,11 @@ class PadelManagerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
-        final config = themeProvider.currentTheme;
-
-        return MaterialApp(
-          title: 'Padel Manager',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            brightness:
-                config.palette.isDark ? Brightness.dark : Brightness.light,
-            primaryColor: config.palette.primaryColor,
-            scaffoldBackgroundColor: config.palette.backgroundDark,
-            cardColor: config.palette.cardDark,
-            colorScheme: ColorScheme(
-              brightness:
-                  config.palette.isDark ? Brightness.dark : Brightness.light,
-              primary: config.palette.primaryColor,
-              onPrimary: Colors.white,
-              secondary: config.palette.secondaryColor,
-              onSecondary: Colors.white,
-              error: config.palette.errorRed,
-              onError: Colors.white,
-              surface: config.palette.surfaceDark,
-              onSurface: config.palette.textPrimary,
-            ),
-            appBarTheme: AppBarTheme(
-              backgroundColor: config.palette.surfaceDark,
-              elevation: 0,
-              titleTextStyle: TextStyle(
-                color: config.palette.textPrimary,
-                fontSize: AppTheme.fontSizeLarge,
-                fontWeight: FontWeight.bold,
-              ),
-              iconTheme: IconThemeData(color: config.palette.textPrimary),
-            ),
-            textTheme: TextTheme(
-              bodyLarge: TextStyle(color: config.palette.textPrimary),
-              bodyMedium: TextStyle(color: config.palette.textPrimary),
-              titleLarge: TextStyle(color: config.palette.textPrimary),
-            ),
-          ),
-          home: const HomeScreen(),
-        );
-      },
+    return MaterialApp(
+      title: 'Padel Manager',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.darkTheme(),
+      home: const HomeScreen(),
     );
   }
 }
@@ -317,6 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: AppTheme.spacingXLarge),
+                  // Mixer Tournament Button
                   SizedBox(
                     width: double.infinity,
                     child: Container(
@@ -342,7 +307,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const SetupScreen(),
+                                builder: (context) => const SetupScreen(
+                                  tournamentType: TournamentType.mixer,
+                                ),
                               ),
                             ),
                         style: ElevatedButton.styleFrom(
@@ -356,14 +323,74 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         icon: const Icon(
-                          Icons.add_circle_outline,
+                          Icons.shuffle,
                           size: AppTheme.iconSizeMedium,
                           color: AppTheme.textLight,
                         ),
                         label: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'Start New Tournament',
+                            'Mixer Tournament',
+                            style: AppTheme.bodyText.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textLight,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMedium),
+                  // Team Tournament Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF059669)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.borderRadiusMedium,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF10B981).withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const SetupScreen(
+                                  tournamentType: TournamentType.team,
+                                ),
+                              ),
+                            ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.borderRadiusMedium,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.groups,
+                          size: AppTheme.iconSizeMedium,
+                          color: AppTheme.textLight,
+                        ),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Team Tournament',
                             style: AppTheme.bodyText.copyWith(
                               fontWeight: FontWeight.bold,
                               color: AppTheme.textLight,
@@ -502,7 +529,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // Setup Screen
 class SetupScreen extends StatefulWidget {
-  const SetupScreen({super.key});
+  final TournamentType tournamentType;
+  
+  const SetupScreen({
+    super.key,
+    this.tournamentType = TournamentType.mixer,
+  });
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -1370,8 +1402,12 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final String title = widget.tournamentType == TournamentType.mixer
+        ? 'New Mixer Tournament'
+        : 'New Team Tournament';
+    
     return Scaffold(
-      appBar: AppBar(title: const Text('New Tournament')),
+      appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
         child: Center(
           child: Container(
@@ -1509,42 +1545,6 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                       child: CheckboxListTile(
                       title: const Text(
-                        'Allow guests to edit',
-                        style: AppTheme.bodyText,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 2,
-                      ),
-                      subtitle: const Text(
-                        'Anyone with the game code can make changes',
-                        style: AppTheme.smallText,
-                        overflow: TextOverflow.visible,
-                        softWrap: true,
-                      ),
-                      value: allowEditsByJoiners,
-                      onChanged: (value) {
-                        setState(() {
-                          allowEditsByJoiners = value ?? false;
-                        });
-                      },
-                        activeColor: AppTheme.primaryTeal,
-                        checkColor: AppTheme.backgroundDark,
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spacingSmall),
-                    Card(
-                      color: AppTheme.cardDark,
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.borderRadiusSmall,
-                        ),
-                        side: BorderSide(
-                          color: AppTheme.primaryTeal.withOpacity(0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: CheckboxListTile(
-                      title: const Text(
                         'Automatically reorder sets for optimal balance',
                         style: AppTheme.bodyText,
                         overflow: TextOverflow.visible,
@@ -1561,6 +1561,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
+                    // Online tournament container with guest permissions
                     Card(
                       color: AppTheme.cardDark,
                       margin: EdgeInsets.zero,
@@ -1573,27 +1574,69 @@ class _SetupScreenState extends State<SetupScreen> {
                           width: 1,
                         ),
                       ),
-                      child: CheckboxListTile(
-                      title: const Text(
-                        'Create as online tournament',
-                        style: AppTheme.bodyText,
-                        overflow: TextOverflow.visible,
-                        softWrap: true,
-                      ),
-                      subtitle: const Text(
-                        'Enable sharing with game code and real-time sync',
-                        style: AppTheme.smallText,
-                        overflow: TextOverflow.visible,
-                        softWrap: true,
-                      ),
-                        value: createOnline,
-                        onChanged: (value) {
-                          setState(() {
-                            createOnline = value ?? false;
-                          });
-                        },
-                        activeColor: AppTheme.primaryTeal,
-                        checkColor: AppTheme.backgroundDark,
+                      child: Column(
+                        children: [
+                          CheckboxListTile(
+                            title: const Text(
+                              'Create as online tournament',
+                              style: AppTheme.bodyText,
+                              overflow: TextOverflow.visible,
+                              softWrap: true,
+                            ),
+                            subtitle: const Text(
+                              'Enable sharing with game code and real-time sync',
+                              style: AppTheme.smallText,
+                              overflow: TextOverflow.visible,
+                              softWrap: true,
+                            ),
+                            value: createOnline,
+                            onChanged: (value) {
+                              setState(() {
+                                createOnline = value ?? false;
+                                // Reset guest permissions if going offline
+                                if (!createOnline) {
+                                  allowEditsByJoiners = false;
+                                }
+                              });
+                            },
+                            activeColor: AppTheme.primaryTeal,
+                            checkColor: AppTheme.backgroundDark,
+                          ),
+                          // Divider line
+                          Container(
+                            height: 1,
+                            margin: const EdgeInsets.symmetric(horizontal: 16),
+                            color: AppTheme.borderGray.withOpacity(0.3),
+                          ),
+                          // Guest edit permission (conditional)
+                          Opacity(
+                            opacity: createOnline ? 1.0 : 0.4,
+                            child: CheckboxListTile(
+                              title: const Text(
+                                'Allow guests to edit',
+                                style: AppTheme.bodyText,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                              ),
+                              subtitle: const Text(
+                                'Anyone with the game code can make changes',
+                                style: AppTheme.smallText,
+                                overflow: TextOverflow.visible,
+                                softWrap: true,
+                              ),
+                              value: allowEditsByJoiners,
+                              onChanged: createOnline
+                                  ? (value) {
+                                      setState(() {
+                                        allowEditsByJoiners = value ?? false;
+                                      });
+                                    }
+                                  : null, // Disabled when offline
+                              activeColor: AppTheme.primaryTeal,
+                              checkColor: AppTheme.backgroundDark,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingLarge),
@@ -1610,11 +1653,25 @@ class _SetupScreenState extends State<SetupScreen> {
                         Expanded(
                           flex: 2,
                           child: ElevatedButton(
-                            onPressed: _startTournament,
+                            onPressed: widget.tournamentType == TournamentType.mixer
+                                ? _startTournament
+                                : () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Team Tournament coming soon!'),
+                                        backgroundColor: AppTheme.warningAmber,
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
                             style: AppTheme.primaryButton(),
-                            child: const FittedBox(
+                            child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text('Start Tournament'),
+                              child: Text(
+                                widget.tournamentType == TournamentType.mixer
+                                    ? 'Start Tournament'
+                                    : 'Coming Soon',
+                              ),
                             ),
                           ),
                         ),

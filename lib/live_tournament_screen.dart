@@ -377,28 +377,36 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                             Row(
                               children: [
                                 Text(
-                                  '${player.wins} Wins',
+                                  '${player.wins}',
                                   style: AppTheme.smallText.copyWith(
                                     color: AppTheme.successGreen,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(width: AppTheme.spacingSmall),
-                                Container(
-                                  width: 1,
-                                  height: 12,
-                                  color: AppTheme.textSecondary.withOpacity(0.3),
-                                ),
-                                const SizedBox(width: AppTheme.spacingSmall),
-                                const Icon(
-                                  Icons.sports_tennis,
-                                  size: 14,
-                                  color: AppTheme.primaryTeal,
-                                ),
-                                const SizedBox(width: 4),
                                 Text(
-                                  '${servingCounts[player.name] ?? 0} Serves',
+                                  ' | ',
+                                  style: AppTheme.smallText.copyWith(
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  '${player.losses}',
+                                  style: AppTheme.smallText.copyWith(
+                                    color: AppTheme.errorRed,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  ' | ',
+                                  style: AppTheme.smallText.copyWith(
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  '${servingCounts[player.name] ?? 0}',
                                   style: AppTheme.smallText.copyWith(
                                     color: AppTheme.primaryTeal,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ],
@@ -432,18 +440,26 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
   void _updatePlayerWins() {
     if (state == null) return;
     
-    // Reset wins
+    // Reset wins and losses
     for (var player in state!.players) {
       player.wins = 0;
+      player.losses = 0;
     }
     
-    // Calculate wins from completed matches
+    // Calculate wins and losses from completed matches
     for (var match in state!.schedule) {
       if (match.status == 'done' && match.winner != null) {
         final winningTeam = match.winner == 1 ? match.team1 : match.team2;
+        final losingTeam = match.winner == 1 ? match.team2 : match.team1;
+        
         for (var playerName in winningTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.wins++;
+        }
+        
+        for (var playerName in losingTeam) {
+          final player = state!.players.firstWhere((p) => p.name == playerName);
+          player.losses++;
         }
       }
     }
