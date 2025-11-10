@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'live_tournament_screen.dart';
-import 'team_tournament_dashboard_screen.dart';
-import 'services/team_tournament_utils.dart';
 
-/// Unified Join Tournament Screen - Routes to Mixer or Team based on code length
+/// Join Tournament Screen - Join mixer tournaments with 6-digit code
 class UnifiedJoinTournamentScreen extends StatefulWidget {
   const UnifiedJoinTournamentScreen({super.key});
 
@@ -62,12 +59,7 @@ class _UnifiedJoinTournamentScreenState
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
                     Text(
-                      '• 6-digit code → Mixer Tournament',
-                      style: AppTheme.bodyText,
-                    ),
-                    const SizedBox(height: AppTheme.spacingXSmall),
-                    Text(
-                      '• 8-digit code → Team Tournament',
+                      'Enter the 6-digit tournament code to join',
                       style: AppTheme.bodyText,
                     ),
                   ],
@@ -168,7 +160,6 @@ class _UnifiedJoinTournamentScreenState
 
   Future<void> _joinTournament() async {
     final code = _codeController.text.trim().toUpperCase();
-    final password = _passwordController.text.trim();
 
     if (code.isEmpty) {
       setState(() {
@@ -183,17 +174,14 @@ class _UnifiedJoinTournamentScreenState
     });
 
     try {
-      // Route based on code length
-      if (code.length == 6) {
-        await _joinMixerTournament(code);
-      } else if (code.length == 8) {
-        await _joinTeamTournament(code, password);
-      } else {
+      if (code.length != 6) {
         setState(() {
-          _errorMessage = 'Invalid code length. Use 6 digits for Mixer or 8 for Team tournaments';
+          _errorMessage = 'Tournament code must be 6 characters';
           _isLoading = false;
         });
+        return;
       }
+      await _joinMixerTournament(code);
     } catch (e) {
       setState(() {
         _errorMessage = 'Error: $e';
@@ -218,75 +206,112 @@ class _UnifiedJoinTournamentScreenState
         return;
       }
 
-      // Navigate to mixer tournament screen
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => LiveTournamentScreen(gameCode: code),
-          ),
-        );
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Failed to join mixer tournament: $e';
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _joinTeamTournament(String code, String password) async {
-    try {
-      // Check if tournament exists
-      final doc = await FirebaseFirestore.instance
-          .collection('team_tournaments')
-          .doc(code)
-          .get();
-
-      if (!doc.exists) {
-        setState(() {
-          _errorMessage = 'Tournament not found';
-          _isLoading = false;
-        });
-        return;
-      }
-
+      // Get access settings
       final data = doc.data()!;
-      final access = data['access'] as Map<String, dynamic>;
-      final allowEditors = access['allowEditors'] as bool? ?? false;
-      final editorPasswordHash = access['editorPasswordHash'] as String?;
+      final allowViewers = data['allowViewers'] as bool? ?? false; // Used in error dialog
+      final editorPassword = data['editorPassword'] as String?;
+      final enteredPassword = _passwordController.text.trim();
 
-      // Determine access level
-      String accessLevel = 'viewer';
-
-      if (password.isNotEmpty && allowEditors && editorPasswordHash != null) {
-        final hashedPassword = TeamTournamentUtils.hashPassword(password);
-        if (hashedPassword == editorPasswordHash) {
-          accessLevel = 'editor';
+      // Simplified logic:
+      // Case 1: No password set (allowEditors=true, allowViewers=false, editorPassword=null)
+      //         -> Everyone joins as Editor
+      // Case 2: Password set (allowEditors=true, allowViewers=true, editorPassword!=null)
+      //         -> No password entered = Viewer, Correct password = Editor, Wrong password = retry or join as viewer
+      
+      String userRole;
+      
+      if (editorPassword == null || editorPassword.isEmpty) {
+        // Case 1: No password required - everyone is editor
+        userRole = 'Editor';
+      } else {
+        // Case 2: Password is set
+        if (enteredPassword.isEmpty) {
+          // No password entered - join as viewer
+          userRole = 'Viewer';
+        } else {
+          // Password entered - check if correct
+          if (enteredPassword == editorPassword) {
+            userRole = 'Editor';
+          } else {
+            // Wrong password - show retry dialog
+            setState(() {
+              _isLoading = false;
+            });
+            if (mounted) {
+              _showPasswordErrorDialog(code, allowViewers);
+            }
+            return;
+          }
         }
       }
 
-      // Store access level locally
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('tournament_${code}_access', accessLevel);
-
-      // Navigate to team tournament dashboard
+      // Navigate to tournament screen with determined role
       if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => TeamTournamentDashboardScreen(
-              tournamentId: code,
-              accessLevel: accessLevel,
+            builder: (context) => LiveTournamentScreen(
+              gameCode: code,
+              userRole: userRole,
             ),
           ),
         );
       }
     } catch (e) {
       setState(() {
-        _errorMessage = 'Failed to join team tournament: $e';
+        _errorMessage = 'Failed to join tournament: $e';
         _isLoading = false;
       });
     }
   }
+
+  void _showPasswordErrorDialog(String code, bool allowViewers) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Row(
+          children: [
+            Icon(Icons.error_outline, color: AppTheme.errorRed),
+            SizedBox(width: 8),
+            Text('Incorrect Password', style: AppTheme.titleText),
+          ],
+        ),
+        content: const Text(
+          'The editor password you entered is incorrect.',
+          style: AppTheme.bodyText,
+        ),
+        actions: [
+          if (allowViewers)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context); // Close dialog
+                // Join as viewer
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => LiveTournamentScreen(
+                      gameCode: code,
+                      userRole: 'Viewer',
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Join as Viewer', style: TextStyle(color: AppTheme.primaryTeal)),
+            ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close dialog, stay on join screen
+              _passwordController.clear();
+              setState(() {
+                _errorMessage = 'Please try again with the correct password';
+              });
+            },
+            child: const Text('Try Again', style: TextStyle(color: AppTheme.primaryTeal)),
+          ),
+        ],
+      ),
+    );
+  }
+
 }

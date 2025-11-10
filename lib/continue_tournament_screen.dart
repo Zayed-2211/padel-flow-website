@@ -188,7 +188,10 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => LiveTournamentScreen(gameCode: tournament.gameCode!),
+            builder: (context) => LiveTournamentScreen(
+              gameCode: tournament.gameCode!,
+              userRole: tournament.userRole, // Preserve the original role
+            ),
           ),
         );
       }

@@ -36,22 +36,31 @@ class TournamentFirebaseService {
   /// Create a new tournament in Firestore
   Future<String> createTournament({
     required TournamentState tournamentData,
-    required bool allowEditsByJoiners,
+    required bool allowViewers,
+    required bool allowEditors,
+    String? editorPassword,
   }) async {
     try {
-      // Generate unique game code
-      final gameCode = await generateUniqueGameCode();
+      // Generate unique game code - ensure it's unique
+      String gameCode;
+      int attempts = 0;
+      do {
+        gameCode = await generateUniqueGameCode();
+        final existing = await _firestore.collection('tournaments').doc(gameCode).get();
+        if (!existing.exists) break;
+        attempts++;
+        if (attempts > 10) throw Exception('Failed to generate unique code');
+      } while (true);
       
-      // Get current user ID
+      // Get current user ID (optional - can be null for anonymous)
       final creatorId = _firebaseService.currentUserId;
-      if (creatorId == null) {
-        throw Exception('User not authenticated');
-      }
 
       // Create tournament document
       await _firestore.collection('tournaments').doc(gameCode).set({
         'creatorId': creatorId,
-        'allowEditsByJoiners': allowEditsByJoiners,
+        'allowViewers': allowViewers,
+        'allowEditors': allowEditors,
+        'editorPassword': editorPassword, // Store password if provided
         'createdAt': FieldValue.serverTimestamp(),
         'status': 'in-progress',
         'tournamentData': tournamentData.toJson(),

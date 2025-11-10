@@ -1,452 +1,768 @@
-/// Team in a team tournament
-class TeamTournamentTeam {
-  final String teamId;
-  final int teamNumber;
+/// Tournament type enumeration
+enum TeamTournamentType {
+  roundRobin,
+  knockout,
+  groupKnockout,
+}
+
+/// Games format enumeration
+enum GamesFormat {
+  firstTo4,
+  firstTo6,
+  bestOf3,
+  bestOf5,
+  mixed,
+}
+
+/// Match status enumeration
+enum MatchStatus {
+  scheduled,
+  inProgress,
+  completed,
+  pending,
+}
+
+/// Extension to convert enum to string
+extension TeamTournamentTypeExtension on TeamTournamentType {
+  String toJson() {
+    switch (this) {
+      case TeamTournamentType.roundRobin:
+        return 'round_robin';
+      case TeamTournamentType.knockout:
+        return 'knockout';
+      case TeamTournamentType.groupKnockout:
+        return 'group_knockout';
+    }
+  }
+
+  static TeamTournamentType fromJson(String value) {
+    switch (value) {
+      case 'round_robin':
+        return TeamTournamentType.roundRobin;
+      case 'knockout':
+        return TeamTournamentType.knockout;
+      case 'group_knockout':
+        return TeamTournamentType.groupKnockout;
+      default:
+        throw ArgumentError('Invalid tournament type: $value');
+    }
+  }
+}
+
+extension GamesFormatExtension on GamesFormat {
+  String toJson() {
+    switch (this) {
+      case GamesFormat.firstTo4:
+        return 'first_to_4';
+      case GamesFormat.firstTo6:
+        return 'first_to_6';
+      case GamesFormat.bestOf3:
+        return 'best_of_3';
+      case GamesFormat.bestOf5:
+        return 'best_of_5';
+      case GamesFormat.mixed:
+        return 'mixed';
+    }
+  }
+
+  static GamesFormat fromJson(String value) {
+    switch (value) {
+      case 'first_to_4':
+        return GamesFormat.firstTo4;
+      case 'first_to_6':
+        return GamesFormat.firstTo6;
+      case 'best_of_3':
+        return GamesFormat.bestOf3;
+      case 'best_of_5':
+        return GamesFormat.bestOf5;
+      case 'mixed':
+        return GamesFormat.mixed;
+      default:
+        throw ArgumentError('Invalid games format: $value');
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case GamesFormat.firstTo4:
+        return 'First to 4 Games';
+      case GamesFormat.firstTo6:
+        return 'First to 6 Games';
+      case GamesFormat.bestOf3:
+        return 'Best of 3 Games';
+      case GamesFormat.bestOf5:
+        return 'Best of 5 Games';
+      case GamesFormat.mixed:
+        return 'Mixed Format';
+    }
+  }
+}
+
+extension MatchStatusExtension on MatchStatus {
+  String toJson() {
+    return toString().split('.').last;
+  }
+
+  static MatchStatus fromJson(String value) {
+    switch (value) {
+      case 'scheduled':
+        return MatchStatus.scheduled;
+      case 'inProgress':
+        return MatchStatus.inProgress;
+      case 'completed':
+        return MatchStatus.completed;
+      case 'pending':
+        return MatchStatus.pending;
+      default:
+        throw ArgumentError('Invalid match status: $value');
+    }
+  }
+}
+
+/// Team model
+class Team {
+  final int teamId;
   final String teamName;
-  final String player1Name;
-  final String player2Name;
-  final String notes;
+  final String player1;
+  final String player2;
+  final int? seedRank;
 
-  TeamTournamentTeam({
+  Team({
     required this.teamId,
-    required this.teamNumber,
     required this.teamName,
-    required this.player1Name,
-    required this.player2Name,
-    this.notes = '',
+    required this.player1,
+    required this.player2,
+    this.seedRank,
   });
 
-  Map<String, dynamic> toJson() => {
-        'teamId': teamId,
-        'teamNumber': teamNumber,
-        'teamName': teamName,
-        'player1Name': player1Name,
-        'player2Name': player2Name,
-        'notes': notes,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'team_id': teamId,
+      'team_name': teamName,
+      'player_1': player1,
+      'player_2': player2,
+      if (seedRank != null) 'seed_rank': seedRank,
+    };
+  }
 
-  factory TeamTournamentTeam.fromJson(Map<String, dynamic> json) =>
-      TeamTournamentTeam(
-        teamId: json['teamId'] as String,
-        teamNumber: json['teamNumber'] as int,
-        teamName: json['teamName'] as String,
-        player1Name: json['player1Name'] as String,
-        player2Name: json['player2Name'] as String,
-        notes: json['notes'] as String? ?? '',
-      );
+  factory Team.fromJson(Map<String, dynamic> json) {
+    return Team(
+      teamId: json['team_id'] as int,
+      teamName: json['team_name'] as String,
+      player1: json['player_1'] as String,
+      player2: json['player_2'] as String,
+      seedRank: json['seed_rank'] as int?,
+    );
+  }
+
+  Team copyWith({
+    int? teamId,
+    String? teamName,
+    String? player1,
+    String? player2,
+    int? seedRank,
+  }) {
+    return Team(
+      teamId: teamId ?? this.teamId,
+      teamName: teamName ?? this.teamName,
+      player1: player1 ?? this.player1,
+      player2: player2 ?? this.player2,
+      seedRank: seedRank ?? this.seedRank,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Team &&
+          runtimeType == other.runtimeType &&
+          teamId == other.teamId;
+
+  @override
+  int get hashCode => teamId.hashCode;
 }
 
-/// Location for matches
-class TournamentLocation {
-  final String locationId;
-  final String locationName;
+/// Set result model
+class SetResult {
+  final int setNumber;
+  final int gamesHome;
+  final int gamesAway;
+  final String? tiebreakScore;
+  final int? durationMinutes;
 
-  TournamentLocation({
-    required this.locationId,
-    required this.locationName,
+  SetResult({
+    required this.setNumber,
+    required this.gamesHome,
+    required this.gamesAway,
+    this.tiebreakScore,
+    this.durationMinutes,
   });
 
-  Map<String, dynamic> toJson() => {
-        'locationId': locationId,
-        'locationName': locationName,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'set_number': setNumber,
+      'games_home': gamesHome,
+      'games_away': gamesAway,
+      if (tiebreakScore != null) 'tiebreak_score': tiebreakScore,
+      if (durationMinutes != null) 'duration_minutes': durationMinutes,
+    };
+  }
 
-  factory TournamentLocation.fromJson(Map<String, dynamic> json) =>
-      TournamentLocation(
-        locationId: json['locationId'] as String,
-        locationName: json['locationName'] as String,
-      );
+  factory SetResult.fromJson(Map<String, dynamic> json) {
+    return SetResult(
+      setNumber: json['set_number'] as int,
+      gamesHome: json['games_home'] as int,
+      gamesAway: json['games_away'] as int,
+      tiebreakScore: json['tiebreak_score'] as String?,
+      durationMinutes: json['duration_minutes'] as int?,
+    );
+  }
+
+  String get winner => gamesHome > gamesAway ? 'home' : 'away';
 }
 
-/// Set score in a match
-class SetScore {
-  final int home;
-  final int away;
+/// Match result model
+class MatchResult {
+  final List<SetResult> sets;
+  final int setsWonHome;
+  final int setsWonAway;
+  final int totalGamesHome;
+  final int totalGamesAway;
+  final String winner; // 'home' or 'away'
+  final DateTime completedAt;
 
-  SetScore({required this.home, required this.away});
+  MatchResult({
+    required this.sets,
+    required this.setsWonHome,
+    required this.setsWonAway,
+    required this.totalGamesHome,
+    required this.totalGamesAway,
+    required this.winner,
+    required this.completedAt,
+  });
 
-  Map<String, dynamic> toJson() => {
-        'home': home,
-        'away': away,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'sets': sets.map((s) => s.toJson()).toList(),
+      'sets_won_home': setsWonHome,
+      'sets_won_away': setsWonAway,
+      'total_games_home': totalGamesHome,
+      'total_games_away': totalGamesAway,
+      'winner': winner,
+      'completed_at': completedAt.toIso8601String(),
+    };
+  }
 
-  factory SetScore.fromJson(Map<String, dynamic> json) => SetScore(
-        home: json['home'] as int,
-        away: json['away'] as int,
-      );
+  factory MatchResult.fromJson(Map<String, dynamic> json) {
+    return MatchResult(
+      sets: (json['sets'] as List)
+          .map((s) => SetResult.fromJson(s as Map<String, dynamic>))
+          .toList(),
+      setsWonHome: json['sets_won_home'] as int,
+      setsWonAway: json['sets_won_away'] as int,
+      totalGamesHome: json['total_games_home'] as int,
+      totalGamesAway: json['total_games_away'] as int,
+      winner: json['winner'] as String,
+      completedAt: DateTime.parse(json['completed_at'] as String),
+    );
+  }
 
-  bool get isEmpty => home == 0 && away == 0;
+  /// Create match result from set data
+  static MatchResult fromSets(List<SetResult> sets, int setsPerMatch) {
+    int setsWonHome = 0;
+    int setsWonAway = 0;
+    int totalGamesHome = 0;
+    int totalGamesAway = 0;
+
+    for (var set in sets) {
+      if (set.gamesHome > set.gamesAway) {
+        setsWonHome++;
+      } else {
+        setsWonAway++;
+      }
+      totalGamesHome += set.gamesHome;
+      totalGamesAway += set.gamesAway;
+    }
+
+    String winner;
+    if (setsPerMatch == 1) {
+      winner = setsWonHome > 0 ? 'home' : 'away';
+    } else {
+      winner = setsWonHome > setsWonAway ? 'home' : 'away';
+    }
+
+    return MatchResult(
+      sets: sets,
+      setsWonHome: setsWonHome,
+      setsWonAway: setsWonAway,
+      totalGamesHome: totalGamesHome,
+      totalGamesAway: totalGamesAway,
+      winner: winner,
+      completedAt: DateTime.now(),
+    );
+  }
 }
 
-/// Match in team tournament
-class TeamTournamentMatch {
-  final String matchId;
-  final int matchNumber;
-  final int roundNumber;
-  final String homeTeamId;
-  final String awayTeamId;
-  final String matchType; // 'first' or 'second' for double mode
-  final String locationId;
-  final DateTime? matchDate;
-  final String matchTime;
-  final String status; // 'scheduled', 'in_progress', 'completed'
-  final SetScore? set1;
-  final SetScore? set2;
-  final SetScore? set3;
-  final String? winnerTeamId;
-  final Map<String, int>? setsWon; // {home: 2, away: 1}
-  final String notes;
+/// Team match model
+class TeamMatch {
+  final int matchId;
+  final int? roundNumber;
+  final String? stage;
+  final String? groupName;
+  final Team teamHome;
+  final Team? teamAway;
+  final bool isBye;
+  final MatchStatus status;
+  final List<int>? dependsOn;
+  final int? feedsIntoMatch;
+  final MatchResult? result;
+  final String? matchLabel;
+  final String? phase;
+  final int? reverseOf;
 
-  TeamTournamentMatch({
+  TeamMatch({
     required this.matchId,
-    required this.matchNumber,
-    required this.roundNumber,
-    required this.homeTeamId,
-    required this.awayTeamId,
-    this.matchType = 'first',
-    required this.locationId,
-    this.matchDate,
-    this.matchTime = '18:00',
-    this.status = 'scheduled',
-    this.set1,
-    this.set2,
-    this.set3,
-    this.winnerTeamId,
-    this.setsWon,
-    this.notes = '',
+    this.roundNumber,
+    this.stage,
+    this.groupName,
+    required this.teamHome,
+    this.teamAway,
+    this.isBye = false,
+    required this.status,
+    this.dependsOn,
+    this.feedsIntoMatch,
+    this.result,
+    this.matchLabel,
+    this.phase,
+    this.reverseOf,
   });
 
-  Map<String, dynamic> toJson() => {
-        'matchId': matchId,
-        'matchNumber': matchNumber,
-        'roundNumber': roundNumber,
-        'homeTeamId': homeTeamId,
-        'awayTeamId': awayTeamId,
-        'matchType': matchType,
-        'locationId': locationId,
-        'matchDate': matchDate?.millisecondsSinceEpoch,
-        'matchTime': matchTime,
-        'status': status,
-        'set1': set1?.toJson(),
-        'set2': set2?.toJson(),
-        'set3': set3?.toJson(),
-        'winnerTeamId': winnerTeamId,
-        'setsWon': setsWon,
-        'notes': notes,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'match_id': matchId,
+      if (roundNumber != null) 'round_number': roundNumber,
+      if (stage != null) 'stage': stage,
+      if (groupName != null) 'group_name': groupName,
+      'team_home': teamHome.toJson(),
+      if (teamAway != null) 'team_away': teamAway!.toJson(),
+      'is_bye': isBye,
+      'status': status.toJson(),
+      if (dependsOn != null) 'depends_on': dependsOn,
+      if (feedsIntoMatch != null) 'feeds_into_match': feedsIntoMatch,
+      if (result != null) 'result': result!.toJson(),
+      if (matchLabel != null) 'match_label': matchLabel,
+      if (phase != null) 'phase': phase,
+      if (reverseOf != null) 'reverse_of': reverseOf,
+    };
+  }
 
-  factory TeamTournamentMatch.fromJson(Map<String, dynamic> json) =>
-      TeamTournamentMatch(
-        matchId: json['matchId'] as String,
-        matchNumber: json['matchNumber'] as int,
-        roundNumber: json['roundNumber'] as int,
-        homeTeamId: json['homeTeamId'] as String,
-        awayTeamId: json['awayTeamId'] as String,
-        matchType: json['matchType'] as String? ?? 'first',
-        locationId: json['locationId'] as String,
-        matchDate: json['matchDate'] != null
-            ? DateTime.fromMillisecondsSinceEpoch(json['matchDate'] as int)
-            : null,
-        matchTime: json['matchTime'] as String? ?? '18:00',
-        status: json['status'] as String? ?? 'scheduled',
-        set1: json['set1'] != null
-            ? SetScore.fromJson(json['set1'] as Map<String, dynamic>)
-            : null,
-        set2: json['set2'] != null
-            ? SetScore.fromJson(json['set2'] as Map<String, dynamic>)
-            : null,
-        set3: json['set3'] != null
-            ? SetScore.fromJson(json['set3'] as Map<String, dynamic>)
-            : null,
-        winnerTeamId: json['winnerTeamId'] as String?,
-        setsWon: json['setsWon'] != null
-            ? Map<String, int>.from(json['setsWon'] as Map)
-            : null,
-        notes: json['notes'] as String? ?? '',
-      );
+  factory TeamMatch.fromJson(Map<String, dynamic> json) {
+    return TeamMatch(
+      matchId: json['match_id'] as int,
+      roundNumber: json['round_number'] as int?,
+      stage: json['stage'] as String?,
+      groupName: json['group_name'] as String?,
+      teamHome: Team.fromJson(json['team_home'] as Map<String, dynamic>),
+      teamAway: json['team_away'] != null
+          ? Team.fromJson(json['team_away'] as Map<String, dynamic>)
+          : null,
+      isBye: json['is_bye'] as bool? ?? false,
+      status: MatchStatusExtension.fromJson(json['status'] as String),
+      dependsOn: (json['depends_on'] as List?)?.cast<int>(),
+      feedsIntoMatch: json['feeds_into_match'] as int?,
+      result: json['result'] != null
+          ? MatchResult.fromJson(json['result'] as Map<String, dynamic>)
+          : null,
+      matchLabel: json['match_label'] as String?,
+      phase: json['phase'] as String?,
+      reverseOf: json['reverse_of'] as int?,
+    );
+  }
+
+  TeamMatch copyWith({
+    int? matchId,
+    int? roundNumber,
+    String? stage,
+    String? groupName,
+    Team? teamHome,
+    Team? teamAway,
+    bool? isBye,
+    MatchStatus? status,
+    List<int>? dependsOn,
+    int? feedsIntoMatch,
+    MatchResult? result,
+    String? matchLabel,
+    String? phase,
+    int? reverseOf,
+  }) {
+    return TeamMatch(
+      matchId: matchId ?? this.matchId,
+      roundNumber: roundNumber ?? this.roundNumber,
+      stage: stage ?? this.stage,
+      groupName: groupName ?? this.groupName,
+      teamHome: teamHome ?? this.teamHome,
+      teamAway: teamAway ?? this.teamAway,
+      isBye: isBye ?? this.isBye,
+      status: status ?? this.status,
+      dependsOn: dependsOn ?? this.dependsOn,
+      feedsIntoMatch: feedsIntoMatch ?? this.feedsIntoMatch,
+      result: result ?? this.result,
+      matchLabel: matchLabel ?? this.matchLabel,
+      phase: phase ?? this.phase,
+      reverseOf: reverseOf ?? this.reverseOf,
+    );
+  }
 }
 
-/// Team standing in tournament
-class TeamStanding {
-  final String teamId;
-  final int position;
-  final int matchesPlayed;
-  final int matchesWon;
-  final int matchesDrawn;
-  final int matchesLost;
-  final int setsWon;
-  final int setsLost;
-  final int setDifference;
-  final int gamesWon;
-  final int gamesLost;
-  final int gameDifference;
-  final int points;
-  final List<String> form; // ['W', 'L', 'W', 'W', 'L']
+/// Round model (for round robin)
+class Round {
+  final int roundNumber;
+  final String roundName;
+  final String? phase;
+  final String? groupName;
+  final List<TeamMatch> matches;
 
-  TeamStanding({
+  Round({
+    required this.roundNumber,
+    required this.roundName,
+    this.phase,
+    this.groupName,
+    required this.matches,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'round_number': roundNumber,
+      'round_name': roundName,
+      if (phase != null) 'phase': phase,
+      if (groupName != null) 'group_name': groupName,
+      'matches': matches.map((m) => m.toJson()).toList(),
+    };
+  }
+
+  factory Round.fromJson(Map<String, dynamic> json) {
+    return Round(
+      roundNumber: json['round_number'] as int,
+      roundName: json['round_name'] as String,
+      phase: json['phase'] as String?,
+      groupName: json['group_name'] as String?,
+      matches: (json['matches'] as List)
+          .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// Stage model (for knockout)
+class Stage {
+  final int stageNumber;
+  final String stageName;
+  final List<TeamMatch> matches;
+
+  Stage({
+    required this.stageNumber,
+    required this.stageName,
+    required this.matches,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'stage_number': stageNumber,
+      'stage_name': stageName,
+      'matches': matches.map((m) => m.toJson()).toList(),
+    };
+  }
+
+  factory Stage.fromJson(Map<String, dynamic> json) {
+    return Stage(
+      stageNumber: json['stage_number'] as int,
+      stageName: json['stage_name'] as String,
+      matches: (json['matches'] as List)
+          .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// Standing model
+class Standing {
+  final int teamId;
+  final String teamName;
+  int rank;
+  int matchesPlayed;
+  int matchesWon;
+  int matchesDrawn;
+  int matchesLost;
+  int setsWon;
+  int setsLost;
+  int gamesWon;
+  int gamesLost;
+  int goalDifference;
+  int points;
+
+  Standing({
     required this.teamId,
-    required this.position,
+    required this.teamName,
+    this.rank = 0,
     this.matchesPlayed = 0,
     this.matchesWon = 0,
     this.matchesDrawn = 0,
     this.matchesLost = 0,
     this.setsWon = 0,
     this.setsLost = 0,
-    this.setDifference = 0,
     this.gamesWon = 0,
     this.gamesLost = 0,
-    this.gameDifference = 0,
+    this.goalDifference = 0,
     this.points = 0,
-    this.form = const [],
   });
 
-  Map<String, dynamic> toJson() => {
-        'teamId': teamId,
-        'position': position,
-        'matchesPlayed': matchesPlayed,
-        'matchesWon': matchesWon,
-        'matchesDrawn': matchesDrawn,
-        'matchesLost': matchesLost,
-        'setsWon': setsWon,
-        'setsLost': setsLost,
-        'setDifference': setDifference,
-        'gamesWon': gamesWon,
-        'gamesLost': gamesLost,
-        'gameDifference': gameDifference,
-        'points': points,
-        'form': form,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'team_id': teamId,
+      'team_name': teamName,
+      'rank': rank,
+      'matches_played': matchesPlayed,
+      'matches_won': matchesWon,
+      'matches_drawn': matchesDrawn,
+      'matches_lost': matchesLost,
+      'sets_won': setsWon,
+      'sets_lost': setsLost,
+      'games_won': gamesWon,
+      'games_lost': gamesLost,
+      'goal_difference': goalDifference,
+      'points': points,
+    };
+  }
 
-  factory TeamStanding.fromJson(Map<String, dynamic> json) => TeamStanding(
-        teamId: json['teamId'] as String,
-        position: json['position'] as int,
-        matchesPlayed: json['matchesPlayed'] as int? ?? 0,
-        matchesWon: json['matchesWon'] as int? ?? 0,
-        matchesDrawn: json['matchesDrawn'] as int? ?? 0,
-        matchesLost: json['matchesLost'] as int? ?? 0,
-        setsWon: json['setsWon'] as int? ?? 0,
-        setsLost: json['setsLost'] as int? ?? 0,
-        setDifference: json['setDifference'] as int? ?? 0,
-        gamesWon: json['gamesWon'] as int? ?? 0,
-        gamesLost: json['gamesLost'] as int? ?? 0,
-        gameDifference: json['gameDifference'] as int? ?? 0,
-        points: json['points'] as int? ?? 0,
-        form: json['form'] != null
-            ? List<String>.from(json['form'] as List)
-            : [],
-      );
+  factory Standing.fromJson(Map<String, dynamic> json) {
+    return Standing(
+      teamId: json['team_id'] as int,
+      teamName: json['team_name'] as String,
+      rank: json['rank'] as int? ?? 0,
+      matchesPlayed: json['matches_played'] as int? ?? 0,
+      matchesWon: json['matches_won'] as int? ?? 0,
+      matchesDrawn: json['matches_drawn'] as int? ?? 0,
+      matchesLost: json['matches_lost'] as int? ?? 0,
+      setsWon: json['sets_won'] as int? ?? 0,
+      setsLost: json['sets_lost'] as int? ?? 0,
+      gamesWon: json['games_won'] as int? ?? 0,
+      gamesLost: json['games_lost'] as int? ?? 0,
+      goalDifference: json['goal_difference'] as int? ?? 0,
+      points: json['points'] as int? ?? 0,
+    );
+  }
 }
 
-/// Tournament settings
-class TournamentSettings {
-  final String matchMode; // 'single' or 'double'
-  final int pointsForWin;
-  final int pointsForDraw;
-  final int pointsForLoss;
-  final int setsToWin;
-  final int gamesPerSet;
-  final bool deuceEnabled;
+/// Group model (for group+knockout)
+class Group {
+  final String groupName;
+  final String groupLetter;
+  final List<Team> teams;
+  final List<Round> rounds;
+  List<Standing>? standings;
 
-  TournamentSettings({
-    this.matchMode = 'single',
-    this.pointsForWin = 3,
-    this.pointsForDraw = 1,
-    this.pointsForLoss = 0,
-    this.setsToWin = 2,
-    this.gamesPerSet = 6,
-    this.deuceEnabled = true,
+  Group({
+    required this.groupName,
+    required this.groupLetter,
+    required this.teams,
+    required this.rounds,
+    this.standings,
   });
 
-  Map<String, dynamic> toJson() => {
-        'matchMode': matchMode,
-        'pointsForWin': pointsForWin,
-        'pointsForDraw': pointsForDraw,
-        'pointsForLoss': pointsForLoss,
-        'setsToWin': setsToWin,
-        'gamesPerSet': gamesPerSet,
-        'deuceEnabled': deuceEnabled,
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      'group_name': groupName,
+      'group_letter': groupLetter,
+      'teams': teams.map((t) => t.toJson()).toList(),
+      'rounds': rounds.map((r) => r.toJson()).toList(),
+      if (standings != null)
+        'standings': standings!.map((s) => s.toJson()).toList(),
+    };
+  }
 
-  factory TournamentSettings.fromJson(Map<String, dynamic> json) =>
-      TournamentSettings(
-        matchMode: json['matchMode'] as String? ?? 'single',
-        pointsForWin: json['pointsForWin'] as int? ?? 3,
-        pointsForDraw: json['pointsForDraw'] as int? ?? 1,
-        pointsForLoss: json['pointsForLoss'] as int? ?? 0,
-        setsToWin: json['setsToWin'] as int? ?? 2,
-        gamesPerSet: json['gamesPerSet'] as int? ?? 6,
-        deuceEnabled: json['deuceEnabled'] as bool? ?? true,
-      );
+  factory Group.fromJson(Map<String, dynamic> json) {
+    return Group(
+      groupName: json['group_name'] as String,
+      groupLetter: json['group_letter'] as String,
+      teams: (json['teams'] as List)
+          .map((t) => Team.fromJson(t as Map<String, dynamic>))
+          .toList(),
+      rounds: (json['rounds'] as List)
+          .map((r) => Round.fromJson(r as Map<String, dynamic>))
+          .toList(),
+      standings: json['standings'] != null
+          ? (json['standings'] as List)
+              .map((s) => Standing.fromJson(s as Map<String, dynamic>))
+              .toList()
+          : null,
+    );
+  }
 }
 
-/// Access control settings
-class TournamentAccess {
-  final bool isOnline;
-  final bool allowEditors;
-  final String? editorPassword; // Hashed password
-  final String adminUid;
-
-  TournamentAccess({
-    required this.isOnline,
-    this.allowEditors = false,
-    this.editorPassword,
-    required this.adminUid,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'isOnline': isOnline,
-        'allowEditors': allowEditors,
-        'editorPassword': editorPassword,
-        'adminUid': adminUid,
-      };
-
-  factory TournamentAccess.fromJson(Map<String, dynamic> json) =>
-      TournamentAccess(
-        isOnline: json['isOnline'] as bool? ?? false,
-        allowEditors: json['allowEditors'] as bool? ?? false,
-        editorPassword: json['editorPassword'] as String?,
-        adminUid: json['adminUid'] as String,
-      );
-}
-
-/// Tournament statistics
-class TournamentStats {
-  final int totalMatches;
-  final int completedMatches;
-  final int totalRounds;
-  final int currentRound;
-  final double completionPercentage;
-
-  TournamentStats({
-    this.totalMatches = 0,
-    this.completedMatches = 0,
-    this.totalRounds = 0,
-    this.currentRound = 1,
-    this.completionPercentage = 0.0,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'totalMatches': totalMatches,
-        'completedMatches': completedMatches,
-        'totalRounds': totalRounds,
-        'currentRound': currentRound,
-        'completionPercentage': completionPercentage,
-      };
-
-  factory TournamentStats.fromJson(Map<String, dynamic> json) =>
-      TournamentStats(
-        totalMatches: json['totalMatches'] as int? ?? 0,
-        completedMatches: json['completedMatches'] as int? ?? 0,
-        totalRounds: json['totalRounds'] as int? ?? 0,
-        currentRound: json['currentRound'] as int? ?? 1,
-        completionPercentage:
-            (json['completionPercentage'] as num?)?.toDouble() ?? 0.0,
-      );
-}
-
-/// Main Team Tournament model
-class TeamTournament {
-  final String tournamentId;
+/// Main tournament state model
+class TeamTournamentState {
+  final int? tournamentId;
+  final String? tournamentCode;
   final String tournamentName;
-  final String description;
-  final String createdBy;
-  final String? creatorEmail; // Email of creator (if logged in)
-  final String? creatorName; // Display name of creator (if logged in)
-  final List<Map<String, String>> guests; // List of {email, name, role} for logged-in guests
+  final String? descriptionEn;
+  final String? descriptionAr;
+  final TeamTournamentType tournamentType;
+  final List<Team> teams;
+  final int setsPerMatch;
+  final GamesFormat gamesFormat;
+  final Map<int, GamesFormat>? mixedFormatConfig;
+  final int matchesPerPairing; // 1 or 2, for round robin
+  final List<Round>? rounds;
+  final List<Stage>? stages;
+  final List<Group>? groups;
+  final Map<String, List<Standing>>? standings;
+  final String status; // 'draft', 'active', 'completed'
   final DateTime createdAt;
-  final String status; // 'setup', 'ongoing', 'completed'
-  final TournamentSettings settings;
-  final TournamentAccess access;
-  final List<TeamTournamentTeam> teams;
-  final List<TournamentLocation> locations;
-  final List<TeamTournamentMatch> matches;
-  final List<TeamStanding> standings;
-  final Map<String, Map<String, dynamic>> headToHead;
-  final TournamentStats stats;
+  final String? userRole;
+  final String? gameCode;
 
-  TeamTournament({
-    required this.tournamentId,
+  TeamTournamentState({
+    this.tournamentId,
+    this.tournamentCode,
     required this.tournamentName,
-    this.description = '',
-    required this.createdBy,
-    this.creatorEmail,
-    this.creatorName,
-    this.guests = const [],
+    this.descriptionEn,
+    this.descriptionAr,
+    required this.tournamentType,
+    required this.teams,
+    required this.setsPerMatch,
+    required this.gamesFormat,
+    this.mixedFormatConfig,
+    this.matchesPerPairing = 1,
+    this.rounds,
+    this.stages,
+    this.groups,
+    this.standings,
+    this.status = 'draft',
     required this.createdAt,
-    this.status = 'setup',
-    required this.settings,
-    required this.access,
-    this.teams = const [],
-    this.locations = const [],
-    this.matches = const [],
-    this.standings = const [],
-    this.headToHead = const {},
-    required this.stats,
+    this.userRole,
+    this.gameCode,
   });
 
-  Map<String, dynamic> toJson() => {
-        'tournamentId': tournamentId,
-        'tournamentName': tournamentName,
-        'description': description,
-        'createdBy': createdBy,
-        'creatorEmail': creatorEmail,
-        'creatorName': creatorName,
-        'guests': guests,
-        'createdAt': createdAt.millisecondsSinceEpoch,
-        'status': status,
-        'settings': settings.toJson(),
-        'access': access.toJson(),
-        'teams': teams.map((t) => t.toJson()).toList(),
-        'locations': locations.map((l) => l.toJson()).toList(),
-        'matches': matches.map((m) => m.toJson()).toList(),
-        'standings': standings.map((s) => s.toJson()).toList(),
-        'headToHead': headToHead,
-        'stats': stats.toJson(),
-      };
+  Map<String, dynamic> toJson() {
+    return {
+      if (tournamentId != null) 'tournament_id': tournamentId,
+      if (tournamentCode != null) 'tournament_code': tournamentCode,
+      'tournament_name': tournamentName,
+      if (descriptionEn != null) 'description_en': descriptionEn,
+      if (descriptionAr != null) 'description_ar': descriptionAr,
+      'tournament_type': tournamentType.toJson(),
+      'teams': teams.map((t) => t.toJson()).toList(),
+      'sets_per_match': setsPerMatch,
+      'games_format': gamesFormat.toJson(),
+      if (mixedFormatConfig != null)
+        'mixed_format_config': mixedFormatConfig!
+            .map((k, v) => MapEntry(k.toString(), v.toJson())),
+      'matches_per_pairing': matchesPerPairing,
+      if (rounds != null) 'rounds': rounds!.map((r) => r.toJson()).toList(),
+      if (stages != null) 'stages': stages!.map((s) => s.toJson()).toList(),
+      if (groups != null) 'groups': groups!.map((g) => g.toJson()).toList(),
+      if (standings != null)
+        'standings': standings!.map((k, v) =>
+            MapEntry(k, v.map((s) => s.toJson()).toList())),
+      'status': status,
+      'created_at': createdAt.toIso8601String(),
+      if (userRole != null) 'user_role': userRole,
+      if (gameCode != null) 'game_code': gameCode,
+    };
+  }
 
-  factory TeamTournament.fromJson(Map<String, dynamic> json) => TeamTournament(
-        tournamentId: json['tournamentId'] as String,
-        tournamentName: json['tournamentName'] as String,
-        description: json['description'] as String? ?? '',
-        createdBy: json['createdBy'] as String,
-        creatorEmail: json['creatorEmail'] as String?,
-        creatorName: json['creatorName'] as String?,
-        guests: (json['guests'] as List?)
-                ?.map((g) => Map<String, String>.from(g as Map))
-                .toList() ??
-            [],
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-            json['createdAt'] as int),
-        status: json['status'] as String? ?? 'setup',
-        settings: TournamentSettings.fromJson(
-            json['settings'] as Map<String, dynamic>),
-        access: TournamentAccess.fromJson(
-            json['access'] as Map<String, dynamic>),
-        teams: (json['teams'] as List?)
-                ?.map((t) =>
-                    TeamTournamentTeam.fromJson(t as Map<String, dynamic>))
-                .toList() ??
-            [],
-        locations: (json['locations'] as List?)
-                ?.map((l) =>
-                    TournamentLocation.fromJson(l as Map<String, dynamic>))
-                .toList() ??
-            [],
-        matches: (json['matches'] as List?)
-                ?.map((m) =>
-                    TeamTournamentMatch.fromJson(m as Map<String, dynamic>))
-                .toList() ??
-            [],
-        standings: (json['standings'] as List?)
-                ?.map(
-                    (s) => TeamStanding.fromJson(s as Map<String, dynamic>))
-                .toList() ??
-            [],
-        headToHead: (json['headToHead'] as Map<String, dynamic>?)
-                ?.map((key, value) =>
-                    MapEntry(key, Map<String, dynamic>.from(value as Map))) ??
-            {},
-        stats: TournamentStats.fromJson(
-            json['stats'] as Map<String, dynamic>),
-      );
+  factory TeamTournamentState.fromJson(Map<String, dynamic> json) {
+    return TeamTournamentState(
+      tournamentId: json['tournament_id'] as int?,
+      tournamentCode: json['tournament_code'] as String?,
+      tournamentName: json['tournament_name'] as String,
+      descriptionEn: json['description_en'] as String?,
+      descriptionAr: json['description_ar'] as String?,
+      tournamentType: TeamTournamentTypeExtension.fromJson(
+          json['tournament_type'] as String),
+      teams: (json['teams'] as List)
+          .map((t) => Team.fromJson(t as Map<String, dynamic>))
+          .toList(),
+      setsPerMatch: json['sets_per_match'] as int,
+      gamesFormat:
+          GamesFormatExtension.fromJson(json['games_format'] as String),
+      mixedFormatConfig: json['mixed_format_config'] != null
+          ? (json['mixed_format_config'] as Map<String, dynamic>).map(
+              (k, v) => MapEntry(
+                  int.parse(k), GamesFormatExtension.fromJson(v as String)))
+          : null,
+      matchesPerPairing: json['matches_per_pairing'] as int? ?? 1,
+      rounds: json['rounds'] != null
+          ? (json['rounds'] as List)
+              .map((r) => Round.fromJson(r as Map<String, dynamic>))
+              .toList()
+          : null,
+      stages: json['stages'] != null
+          ? (json['stages'] as List)
+              .map((s) => Stage.fromJson(s as Map<String, dynamic>))
+              .toList()
+          : null,
+      groups: json['groups'] != null
+          ? (json['groups'] as List)
+              .map((g) => Group.fromJson(g as Map<String, dynamic>))
+              .toList()
+          : null,
+      standings: json['standings'] != null
+          ? (json['standings'] as Map<String, dynamic>).map((k, v) =>
+              MapEntry(
+                  k,
+                  (v as List)
+                      .map((s) => Standing.fromJson(s as Map<String, dynamic>))
+                      .toList()))
+          : null,
+      status: json['status'] as String? ?? 'draft',
+      createdAt: DateTime.parse(json['created_at'] as String),
+      userRole: json['user_role'] as String?,
+      gameCode: json['game_code'] as String?,
+    );
+  }
+
+  TeamTournamentState copyWith({
+    int? tournamentId,
+    String? tournamentCode,
+    String? tournamentName,
+    String? descriptionEn,
+    String? descriptionAr,
+    TeamTournamentType? tournamentType,
+    List<Team>? teams,
+    int? setsPerMatch,
+    GamesFormat? gamesFormat,
+    Map<int, GamesFormat>? mixedFormatConfig,
+    int? matchesPerPairing,
+    List<Round>? rounds,
+    List<Stage>? stages,
+    List<Group>? groups,
+    Map<String, List<Standing>>? standings,
+    String? status,
+    DateTime? createdAt,
+    String? userRole,
+    String? gameCode,
+  }) {
+    return TeamTournamentState(
+      tournamentId: tournamentId ?? this.tournamentId,
+      tournamentCode: tournamentCode ?? this.tournamentCode,
+      tournamentName: tournamentName ?? this.tournamentName,
+      descriptionEn: descriptionEn ?? this.descriptionEn,
+      descriptionAr: descriptionAr ?? this.descriptionAr,
+      tournamentType: tournamentType ?? this.tournamentType,
+      teams: teams ?? this.teams,
+      setsPerMatch: setsPerMatch ?? this.setsPerMatch,
+      gamesFormat: gamesFormat ?? this.gamesFormat,
+      mixedFormatConfig: mixedFormatConfig ?? this.mixedFormatConfig,
+      matchesPerPairing: matchesPerPairing ?? this.matchesPerPairing,
+      rounds: rounds ?? this.rounds,
+      stages: stages ?? this.stages,
+      groups: groups ?? this.groups,
+      standings: standings ?? this.standings,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+      userRole: userRole ?? this.userRole,
+      gameCode: gameCode ?? this.gameCode,
+    );
+  }
 }

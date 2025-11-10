@@ -309,13 +309,9 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
               value: widget.state.gameCode!,
             ),
             _buildInfoCard(
-              icon: (widget.state.allowEditsByJoiners ?? false)
-                  ? Icons.edit 
-                  : Icons.visibility,
+              icon: Icons.people,
               title: 'Guest Access',
-              value: (widget.state.allowEditsByJoiners ?? false)
-                  ? 'Editor' 
-                  : 'Viewer',
+              value: _getAccessModeDisplay(),
             ),
           ],
         ],
@@ -381,6 +377,12 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
         ),
       ),
     );
+  }
+
+  String _getAccessModeDisplay() {
+    // This info is stored in Firebase, not in local state
+    // For now, show a generic message
+    return 'Check share dialog for details';
   }
 
   void _showGameFormatDialog() {

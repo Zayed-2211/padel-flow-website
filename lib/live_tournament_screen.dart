@@ -6,17 +6,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'main.dart';
 import 'services/tournament_firebase_service.dart';
-import 'services/firebase_service.dart';
 import 'tournament_screen.dart';
 import 'player_stats_screen.dart';
 
 /// Live tournament screen with real-time updates from Firestore
 class LiveTournamentScreen extends StatefulWidget {
   final String gameCode;
+  final String? userRole; // 'Viewer', 'Editor', or null (will be determined from Firebase)
 
   const LiveTournamentScreen({
     super.key,
     required this.gameCode,
+    this.userRole,
   });
 
   @override
@@ -25,16 +26,13 @@ class LiveTournamentScreen extends StatefulWidget {
 
 class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
   final TournamentFirebaseService _tournamentService = TournamentFirebaseService();
-  final FirebaseService _firebaseService = FirebaseService();
   
   TournamentState? state;
   bool isLoading = true;
   String? errorMessage;
   
-  // Permission flags
-  bool canEdit = false;
+  // Creator ID for determining admin status
   String? creatorId;
-  bool allowEditsByJoiners = false;
 
   @override
   void initState() {
@@ -91,14 +89,6 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         final data = doc.data()!;
         
         creatorId = data['creatorId'] as String?;
-        allowEditsByJoiners = data['allowEditsByJoiners'] as bool? ?? false;
-        
-        // Check permissions
-        canEdit = _tournamentService.canEdit(
-          creatorId: creatorId ?? '',
-          allowEditsByJoiners: allowEditsByJoiners,
-          isJoiner: true, // This is always a joiner screen
-        );
 
         // Parse tournament state
         final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
@@ -114,9 +104,13 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
           );
         }
 
-        // If user can edit, redirect to regular TournamentScreen (full functionality)
-        if (canEdit) {
-          return _buildEditableRedirect();
+        // Use the userRole parameter passed from unified_join_tournament_screen
+        // If userRole is 'Editor' or 'Admin', redirect to regular TournamentScreen
+        // If userRole is 'Viewer', show view-only version
+        final userRole = widget.userRole ?? 'Viewer';
+        
+        if (userRole == 'Editor' || userRole == 'Admin') {
+          return _buildEditableRedirect(userRole);
         }
 
         // Otherwise, show view-only version
@@ -126,10 +120,10 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
   }
 
   /// Redirect to regular TournamentScreen when user can edit
-  Widget _buildEditableRedirect() {
+  Widget _buildEditableRedirect(String userRole) {
     // Use FutureBuilder to ensure state is saved before showing TournamentScreen
     return FutureBuilder(
-      future: _saveToLocal(),
+      future: _saveToLocal(userRole),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -143,15 +137,12 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
     );
   }
 
-  Future<void> _saveToLocal() async {
+  Future<void> _saveToLocal(String userRole) async {
     if (state == null) return;
     
     try {
-      // Determine user role
-      final role = canEdit 
-          ? (creatorId == _firebaseService.currentUserId ? 'Admin' : 'Editor')
-          : 'Viewer';
-      state!.userRole = role;
+      // Use the provided userRole
+      state!.userRole = userRole;
       
       final prefs = await SharedPreferences.getInstance();
       
@@ -207,11 +198,11 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       
-      // Determine user role
-      final role = canEdit 
-          ? (creatorId == _firebaseService.currentUserId ? 'Admin' : 'Editor')
-          : 'Viewer';
-      state!.userRole = role;
+      // Use the userRole from widget parameter (already set in state)
+      // If not set, default to 'Viewer' since this is the view-only screen
+      if (state!.userRole == null) {
+        state!.userRole = widget.userRole ?? 'Viewer';
+      }
       
       // Load existing history
       final historyStr = prefs.getString('padelTournamentsHistory');
@@ -233,7 +224,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
       }
       
       await prefs.setString('padelTournamentsHistory', jsonEncode(history));
-      print('✅ Saved joined tournament to history with role: $role');
+      print('✅ Saved joined tournament to history with role: ${state!.userRole}');
     } catch (e) {
       print('Error saving to history: $e');
     }

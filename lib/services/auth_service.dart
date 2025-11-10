@@ -1,11 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Authentication service for Google Sign-In
+/// Authentication service for Email/Password authentication
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Get current user
@@ -17,41 +15,76 @@ class AuthService {
   // Get current user display name
   String? get currentUserName => _auth.currentUser?.displayName;
 
-  // Check if user is signed in
-  bool get isSignedIn => _auth.currentUser != null;
+  // Check if user is signed in with email/password (not anonymous)
+  bool get isSignedIn => _auth.currentUser != null && !(_auth.currentUser?.isAnonymous ?? true);
 
   // Stream of auth state changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  /// Sign in with Google
-  Future<UserCredential?> signInWithGoogle() async {
+  Future<User?> getFreshUser() async {
+    await _auth.currentUser?.reload();
+    return _auth.currentUser;
+  }
+
+  /// Sign up with email and password
+  Future<UserCredential?> signUpWithEmail(
+    String email,
+    String password,
+    String displayName, {
+    int? age,
+    String? gender,
+  }) async {
     try {
-      // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-
-      if (googleUser == null) {
-        // User canceled the sign-in
-        return null;
+      // If currently signed in anonymously, delete the anonymous account first
+      if (_auth.currentUser != null && _auth.currentUser!.isAnonymous) {
+        await _auth.currentUser!.delete();
       }
-
-      // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
-      // Create a new credential
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
+      
+      final UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
       );
 
-      // Sign in to Firebase with the Google credential
-      final UserCredential userCredential = await _auth.signInWithCredential(credential);
+      // Update display name
+      await userCredential.user?.updateDisplayName(displayName);
+      await userCredential.user?.reload();
 
-      // Create or update user document in Firestore
+      // Create user document in Firestore with profile data
+      await _createOrUpdateUserDocument(
+        userCredential.user!,
+        age: age,
+        gender: gender,
+      );
+
+      return userCredential;
+    } on FirebaseAuthException catch (e) {
+      print('Error signing up: ${e.message}');
+      rethrow;
+    }
+  }
+
+  /// Sign in with email and password
+  Future<UserCredential?> signInWithEmail(String email, String password) async {
+    try {
+      // If currently signed in anonymously, sign out first
+      if (_auth.currentUser != null && _auth.currentUser!.isAnonymous) {
+        await _auth.signOut();
+      }
+      
+      final UserCredential userCredential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // Reload user to get fresh data
+      await userCredential.user?.reload();
+      
+      // Update last sign in
       await _createOrUpdateUserDocument(userCredential.user!);
 
       return userCredential;
-    } catch (e) {
-      print('Error signing in with Google: $e');
+    } on FirebaseAuthException catch (e) {
+      print('Error signing in: ${e.message}');
       rethrow;
     }
   }
@@ -59,10 +92,7 @@ class AuthService {
   /// Sign out
   Future<void> signOut() async {
     try {
-      await Future.wait([
-        _auth.signOut(),
-        _googleSignIn.signOut(),
-      ]);
+      await _auth.signOut();
     } catch (e) {
       print('Error signing out: $e');
       rethrow;
@@ -70,7 +100,11 @@ class AuthService {
   }
 
   /// Create or update user document in Firestore
-  Future<void> _createOrUpdateUserDocument(User user) async {
+  Future<void> _createOrUpdateUserDocument(
+    User user, {
+    int? age,
+    String? gender,
+  }) async {
     try {
       final userDoc = _firestore.collection('users').doc(user.uid);
       final docSnapshot = await userDoc.get();
@@ -83,9 +117,11 @@ class AuthService {
       };
 
       if (!docSnapshot.exists) {
-        // New user - create document
+        // New user - create document with profile data
         userData['createdAt'] = FieldValue.serverTimestamp();
         userData['tournaments'] = [];
+        if (age != null) userData['age'] = age;
+        if (gender != null) userData['gender'] = gender;
         await userDoc.set(userData);
       } else {
         // Existing user - update last sign in
