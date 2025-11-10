@@ -27,6 +27,7 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
   bool isSyncing = false;
   String? _syncError; // Track sync errors
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _firebaseListener;
+  int? _previousCurrentSetIndex; // Track previous current set for remote change detection
 
   // Filter state
   List<String> _filterTeam1 = [];
@@ -110,6 +111,9 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
     if (state == null || state!.gameCode == null) return;
     if (!FirebaseService().isInitialized) return;
     
+    // Store initial current set index
+    _previousCurrentSetIndex = state!.currentSetIndex;
+    
     // Cancel existing listener if any
     _firebaseListener?.cancel();
     
@@ -130,12 +134,24 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
         final newState = TournamentState.fromJson(tournamentData);
         newState.gameCode = state!.gameCode; // Preserve game code
         
+        // Check if current set changed (remote user changed it)
+        final currentSetChanged = _previousCurrentSetIndex != null && 
+                                   _previousCurrentSetIndex != newState.currentSetIndex;
+        
         // Update state if different
         setState(() {
           state = newState;
           // Re-sort after receiving updates
           _resortSchedule();
+          
+          // Update previous index
+          _previousCurrentSetIndex = newState.currentSetIndex;
         });
+        
+        // If current set changed remotely, trigger visual feedback
+        if (currentSetChanged) {
+          _handleRemoteCurrentSetChange();
+        }
         
         // Save to local storage
         _saveStateLocally();
@@ -144,6 +160,21 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
         print('⚠️ Firebase listener error: $error');
       },
     );
+  }
+  
+  // Handle when another user changes the current set
+  void _handleRemoteCurrentSetChange() {
+    // Scroll to top
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOut,
+      );
+    }
+    
+    // Trigger glow effect
+    _triggerNewCurrentSetEffect();
   }
   
   // Save state locally without syncing to Firebase
@@ -550,6 +581,74 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
         'team2': [p[3], p[4]],
         'sitting': '${p[1]}, ${p[5]}',
       },
+    ];
+
+    // Return the requested group (cycle through 0, 1, 2)
+    final selectedGroupIndex = groupIndex % 3;
+    if (selectedGroupIndex == 1) return group1;
+    if (selectedGroupIndex == 2) return group2;
+    return group0;
+  }
+
+  /// Get 7-player group matchups (0, 1, or 2)
+  List<Map<String, dynamic>> _get7PlayerGroupMatchups(
+    List<String> playerNames,
+    int groupIndex,
+  ) {
+    final p = playerNames; // p[0..6] = Player1..Player7
+
+    // GROUP 1: Sets 1-14
+    final group0 = [
+      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+    ];
+
+    // GROUP 2: Sets 15-28
+    final group1 = [
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+    ];
+
+    // GROUP 3: Sets 29-42
+    final group2 = [
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
     ];
 
     // Return the requested group (cycle through 0, 1, 2)
@@ -1153,7 +1252,7 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
                                       ),
                                     ),
                                     Text(
-                                      ' | ',
+                                      ' (Serving: ',
                                       style: AppTheme.smallText.copyWith(
                                         color: AppTheme.textSecondary,
                                       ),
@@ -1161,8 +1260,14 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
                                     Text(
                                       '${servingCounts[player.name] ?? 0}',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.primaryTeal,
+                                        color: AppTheme.warningAmber,
                                         fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      ')',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -1246,17 +1351,22 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
         final newMatches = <PadelMatch>[];
 
-        // For 6-player tournaments: use next group rotation (15 sets)
-        if (state!.players.length == 6) {
+        // For 6-player and 7-player tournaments: use next group rotation
+        if (state!.players.length == 6 || state!.players.length == 7) {
           // Move to next group
           state!.currentRotationGroup = (state!.currentRotationGroup + 1) % 3;
 
           // Generate new sets from the next group
           final playerNames = state!.players.map((p) => p.name).toList();
-          final nextGroupSets = _get6PlayerGroupMatchups(
-            playerNames,
-            state!.currentRotationGroup,
-          );
+          final nextGroupSets = state!.players.length == 6
+              ? _get6PlayerGroupMatchups(
+                  playerNames,
+                  state!.currentRotationGroup,
+                )
+              : _get7PlayerGroupMatchups(
+                  playerNames,
+                  state!.currentRotationGroup,
+                );
 
           for (var i = 0; i < nextGroupSets.length; i++) {
             final matchup = nextGroupSets[i];
@@ -1294,7 +1404,7 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
         // If we set first new match as current, scroll to top and show message
         if (!hasCurrentSet && newMatches.isNotEmpty) {
           final groupMsg =
-              state!.players.length == 6
+              (state!.players.length == 6 || state!.players.length == 7)
                   ? ' (Group ${state!.currentRotationGroup + 1})'
                   : '';
           _scrollToTopWithMessage(

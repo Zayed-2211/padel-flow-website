@@ -127,11 +127,20 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
 
   /// Redirect to regular TournamentScreen when user can edit
   Widget _buildEditableRedirect() {
-    // Save state to SharedPreferences so TournamentScreen can load it
-    _saveToLocal();
-    
-    // Use TournamentScreen for full editing experience
-    return TournamentScreen(key: ValueKey(widget.gameCode));
+    // Use FutureBuilder to ensure state is saved before showing TournamentScreen
+    return FutureBuilder(
+      future: _saveToLocal(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        
+        // Use TournamentScreen for full editing experience
+        return TournamentScreen(key: ValueKey(widget.gameCode));
+      },
+    );
   }
 
   Future<void> _saveToLocal() async {
@@ -397,7 +406,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                                   ),
                                 ),
                                 Text(
-                                  ' | ',
+                                  ' (Serving: ',
                                   style: AppTheme.smallText.copyWith(
                                     color: AppTheme.textSecondary,
                                   ),
@@ -405,8 +414,14 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                                 Text(
                                   '${servingCounts[player.name] ?? 0}',
                                   style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.primaryTeal,
+                                    color: AppTheme.warningAmber,
                                     fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  ')',
+                                  style: AppTheme.smallText.copyWith(
+                                    color: AppTheme.textSecondary,
                                   ),
                                 ),
                               ],

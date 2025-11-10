@@ -1,4 +1,16 @@
-# Quick Start Guide
+# 🚀 Quick Start Guide
+
+## ✅ **GMAIL AUTHENTICATION IS NOW CONFIGURED!**
+
+Your app now supports:
+- ✅ Gmail login/logout
+- ✅ User accounts
+- ✅ Tournament tracking
+- ✅ Anonymous usage (no login required)
+
+**Login button is in the top-left corner of the home screen!**
+
+---
 
 ## Running the App
 

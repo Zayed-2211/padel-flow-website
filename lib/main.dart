@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'tournament_screen.dart';
-import 'join_tournament_screen.dart';
+import 'unified_join_tournament_screen.dart';
 import 'continue_tournament_screen.dart';
+import 'team_tournament_setup_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/tournament_firebase_service.dart';
 import 'services/tournament_sorting_engine.dart';
+import 'services/auth_service.dart';
 
 /// Game format options for tournament
 enum GameFormat {
@@ -172,6 +174,9 @@ class TournamentState {
   bool?
   allowEditsByJoiners; // Whether others can edit (null for offline tournaments)
   String? userRole; // User's role: 'Admin', 'Editor', or 'Viewer'
+  String? creatorEmail; // Email of creator (if logged in)
+  String? creatorName; // Display name of creator (if logged in)
+  List<Map<String, String>> guests; // List of {email, name, role} for logged-in guests
   int
   currentRotationGroup; // For 6-player format: tracks which group (0, 1, or 2) to use on extend
   bool autoSort; // Whether to automatically resort schedule during tournament
@@ -188,6 +193,9 @@ class TournamentState {
     this.gameCode,
     this.allowEditsByJoiners,
     this.userRole,
+    this.creatorEmail,
+    this.creatorName,
+    this.guests = const [],
     this.currentRotationGroup = 0,
     this.autoSort = true, // Default to true for new tournaments
     this.gameFormat = GameFormat.mix, // Default to mix for flexibility
@@ -204,6 +212,9 @@ class TournamentState {
     'gameCode': gameCode,
     'allowEditsByJoiners': allowEditsByJoiners,
     'userRole': userRole,
+    'creatorEmail': creatorEmail,
+    'creatorName': creatorName,
+    'guests': guests,
     'currentRotationGroup': currentRotationGroup,
     'autoSort': autoSort,
     'gameFormat': gameFormat.index,
@@ -226,6 +237,12 @@ class TournamentState {
     gameCode: json['gameCode'],
     allowEditsByJoiners: json['allowEditsByJoiners'],
     userRole: json['userRole'],
+    creatorEmail: json['creatorEmail'],
+    creatorName: json['creatorName'],
+    guests: (json['guests'] as List?)
+            ?.map((g) => Map<String, String>.from(g as Map))
+            .toList() ??
+        [],
     currentRotationGroup: json['currentRotationGroup'] ?? 0,
     autoSort: json['autoSort'] ?? true,
     gameFormat: json['gameFormat'] != null
@@ -256,6 +273,56 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final AuthService _authService = AuthService();
+
+  Future<void> _handleGoogleSignIn() async {
+    try {
+      await _authService.signInWithGoogle();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Signed in as ${_authService.currentUserName ?? _authService.currentUserEmail}'),
+            backgroundColor: AppTheme.successGreen,
+          ),
+        );
+        setState(() {}); // Refresh UI
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sign in failed: $e'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleSignOut() async {
+    try {
+      await _authService.signOut();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Signed out successfully'),
+            backgroundColor: AppTheme.successGreen,
+          ),
+        );
+        setState(() {}); // Refresh UI
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sign out failed: $e'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -263,6 +330,54 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text(''),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: _authService.isSignedIn
+              ? PopupMenuButton<String>(
+                  icon: CircleAvatar(
+                    backgroundColor: AppTheme.primaryTeal,
+                    child: Text(
+                      (_authService.currentUserName ?? _authService.currentUserEmail ?? 'U')[0].toUpperCase(),
+                      style: const TextStyle(color: AppTheme.textLight),
+                    ),
+                  ),
+                  itemBuilder: (context) => <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _authService.currentUserName ?? 'User',
+                            style: AppTheme.bodyText.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            _authService.currentUserEmail ?? '',
+                            style: AppTheme.labelText,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem<String>(
+                      value: 'signout',
+                      onTap: _handleSignOut,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.logout, size: 20),
+                          SizedBox(width: 8),
+                          Text('Sign Out'),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : IconButton(
+                  icon: const Icon(Icons.login),
+                  onPressed: _handleGoogleSignIn,
+                  tooltip: 'Sign in with Google',
+                ),
+        ),
       ),
       body: Center(
         child: Container(
@@ -367,9 +482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const SetupScreen(
-                                  tournamentType: TournamentType.team,
-                                ),
+                                builder: (context) => const TeamTournamentSetupScreen(),
                               ),
                             ),
                         style: ElevatedButton.styleFrom(
@@ -427,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               context,
                               MaterialPageRoute(
                                 builder:
-                                    (context) => const JoinTournamentScreen(),
+                                    (context) => const UnifiedJoinTournamentScreen(),
                               ),
                             ),
                         style: ElevatedButton.styleFrom(
@@ -579,7 +692,7 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   void _incrementPlayers() {
-    if (playerCount < 6) {
+    if (playerCount < 7) {
       setState(() {
         playerCount++;
         _updateControllers();
@@ -617,9 +730,9 @@ class _SetupScreenState extends State<SetupScreen> {
 
       print('👥 Players: $playerNames');
 
-      if (playerNames.length < 4 || playerNames.length > 6) {
+      if (playerNames.length < 4 || playerNames.length > 7) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tournament requires 4-6 players!')),
+          const SnackBar(content: Text('Tournament requires 4-7 players!')),
         );
         return;
       }
@@ -966,6 +1079,130 @@ class _SetupScreenState extends State<SetupScreen> {
     );
   }
 
+  TournamentState _generate7PlayerTournament(
+    List<String> playerNames, {
+    int groupIndex = 0,
+    bool autoSort = true,
+    GameFormat gameFormat = GameFormat.mix,
+  }) {
+    final players = playerNames.map((name) => Player(name: name)).toList();
+
+    // For 7 players: 3 groups of 14 matches each (42 total)
+    // Groups rotate on extend to provide variety
+    final matchups = _get7PlayerGroup(playerNames, groupIndex);
+
+    final schedule = <PadelMatch>[];
+    for (var i = 0; i < matchups.length; i++) {
+      final match = matchups[i];
+      schedule.add(
+        PadelMatch(
+          team1: List<String>.from(match['team1'] as List),
+          team2: List<String>.from(match['team2'] as List),
+          sittingOut: match['sitting'] as String,
+          originalIndex: i,
+          status: 'upcoming',
+        ),
+      );
+    }
+
+    // Use new sorting algorithm for optimal initial order
+    final sortedSchedule = TournamentSortingEngine.sortSchedule(
+      allSets: schedule,
+      allPlayers: playerNames,
+      forcedCurrentSet: null,
+    );
+    
+    // Set first match as current
+    if (sortedSchedule.isNotEmpty) {
+      sortedSchedule[0].status = 'current';
+    }
+
+    // Assign set names after sorting: "Set 1", "Set 2", etc.
+    for (var i = 0; i < sortedSchedule.length; i++) {
+      sortedSchedule[i].setName = 'Set ${i + 1}';
+    }
+
+    return TournamentState(
+      players: players,
+      schedule: sortedSchedule,
+      currentSetIndex: 0,
+      isTournamentActive: true,
+      id: DateTime.now().millisecondsSinceEpoch,
+      servingHistoryOrder: List<String>.from(playerNames),
+      currentRotationGroup: groupIndex, // Track which group was used
+      autoSort: autoSort,
+      gameFormat: gameFormat,
+    );
+  }
+
+  /// Get matchups for a specific 7-player group (0, 1, or 2)
+  List<Map<String, dynamic>> _get7PlayerGroup(
+    List<String> playerNames,
+    int groupIndex,
+  ) {
+    final p = playerNames; // p[0..6] = Player1..Player7
+
+    // GROUP 1: Sets 1-14
+    final group0 = [
+      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+    ];
+
+    // GROUP 2: Sets 15-28
+    final group1 = [
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+    ];
+
+    // GROUP 3: Sets 29-42
+    final group2 = [
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
+      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
+      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
+      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
+      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
+      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
+      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+    ];
+
+    // Return the appropriate group based on index
+    final selectedGroupIndex = groupIndex % 3;
+    if (selectedGroupIndex == 1) return group1;
+    if (selectedGroupIndex == 2) return group2;
+    return group0; // Default to group 0
+  }
+
   /// Get matchups for a specific 6-player group (0, 1, or 2)
   List<Map<String, dynamic>> _get6PlayerGroup(
     List<String> playerNames,
@@ -1222,7 +1459,7 @@ class _SetupScreenState extends State<SetupScreen> {
     bool autoSort = true,
     GameFormat gameFormat = GameFormat.mix,
   }) {
-    // Special handling for 5 and 6 players
+    // Special handling for 5, 6, and 7 players
     if (playerNames.length == 5) {
       return _generate5PlayerTournament(
         playerNames,
@@ -1232,6 +1469,13 @@ class _SetupScreenState extends State<SetupScreen> {
     }
     if (playerNames.length == 6) {
       return _generate6PlayerTournament(
+        playerNames,
+        autoSort: autoSort,
+        gameFormat: gameFormat,
+      );
+    }
+    if (playerNames.length == 7) {
+      return _generate7PlayerTournament(
         playerNames,
         autoSort: autoSort,
         gameFormat: gameFormat,
@@ -1459,7 +1703,7 @@ class _SetupScreenState extends State<SetupScreen> {
                             onPressed: _incrementPlayers,
                             icon: const Icon(Icons.add_circle_outline),
                             color:
-                                playerCount < 6
+                                playerCount < 7
                                     ? AppTheme.primaryTeal
                                     : AppTheme.textSecondary,
                             iconSize: 32,
