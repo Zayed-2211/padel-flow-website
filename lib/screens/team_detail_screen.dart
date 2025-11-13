@@ -1,0 +1,796 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/team_tournament_models.dart';
+import '../app_theme.dart';
+
+/// Screen showing detailed statistics for a team
+class TeamDetailScreen extends StatelessWidget {
+  final Team team;
+  final TeamTournamentState tournament;
+
+  const TeamDetailScreen({
+    Key? key,
+    required this.team,
+    required this.tournament,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final teamStats = _calculateTeamStats();
+    final headToHead = _calculateHeadToHead();
+    
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundDark,
+      appBar: AppBar(
+        backgroundColor: AppTheme.surfaceDark,
+        title: Text(
+          team.teamName,
+          style: const TextStyle(color: AppTheme.textPrimary),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Team Header
+            _buildTeamHeader(),
+            
+            // Overall Statistics
+            _buildOverallStats(teamStats),
+            
+            // Head-to-Head Records
+            _buildHeadToHead(headToHead),
+            
+            // Match History
+            _buildMatchHistory(teamStats['matches'] as List<TeamMatch>),
+            
+            // Player Stats
+            _buildPlayerStats(teamStats),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Build team header with players
+  Widget _buildTeamHeader() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        border: Border(
+          bottom: BorderSide(color: AppTheme.borderGray, width: 1),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(child: _buildPlayerChip(team.player1)),
+          const SizedBox(width: 12),
+          Flexible(child: _buildPlayerChip(team.player2)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlayerChip(String playerName) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryTeal.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.primaryTeal),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.person, color: AppTheme.primaryTeal, size: 16),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              playerName,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryTeal,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build overall statistics card
+  Widget _buildOverallStats(Map<String, dynamic> stats) {
+    return Card(
+      margin: const EdgeInsets.all(16),
+      color: AppTheme.cardDark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Overall Statistics',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            // Stats grid
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 1.5,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              children: [
+                _buildStatBox('Matches', '${stats['matchesPlayed']}', Colors.blue),
+                _buildStatBox('Wins', '${stats['wins']}', Colors.green),
+                _buildStatBox('Losses', '${stats['losses']}', Colors.red),
+                _buildStatBox('Win Rate', '${stats['winRate']}%', AppTheme.primaryTeal),
+                _buildStatBox('Points', '${stats['points']}', Colors.orange),
+                _buildStatBox('Rank', '#${stats['rank']}', Colors.purple),
+              ],
+            ),
+            
+            const SizedBox(height: 16),
+            const Divider(color: AppTheme.borderGray),
+            const SizedBox(height: 16),
+            
+            // Detailed stats
+            _buildStatRow('Sets Won', '${stats['setsWon']}'),
+            _buildStatRow('Sets Lost', '${stats['setsLost']}'),
+            _buildStatRow('Games Won', '${stats['gamesWon']}'),
+            _buildStatRow('Games Lost', '${stats['gamesLost']}'),
+            _buildStatRow('Goal Difference', '${stats['goalDifference']}'),
+            if (stats['cancelled'] > 0)
+              _buildStatRow('Cancelled', '${stats['cancelled']}', color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatBox(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                color: AppTheme.textSecondary,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatRow(String label, String value, {Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: color ?? AppTheme.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build match history
+  Widget _buildMatchHistory(List<TeamMatch> matches) {
+    if (matches.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    
+    // Sort matches by round number
+    final sortedMatches = List<TeamMatch>.from(matches);
+    sortedMatches.sort((a, b) {
+      final aRound = a.roundNumber ?? 0;
+      final bRound = b.roundNumber ?? 0;
+      if (aRound != bRound) {
+        return aRound.compareTo(bRound);
+      }
+      return a.matchId.compareTo(b.matchId);
+    });
+    
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: AppTheme.cardDark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Match History',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...sortedMatches.map((match) => _buildMatchHistoryItem(match)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatchHistoryItem(TeamMatch match) {
+    final isHome = match.teamHome.teamId == team.teamId;
+    final opponent = isHome ? match.teamAway : match.teamHome;
+    final result = _getMatchResult(match, isHome);
+    
+    Color borderColor;
+    if (result == 'W') {
+      borderColor = Colors.green;
+    } else if (result == 'L') {
+      borderColor = Colors.red;
+    } else if (result == 'C') {
+      borderColor = Colors.grey;
+    } else {
+      borderColor = AppTheme.borderGray;
+    }
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Round, Date, Time row
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryTeal.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'Round ${match.roundNumber ?? "?"}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryTeal,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                match.scheduledDate != null 
+                    ? DateFormat('d MMM').format(match.scheduledDate!)
+                    : 'TBD',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                match.scheduledTime ?? 'TBD',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const Spacer(),
+              _buildMatchStatusBadge(match.status),
+            ],
+          ),
+          const SizedBox(height: 8),
+          
+          // Opponent and result
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'vs ${opponent?.teamName ?? "TBD"}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: borderColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  result == 'W' ? 'WON' : 
+                  result == 'L' ? 'LOST' : 
+                  result == 'C' ? 'CANCELLED' : 
+                  result == 'D' ? 'DRAW' : 'TBD',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: borderColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          
+          // Scores
+          if (match.result != null) ...[
+            const SizedBox(height: 8),
+            _buildColoredScoreLine(match, isHome),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMatchStatusBadge(MatchStatus status) {
+    Color color;
+    switch (status) {
+      case MatchStatus.finished:
+        color = Colors.green;
+        break;
+      case MatchStatus.cancelled:
+        color = Colors.grey;
+        break;
+      default:
+        color = Colors.blue;
+    }
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        status.displayName,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  /// Build head-to-head records
+  Widget _buildHeadToHead(Map<String, Map<String, dynamic>> headToHead) {
+    if (headToHead.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: AppTheme.cardDark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Head-to-Head Records',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...headToHead.entries.map((entry) => _buildHeadToHeadItem(
+              entry.key,
+              entry.value,
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeadToHeadItem(String opponentName, Map<String, dynamic> record) {
+    final wins = record['wins'] as int;
+    final losses = record['losses'] as int;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              opponentName,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: wins > losses ? Colors.green.withOpacity(0.2) : 
+                     wins < losses ? Colors.red.withOpacity(0.2) : 
+                     Colors.orange.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '$wins-$losses',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: wins > losses ? Colors.green : 
+                       wins < losses ? Colors.red : Colors.orange,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build player stats section
+  Widget _buildPlayerStats(Map<String, dynamic> stats) {
+    return Card(
+      margin: const EdgeInsets.all(16),
+      color: AppTheme.cardDark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Player Information',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildPlayerInfo(team.player1, 1),
+            const SizedBox(height: 12),
+            _buildPlayerInfo(team.player2, 2),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayerInfo(String playerName, int playerNumber) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: AppTheme.primaryTeal,
+            child: Text(
+              '$playerNumber',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              playerName,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Calculate team statistics
+  Map<String, dynamic> _calculateTeamStats() {
+    final allMatches = <TeamMatch>[];
+    
+    // Collect all matches for this team
+    if (tournament.rounds != null) {
+      for (final round in tournament.rounds!) {
+        for (final match in round.matches) {
+          if (match.teamHome.teamId == team.teamId || 
+              match.teamAway?.teamId == team.teamId) {
+            allMatches.add(match);
+          }
+        }
+      }
+    }
+    
+    int wins = 0;
+    int losses = 0;
+    int draws = 0;
+    int cancelled = 0;
+    int setsWon = 0;
+    int setsLost = 0;
+    int gamesWon = 0;
+    int gamesLost = 0;
+    int points = 0;
+    
+    for (final match in allMatches) {
+      if (match.status == MatchStatus.cancelled) {
+        cancelled++;
+        continue;
+      }
+      
+      if (match.result == null) continue;
+      
+      final isHome = match.teamHome.teamId == team.teamId;
+      final result = match.result!;
+      
+      if (isHome) {
+        setsWon += result.setsWonHome;
+        setsLost += result.setsWonAway;
+        gamesWon += result.totalGamesHome;
+        gamesLost += result.totalGamesAway;
+        
+        if (result.winner == 'home') {
+          wins++;
+          points += 3;
+        } else if (result.winner == 'away') {
+          losses++;
+        } else {
+          draws++;
+          points += 1;
+        }
+      } else {
+        setsWon += result.setsWonAway;
+        setsLost += result.setsWonHome;
+        gamesWon += result.totalGamesAway;
+        gamesLost += result.totalGamesHome;
+        
+        if (result.winner == 'away') {
+          wins++;
+          points += 3;
+        } else if (result.winner == 'home') {
+          losses++;
+        } else {
+          draws++;
+          points += 1;
+        }
+      }
+    }
+    
+    final matchesPlayed = wins + losses + draws + cancelled;
+    final winRate = matchesPlayed > 0 ? ((wins / matchesPlayed) * 100).toStringAsFixed(1) : '0.0';
+    final goalDifference = gamesWon - gamesLost;
+    
+    // Get rank from standings
+    int rank = 0;
+    if (tournament.rounds != null && tournament.rounds!.isNotEmpty) {
+      final allTournamentMatches = tournament.rounds!
+          .expand((r) => r.matches)
+          .toList();
+      
+      // Calculate standings
+      final standingsMap = <int, Map<String, int>>{};
+      for (final t in tournament.teams) {
+        standingsMap[t.teamId] = {
+          'points': 0,
+          'gamesWon': 0,
+          'goalDiff': 0,
+        };
+      }
+      
+      for (final match in allTournamentMatches) {
+        if (match.result == null || match.status == MatchStatus.cancelled) continue;
+        
+        final homeId = match.teamHome.teamId;
+        final awayId = match.teamAway?.teamId;
+        if (awayId == null) continue;
+        
+        final result = match.result!;
+        standingsMap[homeId]!['gamesWon'] = standingsMap[homeId]!['gamesWon']! + result.totalGamesHome;
+        standingsMap[awayId]!['gamesWon'] = standingsMap[awayId]!['gamesWon']! + result.totalGamesAway;
+        standingsMap[homeId]!['goalDiff'] = standingsMap[homeId]!['goalDiff']! + (result.totalGamesHome - result.totalGamesAway);
+        standingsMap[awayId]!['goalDiff'] = standingsMap[awayId]!['goalDiff']! + (result.totalGamesAway - result.totalGamesHome);
+        
+        if (result.winner == 'home') {
+          standingsMap[homeId]!['points'] = standingsMap[homeId]!['points']! + 3;
+        } else if (result.winner == 'away') {
+          standingsMap[awayId]!['points'] = standingsMap[awayId]!['points']! + 3;
+        }
+      }
+      
+      final sortedTeams = standingsMap.entries.toList()
+        ..sort((a, b) {
+          if (a.value['points'] != b.value['points']) {
+            return b.value['points']!.compareTo(a.value['points']!);
+          }
+          if (a.value['gamesWon'] != b.value['gamesWon']) {
+            return b.value['gamesWon']!.compareTo(a.value['gamesWon']!);
+          }
+          return b.value['goalDiff']!.compareTo(a.value['goalDiff']!);
+        });
+      
+      rank = sortedTeams.indexWhere((e) => e.key == team.teamId) + 1;
+    }
+    
+    return {
+      'matchesPlayed': matchesPlayed,
+      'wins': wins,
+      'losses': losses,
+      'draws': draws,
+      'cancelled': cancelled,
+      'winRate': winRate,
+      'points': points,
+      'setsWon': setsWon,
+      'setsLost': setsLost,
+      'gamesWon': gamesWon,
+      'gamesLost': gamesLost,
+      'goalDifference': goalDifference,
+      'rank': rank,
+      'matches': allMatches,
+    };
+  }
+
+  /// Calculate head-to-head records
+  Map<String, Map<String, dynamic>> _calculateHeadToHead() {
+    final headToHead = <String, Map<String, dynamic>>{};
+    
+    if (tournament.rounds == null) return headToHead;
+    
+    for (final round in tournament.rounds!) {
+      for (final match in round.matches) {
+        if (match.result == null || match.status == MatchStatus.cancelled) continue;
+        
+        final isHome = match.teamHome.teamId == team.teamId;
+        final opponent = isHome ? match.teamAway : match.teamHome;
+        
+        if (opponent == null) continue;
+        if (!isHome && match.teamAway?.teamId != team.teamId) continue;
+        
+        final opponentName = opponent.teamName;
+        
+        if (!headToHead.containsKey(opponentName)) {
+          headToHead[opponentName] = {'wins': 0, 'losses': 0};
+        }
+        
+        final result = match.result!;
+        final won = (isHome && result.winner == 'home') || 
+                    (!isHome && result.winner == 'away');
+        
+        if (won) {
+          headToHead[opponentName]!['wins']++;
+        } else if (result.winner != 'draw') {
+          headToHead[opponentName]!['losses']++;
+        }
+      }
+    }
+    
+    return headToHead;
+  }
+
+  /// Get match result (W/L/D/C)
+  String _getMatchResult(TeamMatch match, bool isHome) {
+    if (match.status == MatchStatus.cancelled) return 'C';
+    if (match.result == null) return '-';
+    
+    final result = match.result!;
+    if (result.winner == 'draw') return 'D';
+    
+    final won = (isHome && result.winner == 'home') || 
+                (!isHome && result.winner == 'away');
+    
+    return won ? 'W' : 'L';
+  }
+
+  /// Build color-coded score line for match
+  Widget _buildColoredScoreLine(TeamMatch match, bool isHome) {
+    if (match.result == null) return const SizedBox.shrink();
+    
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: match.result!.sets.map((set) {
+        final myScore = isHome ? set.gamesHome : set.gamesAway;
+        final opponentScore = isHome ? set.gamesAway : set.gamesHome;
+        
+        Color color;
+        if (myScore > opponentScore) {
+          color = Colors.green;
+        } else if (myScore < opponentScore) {
+          color = Colors.red;
+        } else {
+          color = Colors.orange;
+        }
+        
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color, width: 1),
+          ),
+          child: Text(
+            '$myScore-$opponentScore',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}

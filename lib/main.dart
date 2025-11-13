@@ -7,6 +7,7 @@ import 'tournament_screen.dart';
 import 'unified_join_tournament_screen.dart';
 import 'continue_tournament_screen.dart';
 import 'screens/team_tournament_setup_screen.dart';
+import 'screens/team_tournament_join_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/tournament_firebase_service.dart';
 import 'services/tournament_sorting_engine.dart';
@@ -449,6 +450,63 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: AppTheme.spacingMedium),
+                        // Join Team Tournament Button
+                        SizedBox(
+                          width: double.infinity,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF00838F), Color(0xFF00ACC1)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.borderRadiusMedium,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF00838F).withOpacity(0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: ElevatedButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const TeamTournamentJoinScreen(),
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.borderRadiusMedium,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.people_alt,
+                                size: AppTheme.iconSizeMedium,
+                                color: AppTheme.textLight,
+                              ),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Join Team Tournament',
+                                  style: AppTheme.bodyText.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textLight,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.spacingMedium),
                         SizedBox(
                           width: double.infinity,
                           child: Container(
@@ -494,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Join Tournament',
+                                  'Join Mixer Tournament',
                                   style: AppTheme.bodyText.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: AppTheme.textLight,

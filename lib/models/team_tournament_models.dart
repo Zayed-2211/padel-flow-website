@@ -16,10 +16,22 @@ enum GamesFormat {
 
 /// Match status enumeration
 enum MatchStatus {
+  tbd,
   scheduled,
-  inProgress,
-  completed,
-  pending,
+  playingNow,
+  finished,
+  cancelled,
+  pending, // kept for backwards compatibility
+  inProgress, // kept for backwards compatibility
+  completed, // kept for backwards compatibility
+}
+
+/// Round status enumeration
+enum RoundStatus {
+  tbd,
+  scheduled,
+  playingNow,
+  finished,
 }
 
 /// Extension to convert enum to string
@@ -105,16 +117,79 @@ extension MatchStatusExtension on MatchStatus {
 
   static MatchStatus fromJson(String value) {
     switch (value) {
+      case 'tbd':
+        return MatchStatus.tbd;
       case 'scheduled':
         return MatchStatus.scheduled;
+      case 'playingNow':
+        return MatchStatus.playingNow;
+      case 'finished':
+        return MatchStatus.finished;
+      case 'cancelled':
+        return MatchStatus.cancelled;
+      case 'pending':
+        return MatchStatus.pending;
       case 'inProgress':
         return MatchStatus.inProgress;
       case 'completed':
         return MatchStatus.completed;
-      case 'pending':
-        return MatchStatus.pending;
       default:
         throw ArgumentError('Invalid match status: $value');
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case MatchStatus.tbd:
+        return 'TBD';
+      case MatchStatus.scheduled:
+        return 'Scheduled';
+      case MatchStatus.playingNow:
+        return 'Playing Now';
+      case MatchStatus.finished:
+        return 'Finished';
+      case MatchStatus.cancelled:
+        return 'Cancelled';
+      case MatchStatus.pending:
+        return 'Pending';
+      case MatchStatus.inProgress:
+        return 'In Progress';
+      case MatchStatus.completed:
+        return 'Completed';
+    }
+  }
+}
+
+extension RoundStatusExtension on RoundStatus {
+  String toJson() {
+    return toString().split('.').last;
+  }
+
+  static RoundStatus fromJson(String value) {
+    switch (value) {
+      case 'tbd':
+        return RoundStatus.tbd;
+      case 'scheduled':
+        return RoundStatus.scheduled;
+      case 'playingNow':
+        return RoundStatus.playingNow;
+      case 'finished':
+        return RoundStatus.finished;
+      default:
+        throw ArgumentError('Invalid round status: $value');
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case RoundStatus.tbd:
+        return 'TBD';
+      case RoundStatus.scheduled:
+        return 'Scheduled';
+      case RoundStatus.playingNow:
+        return 'Playing Now';
+      case RoundStatus.finished:
+        return 'Finished';
     }
   }
 }
@@ -319,6 +394,8 @@ class TeamMatch {
   final String? matchLabel;
   final String? phase;
   final int? reverseOf;
+  final DateTime? scheduledDate;
+  final String? scheduledTime; // Format: "5:30 AM"
 
   TeamMatch({
     required this.matchId,
@@ -335,6 +412,8 @@ class TeamMatch {
     this.matchLabel,
     this.phase,
     this.reverseOf,
+    this.scheduledDate,
+    this.scheduledTime,
   });
 
   Map<String, dynamic> toJson() {
@@ -353,6 +432,8 @@ class TeamMatch {
       if (matchLabel != null) 'match_label': matchLabel,
       if (phase != null) 'phase': phase,
       if (reverseOf != null) 'reverse_of': reverseOf,
+      if (scheduledDate != null) 'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledTime != null) 'scheduled_time': scheduledTime,
     };
   }
 
@@ -376,6 +457,10 @@ class TeamMatch {
       matchLabel: json['match_label'] as String?,
       phase: json['phase'] as String?,
       reverseOf: json['reverse_of'] as int?,
+      scheduledDate: json['scheduled_date'] != null
+          ? DateTime.parse(json['scheduled_date'] as String)
+          : null,
+      scheduledTime: json['scheduled_time'] as String?,
     );
   }
 
@@ -394,6 +479,8 @@ class TeamMatch {
     String? matchLabel,
     String? phase,
     int? reverseOf,
+    DateTime? scheduledDate,
+    String? scheduledTime,
   }) {
     return TeamMatch(
       matchId: matchId ?? this.matchId,
@@ -410,6 +497,8 @@ class TeamMatch {
       matchLabel: matchLabel ?? this.matchLabel,
       phase: phase ?? this.phase,
       reverseOf: reverseOf ?? this.reverseOf,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      scheduledTime: scheduledTime ?? this.scheduledTime,
     );
   }
 }
@@ -421,6 +510,9 @@ class Round {
   final String? phase;
   final String? groupName;
   final List<TeamMatch> matches;
+  final RoundStatus status;
+  final DateTime? scheduledDate;
+  final String? scheduledTime; // Format: "5:30 AM"
 
   Round({
     required this.roundNumber,
@@ -428,6 +520,9 @@ class Round {
     this.phase,
     this.groupName,
     required this.matches,
+    this.status = RoundStatus.tbd,
+    this.scheduledDate,
+    this.scheduledTime,
   });
 
   Map<String, dynamic> toJson() {
@@ -437,6 +532,9 @@ class Round {
       if (phase != null) 'phase': phase,
       if (groupName != null) 'group_name': groupName,
       'matches': matches.map((m) => m.toJson()).toList(),
+      'status': status.toJson(),
+      if (scheduledDate != null) 'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledTime != null) 'scheduled_time': scheduledTime,
     };
   }
 
@@ -449,6 +547,44 @@ class Round {
       matches: (json['matches'] as List)
           .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
           .toList(),
+      status: json['status'] != null
+          ? RoundStatusExtension.fromJson(json['status'] as String)
+          : RoundStatus.tbd,
+      scheduledDate: json['scheduled_date'] != null
+          ? DateTime.parse(json['scheduled_date'] as String)
+          : null,
+      scheduledTime: json['scheduled_time'] as String?,
+    );
+  }
+
+  /// Calculate progress (completed matches / total matches)
+  String get progress {
+    final completed = matches.where((m) => 
+      m.status == MatchStatus.finished || m.status == MatchStatus.completed
+    ).length;
+    return '$completed/${matches.length}';
+  }
+
+  /// Copy with method for Round
+  Round copyWith({
+    int? roundNumber,
+    String? roundName,
+    String? phase,
+    String? groupName,
+    List<TeamMatch>? matches,
+    RoundStatus? status,
+    DateTime? scheduledDate,
+    String? scheduledTime,
+  }) {
+    return Round(
+      roundNumber: roundNumber ?? this.roundNumber,
+      roundName: roundName ?? this.roundName,
+      phase: phase ?? this.phase,
+      groupName: groupName ?? this.groupName,
+      matches: matches ?? this.matches,
+      status: status ?? this.status,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      scheduledTime: scheduledTime ?? this.scheduledTime,
     );
   }
 }
@@ -493,6 +629,7 @@ class Standing {
   int matchesWon;
   int matchesDrawn;
   int matchesLost;
+  int matchesCancelled;
   int setsWon;
   int setsLost;
   int gamesWon;
@@ -508,6 +645,7 @@ class Standing {
     this.matchesWon = 0,
     this.matchesDrawn = 0,
     this.matchesLost = 0,
+    this.matchesCancelled = 0,
     this.setsWon = 0,
     this.setsLost = 0,
     this.gamesWon = 0,
@@ -525,6 +663,7 @@ class Standing {
       'matches_won': matchesWon,
       'matches_drawn': matchesDrawn,
       'matches_lost': matchesLost,
+      'matches_cancelled': matchesCancelled,
       'sets_won': setsWon,
       'sets_lost': setsLost,
       'games_won': gamesWon,
@@ -543,6 +682,7 @@ class Standing {
       matchesWon: json['matches_won'] as int? ?? 0,
       matchesDrawn: json['matches_drawn'] as int? ?? 0,
       matchesLost: json['matches_lost'] as int? ?? 0,
+      matchesCancelled: json['matches_cancelled'] as int? ?? 0,
       setsWon: json['sets_won'] as int? ?? 0,
       setsLost: json['sets_lost'] as int? ?? 0,
       gamesWon: json['games_won'] as int? ?? 0,

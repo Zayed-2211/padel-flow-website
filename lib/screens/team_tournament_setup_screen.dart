@@ -5,6 +5,9 @@ import '../services/team_tournament_validator.dart';
 import '../services/round_robin_generator.dart';
 import '../services/knockout_generator.dart';
 import '../services/group_knockout_generator.dart';
+import '../services/team_tournament_firebase_service.dart';
+import 'team_tournament_screen.dart';
+import 'live_team_tournament_screen.dart';
 
 /// Screen for creating a new team tournament
 class TeamTournamentSetupScreen extends StatefulWidget {
@@ -44,32 +47,46 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   @override
   void dispose() {
     _tournamentNameController.dispose();
-    _descriptionEnController.dispose();
-    _descriptionArController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
   void _initializeTeams() {
+    // Change 6: Initialize with empty strings so placeholders show as hints
     _teams = List.generate(
       _numberOfTeams,
       (index) => {
-        'teamName': 'Team ${index + 1}',
-        'player1': 'Player 1',
-        'player2': 'Player 2',
+        'teamName': '',
+        'player1': '',
+        'player2': '',
       },
     );
   }
 
   void _updateTeamCount(int newCount) {
+    // Change 4 & 5: Enforce minimums based on tournament type
+    int minTeams;
+    switch (_tournamentType) {
+      case TeamTournamentType.roundRobin:
+      case TeamTournamentType.knockout:
+        minTeams = 3;
+        break;
+      case TeamTournamentType.groupKnockout:
+        minTeams = 8;
+        break;
+    }
+    
+    if (newCount < minTeams || newCount > 32) return;
+    
     setState(() {
       _numberOfTeams = newCount;
       if (_teams.length < newCount) {
         // Add new teams
         for (int i = _teams.length; i < newCount; i++) {
           _teams.add({
-            'teamName': 'Team ${i + 1}',
-            'player1': 'Player 1',
-            'player2': 'Player 2',
+            'teamName': '',
+            'player1': '',
+            'player2': '',
           });
         }
       } else if (_teams.length > newCount) {
@@ -118,9 +135,24 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Basic Information',
-              style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+            Row(
+              children: [
+                Text(
+                  'Basic Information',
+                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.info_outline, color: AppTheme.primaryTeal, size: 20),
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                  onPressed: () => _showInfoDialog(
+                    'Basic Information',
+                    'Enter your tournament name and an optional description.\n\n'
+                    'The description supports bilingual text - lines starting with Arabic characters will automatically display right-to-left.',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             TextFormField(
@@ -141,27 +173,14 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             TextFormField(
-              controller: _descriptionEnController,
+              controller: _descriptionController,
               style: const TextStyle(color: AppTheme.textLight),
               decoration: const InputDecoration(
-                labelText: 'Description (English)',
-                hintText: 'Describe your tournament (optional)',
+                labelText: 'Description (Optional)',
+                hintText: 'Describe your tournament\nاكتب وصف البطولة',
                 border: OutlineInputBorder(),
               ),
-              maxLines: 3,
-              maxLength: 500,
-            ),
-            const SizedBox(height: AppTheme.spacingMedium),
-            TextFormField(
-              controller: _descriptionArController,
-              style: const TextStyle(color: AppTheme.textLight),
-              textDirection: TextDirection.rtl,
-              decoration: const InputDecoration(
-                labelText: 'Description (Arabic)',
-                hintText: 'اكتب وصف البطولة (اختياري)',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
+              maxLines: 4,
               maxLength: 500,
             ),
           ],
@@ -178,9 +197,28 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Tournament Format',
-              style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+            Row(
+              children: [
+                Text(
+                  'Tournament Format',
+                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.info_outline, color: AppTheme.primaryTeal, size: 20),
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                  onPressed: () => _showInfoDialog(
+                    'Tournament Formats',
+                    'ROUND ROBIN\n'
+                    'Every team plays against every other team. Best for ensuring all teams get equal play time.\n\n'
+                    'KNOCKOUT\n'
+                    'Single elimination bracket. Lose once and you\'re out. Fast and exciting!\n\n'
+                    'GROUP STAGE + KNOCKOUT\n'
+                    'Teams divided into groups, play round robin within groups, then top teams advance to knockout bracket. Best of both worlds!',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             DropdownButtonFormField<TeamTournamentType>(
@@ -209,102 +247,14 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 if (value != null) {
                   setState(() {
                     _tournamentType = value;
+                    // Improvement 3: Reset to 8 teams when format changes
+                    _updateTeamCount(8);
                   });
                 }
               },
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
-            _buildTournamentTypeExplanation(),
-            const SizedBox(height: AppTheme.spacingSmall),
-            Container(
-              padding: const EdgeInsets.all(AppTheme.spacingSmall),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryTeal.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline,
-                      color: AppTheme.primaryTeal, size: 20),
-                  const SizedBox(width: AppTheme.spacingSmall),
-                  Expanded(
-                    child: Text(
-                      TeamTournamentValidator.getRecommendedTeamCount(
-                          _tournamentType),
-                      style: AppTheme.smallText.copyWith(
-                        color: AppTheme.primaryTeal,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildTournamentTypeExplanation() {
-    String title;
-    String description;
-    IconData icon;
-    Color color;
-
-    switch (_tournamentType) {
-      case TeamTournamentType.roundRobin:
-        title = 'ROUND ROBIN';
-        description = TeamTournamentValidator.getTournamentTypeDescription(
-            _tournamentType);
-        icon = Icons.repeat;
-        color = AppTheme.primaryTeal;
-        break;
-      case TeamTournamentType.knockout:
-        title = 'KNOCKOUT';
-        description = TeamTournamentValidator.getTournamentTypeDescription(
-            _tournamentType);
-        icon = Icons.emoji_events;
-        color = Colors.orange;
-        break;
-      case TeamTournamentType.groupKnockout:
-        title = 'GROUP STAGE + KNOCKOUT';
-        description = TeamTournamentValidator.getTournamentTypeDescription(
-            _tournamentType);
-        icon = Icons.grid_view;
-        color = Colors.purple;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingMedium),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(width: AppTheme.spacingSmall),
-              Text(
-                title,
-                style: AppTheme.bodyText.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTheme.spacingSmall),
-          Text(
-            description,
-            style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
-          ),
-        ],
       ),
     );
   }
@@ -317,52 +267,58 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Match Configuration',
-              style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+            Row(
+              children: [
+                Text(
+                  'Match Configuration',
+                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.info_outline, color: AppTheme.primaryTeal, size: 20),
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                  onPressed: () => _showInfoDialog(
+                    'Match Configuration',
+                    'SETS PER MATCH:\n'
+                    '• Single Set: Quick matches\n'
+                    '• Best of 3: Standard format\n'
+                    '• Best of 5: Championship format\n\n'
+                    'GAMES FORMAT:\n'
+                    '• First to 4/6: Race to target score\n'
+                    '• Best of 3/5: Win majority of games\n'
+                    '• Mixed: Different format per set',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             
-            // Matches per pairing (only for round robin)
+            // Matches per pairing (only for round robin) - Change 3: Dropdown instead of radio
             if (_tournamentType == TeamTournamentType.roundRobin) ...[
-              Text(
-                'Matches Per Team Pairing',
-                style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
-              ),
-              const SizedBox(height: AppTheme.spacingSmall),
-              Row(
-                children: [
-                  Expanded(
-                    child: RadioListTile<int>(
-                      title: const Text('Single Match',
-                          style: TextStyle(color: AppTheme.textLight)),
-                      subtitle: const Text('Home only',
-                          style: TextStyle(color: AppTheme.textSecondary)),
-                      value: 1,
-                      groupValue: _matchesPerPairing,
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _matchesPerPairing = value);
-                        }
-                      },
-                    ),
+              DropdownButtonFormField<int>(
+                value: _matchesPerPairing,
+                style: const TextStyle(color: AppTheme.textLight),
+                dropdownColor: AppTheme.surfaceDark,
+                decoration: const InputDecoration(
+                  labelText: 'Matches Per Team Pairing *',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 1,
+                    child: Text('Single Match (Home only)'),
                   ),
-                  Expanded(
-                    child: RadioListTile<int>(
-                      title: const Text('Double Match',
-                          style: TextStyle(color: AppTheme.textLight)),
-                      subtitle: const Text('Home & Away',
-                          style: TextStyle(color: AppTheme.textSecondary)),
-                      value: 2,
-                      groupValue: _matchesPerPairing,
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _matchesPerPairing = value);
-                        }
-                      },
-                    ),
+                  DropdownMenuItem(
+                    value: 2,
+                    child: Text('Double Match (Home & Away)'),
                   ),
                 ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _matchesPerPairing = value);
+                  }
+                },
               ),
               const SizedBox(height: AppTheme.spacingMedium),
             ],
@@ -538,9 +494,14 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 IconButton(
                   icon: const Icon(Icons.remove_circle_outline),
                   color: AppTheme.primaryTeal,
-                  onPressed: _numberOfTeams > 2
-                      ? () => _updateTeamCount(_numberOfTeams - 1)
-                      : null,
+                  onPressed: () {
+                    // Change 5: Decrement by 4 for Group+Knockout, by 1 for others
+                    final decrement = _tournamentType == TeamTournamentType.groupKnockout ? 4 : 1;
+                    final minTeams = _tournamentType == TeamTournamentType.groupKnockout ? 8 : 3;
+                    if (_numberOfTeams - decrement >= minTeams) {
+                      _updateTeamCount(_numberOfTeams - decrement);
+                    }
+                  },
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -562,9 +523,13 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
                   color: AppTheme.primaryTeal,
-                  onPressed: _numberOfTeams < 32
-                      ? () => _updateTeamCount(_numberOfTeams + 1)
-                      : null,
+                  onPressed: () {
+                    // Change 5: Increment by 4 for Group+Knockout, by 1 for others
+                    final increment = _tournamentType == TeamTournamentType.groupKnockout ? 4 : 1;
+                    if (_numberOfTeams + increment <= 32) {
+                      _updateTeamCount(_numberOfTeams + increment);
+                    }
+                  },
                 ),
               ],
             ),
@@ -632,9 +597,10 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             TextFormField(
               initialValue: _teams[index]['teamName'],
               style: const TextStyle(color: AppTheme.textLight),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Team Name',
-                border: OutlineInputBorder(),
+                hintText: 'Team ${index + 1}',
+                border: const OutlineInputBorder(),
               ),
               onChanged: (value) {
                 _teams[index]['teamName'] = value;
@@ -646,6 +612,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               style: const TextStyle(color: AppTheme.textLight),
               decoration: const InputDecoration(
                 labelText: 'Player 1',
+                hintText: 'Player 1',
                 border: OutlineInputBorder(),
               ),
               onChanged: (value) {
@@ -658,6 +625,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               style: const TextStyle(color: AppTheme.textLight),
               decoration: const InputDecoration(
                 labelText: 'Player 2',
+                hintText: 'Player 2',
                 border: OutlineInputBorder(),
               ),
               onChanged: (value) {
@@ -806,12 +774,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     // Create tournament state
     final tournament = TeamTournamentState(
       tournamentName: _tournamentNameController.text.trim(),
-      descriptionEn: _descriptionEnController.text.trim().isEmpty
+      descriptionEn: _descriptionController.text.trim().isEmpty
           ? null
-          : _descriptionEnController.text.trim(),
-      descriptionAr: _descriptionArController.text.trim().isEmpty
-          ? null
-          : _descriptionArController.text.trim(),
+          : _descriptionController.text.trim(),
       tournamentType: _tournamentType,
       teams: teams,
       setsPerMatch: _setsPerMatch,
@@ -917,6 +882,23 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           break;
       }
 
+      // If online tournament, save to Firebase
+      String? tournamentCode;
+      if (_createOnline) {
+        final firebaseService = TeamTournamentFirebaseService();
+        tournamentCode = await firebaseService.createTournament(
+          tournamentData: generatedTournament,
+          allowViewers: true,
+          allowEditors: _editorPassword.isEmpty,
+          editorPassword: _editorPassword.isEmpty ? null : _editorPassword,
+        );
+        
+        // Add code to tournament
+        generatedTournament = generatedTournament.copyWith(
+          tournamentCode: tournamentCode,
+        );
+      }
+
       // Close loading dialog
       if (mounted) Navigator.pop(context);
 
@@ -925,14 +907,38 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Tournament "${generatedTournament.tournamentName}" created successfully!'),
+                _createOnline
+                    ? 'Tournament created! Code: $tournamentCode'
+                    : 'Tournament "${generatedTournament.tournamentName}" created successfully!'),
             backgroundColor: AppTheme.successGreen,
+            duration: const Duration(seconds: 4),
           ),
         );
 
-        // TODO: Navigate to tournament screen or save to storage
-        // For now, just go back
-        Navigator.pop(context);
+        // Navigate to appropriate screen
+        if (_createOnline && tournamentCode != null) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => LiveTeamTournamentScreen(
+                tournamentCode: tournamentCode!,
+                userRole: 'Admin',
+                isCreator: true,
+              ),
+            ),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => TeamTournamentScreen(
+                tournament: generatedTournament,
+                isOffline: true,
+                userRole: 'Admin',
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       // Close loading dialog
@@ -948,5 +954,65 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         );
       }
     }
+  }
+
+  // Change 2: Info dialog method with better styling
+  void _showInfoDialog(String title, String content) {
+    // Split content by double newlines to get paragraphs
+    final paragraphs = content.split('\n\n');
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: paragraphs.map((paragraph) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceDark,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppTheme.primaryTeal.withOpacity(0.3),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  paragraph.trim(),
+                  style: const TextStyle(
+                    color: AppTheme.textLight,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Got it!',
+              style: TextStyle(
+                color: AppTheme.primaryTeal,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

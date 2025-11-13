@@ -28,19 +28,32 @@ class StandingsCalculator {
       );
     }
 
-    // Process all completed matches
+    // Process all completed and cancelled matches
     for (final match in matches) {
-      if (match.status != MatchStatus.completed || match.result == null) {
-        continue;
-      }
-
       final homeId = match.teamHome.teamId;
       final awayId = match.teamAway?.teamId;
       if (awayId == null) continue; // Skip bye matches
 
-      final result = match.result!;
       final homeStanding = standingsMap[homeId]!;
       final awayStanding = standingsMap[awayId]!;
+
+      // Handle cancelled matches
+      if (match.status == MatchStatus.cancelled) {
+        homeStanding.matchesCancelled++;
+        awayStanding.matchesCancelled++;
+        // Cancelled matches don't give points but count as played
+        homeStanding.matchesPlayed++;
+        awayStanding.matchesPlayed++;
+        continue;
+      }
+
+      // Process completed matches
+      if ((match.status != MatchStatus.completed && match.status != MatchStatus.finished) || 
+          match.result == null) {
+        continue;
+      }
+
+      final result = match.result!;
 
       // Update matches played
       homeStanding.matchesPlayed++;
@@ -180,7 +193,19 @@ class StandingsCalculator {
   /// Check if all matches in a round/group are completed
   static bool areAllMatchesCompleted(List<TeamMatch> matches) {
     return matches.every((match) =>
-        match.status == MatchStatus.completed || match.isBye);
+        match.status == MatchStatus.completed || 
+        match.status == MatchStatus.finished || 
+        match.isBye);
+  }
+
+  /// Check if any matches were cancelled (for conditional column display)
+  static bool hasAnyCancelledMatches(List<TeamMatch> matches) {
+    return matches.any((match) => match.status == MatchStatus.cancelled);
+  }
+
+  /// Check if any team has cancelled matches (for conditional column display)
+  static bool hasAnyCancelledMatchesInStandings(List<Standing> standings) {
+    return standings.any((standing) => standing.matchesCancelled > 0);
   }
 
   /// Get match completion percentage
