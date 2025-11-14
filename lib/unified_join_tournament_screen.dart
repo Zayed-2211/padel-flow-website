@@ -30,9 +30,7 @@ class _UnifiedJoinTournamentScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Join Tournament'),
-      ),
+      appBar: AppBar(title: const Text('Join Tournament')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTheme.spacingLarge),
         child: Column(
@@ -74,9 +72,7 @@ class _UnifiedJoinTournamentScreenState
               controller: _codeController,
               decoration: AppTheme.inputDecoration(
                 hint: 'Tournament Code',
-              ).copyWith(
-                prefixIcon: const Icon(Icons.tag),
-              ),
+              ).copyWith(prefixIcon: const Icon(Icons.tag)),
               textCapitalization: TextCapitalization.characters,
               onChanged: (value) {
                 setState(() {
@@ -91,9 +87,7 @@ class _UnifiedJoinTournamentScreenState
               controller: _passwordController,
               decoration: AppTheme.inputDecoration(
                 hint: 'Password (optional)',
-              ).copyWith(
-                prefixIcon: const Icon(Icons.lock_outline),
-              ),
+              ).copyWith(prefixIcon: const Icon(Icons.lock_outline)),
               obscureText: true,
               onChanged: (value) {
                 setState(() {
@@ -115,7 +109,9 @@ class _UnifiedJoinTournamentScreenState
                 padding: const EdgeInsets.all(AppTheme.spacingMedium),
                 decoration: BoxDecoration(
                   color: AppTheme.errorRed.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusMedium,
+                  ),
                   border: Border.all(color: AppTheme.errorRed),
                 ),
                 child: Row(
@@ -140,18 +136,19 @@ class _UnifiedJoinTournamentScreenState
             ElevatedButton(
               onPressed: _isLoading ? null : _joinTournament,
               style: AppTheme.primaryButton(),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppTheme.textLight,
+              child:
+                  _isLoading
+                      ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppTheme.textLight,
+                          ),
                         ),
-                      ),
-                    )
-                  : const Text('Join Tournament'),
+                      )
+                      : const Text('Join Tournament'),
             ),
           ],
         ),
@@ -160,7 +157,7 @@ class _UnifiedJoinTournamentScreenState
   }
 
   Future<void> _joinTournament() async {
-    final code = _codeController.text.trim().toUpperCase();
+    var code = _codeController.text.trim().toUpperCase().replaceAll('-', '');
 
     if (code.isEmpty) {
       setState(() {
@@ -176,14 +173,19 @@ class _UnifiedJoinTournamentScreenState
 
     try {
       if (code.length == 6) {
-        // Mixer tournament
+        // Mixer tournament (6 digits)
         await _joinMixerTournament(code);
       } else if (code.length == 8) {
-        // Team tournament
+        // Team tournament (8 digits) - format as XXXX-XXXX
+        final formattedCode = '${code.substring(0, 4)}-${code.substring(4)}';
+        await _joinTeamTournament(formattedCode);
+      } else if (code.length == 9 && code.contains('-')) {
+        // Already formatted team code (XXXX-XXXX)
         await _joinTeamTournament(code);
       } else {
         setState(() {
-          _errorMessage = 'Invalid code. Use 6 digits for Mixer or 8 digits for Team tournaments';
+          _errorMessage =
+              'Invalid code. Use 6 digits for Mixer or 8 digits for Team tournaments';
           _isLoading = false;
         });
       }
@@ -198,10 +200,11 @@ class _UnifiedJoinTournamentScreenState
   Future<void> _joinMixerTournament(String code) async {
     try {
       // Check if tournament exists in Firestore
-      final doc = await FirebaseFirestore.instance
-          .collection('tournaments')
-          .doc(code)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('tournaments')
+              .doc(code)
+              .get();
 
       if (!doc.exists) {
         setState(() {
@@ -213,7 +216,8 @@ class _UnifiedJoinTournamentScreenState
 
       // Get access settings
       final data = doc.data()!;
-      final allowViewers = data['allowViewers'] as bool? ?? false; // Used in error dialog
+      final allowViewers =
+          data['allowViewers'] as bool? ?? false; // Used in error dialog
       final editorPassword = data['editorPassword'] as String?;
       final enteredPassword = _passwordController.text.trim();
 
@@ -222,9 +226,9 @@ class _UnifiedJoinTournamentScreenState
       //         -> Everyone joins as Editor
       // Case 2: Password set (allowEditors=true, allowViewers=true, editorPassword!=null)
       //         -> No password entered = Viewer, Correct password = Editor, Wrong password = retry or join as viewer
-      
+
       String userRole;
-      
+
       if (editorPassword == null || editorPassword.isEmpty) {
         // Case 1: No password required - everyone is editor
         userRole = 'Editor';
@@ -255,10 +259,9 @@ class _UnifiedJoinTournamentScreenState
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => LiveTournamentScreen(
-              gameCode: code,
-              userRole: userRole,
-            ),
+            builder:
+                (context) =>
+                    LiveTournamentScreen(gameCode: code, userRole: userRole),
           ),
         );
       }
@@ -273,10 +276,11 @@ class _UnifiedJoinTournamentScreenState
   Future<void> _joinTeamTournament(String code) async {
     try {
       // Check if tournament exists in Firestore
-      final doc = await FirebaseFirestore.instance
-          .collection('teamTournaments')
-          .doc(code)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('team_tournaments')
+              .doc(code)
+              .get();
 
       if (!doc.exists) {
         setState(() {
@@ -293,7 +297,7 @@ class _UnifiedJoinTournamentScreenState
 
       // Determine user role (same logic as mixer)
       String userRole;
-      
+
       if (editorPassword == null || editorPassword.isEmpty) {
         // No password required - everyone is editor
         userRole = 'Editor';
@@ -324,11 +328,12 @@ class _UnifiedJoinTournamentScreenState
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => LiveTeamTournamentScreen(
-              tournamentCode: code,
-              userRole: userRole,
-              isCreator: false,
-            ),
+            builder:
+                (context) => LiveTeamTournamentScreen(
+                  tournamentCode: code,
+                  userRole: userRole,
+                  isCreator: false,
+                ),
           ),
         );
       }
@@ -343,105 +348,123 @@ class _UnifiedJoinTournamentScreenState
   void _showPasswordErrorDialog(String code, bool allowViewers) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.cardDark,
-        title: const Row(
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.errorRed),
-            SizedBox(width: 8),
-            Text('Incorrect Password', style: AppTheme.titleText),
-          ],
-        ),
-        content: const Text(
-          'The editor password you entered is incorrect.',
-          style: AppTheme.bodyText,
-        ),
-        actions: [
-          if (allowViewers)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context); // Close dialog
-                // Join as viewer
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => LiveTournamentScreen(
-                      gameCode: code,
-                      userRole: 'Viewer',
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Join as Viewer', style: TextStyle(color: AppTheme.primaryTeal)),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: AppTheme.errorRed),
+                SizedBox(width: 8),
+                Text('Incorrect Password', style: AppTheme.titleText),
+              ],
             ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Close dialog, stay on join screen
-              _passwordController.clear();
-              setState(() {
-                _errorMessage = 'Please try again with the correct password';
-              });
-            },
-            child: const Text('Try Again', style: TextStyle(color: AppTheme.primaryTeal)),
+            content: const Text(
+              'The editor password you entered is incorrect.',
+              style: AppTheme.bodyText,
+            ),
+            actions: [
+              if (allowViewers)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context); // Close dialog
+                    // Join as viewer
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (context) => LiveTournamentScreen(
+                              gameCode: code,
+                              userRole: 'Viewer',
+                            ),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Join as Viewer',
+                    style: TextStyle(color: AppTheme.primaryTeal),
+                  ),
+                ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context); // Close dialog, stay on join screen
+                  _passwordController.clear();
+                  setState(() {
+                    _errorMessage =
+                        'Please try again with the correct password';
+                  });
+                },
+                child: const Text(
+                  'Try Again',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _showPasswordErrorDialogTeam(String code) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.cardDark,
-        title: const Row(
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.errorRed),
-            SizedBox(width: 8),
-            Text('Incorrect Password', style: AppTheme.titleText),
-          ],
-        ),
-        content: const Text(
-          'The editor password you entered is incorrect.',
-          style: AppTheme.bodyText,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context); // Close dialog
-              // Join as viewer
-              final doc = await FirebaseFirestore.instance
-                  .collection('teamTournaments')
-                  .doc(code)
-                  .get();
-              if (doc.exists && mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => LiveTeamTournamentScreen(
-                      tournamentCode: code,
-                      userRole: 'Viewer',
-                      isCreator: false,
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text('Join as Viewer', style: TextStyle(color: AppTheme.primaryTeal)),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: AppTheme.errorRed),
+                SizedBox(width: 8),
+                Text('Incorrect Password', style: AppTheme.titleText),
+              ],
+            ),
+            content: const Text(
+              'The editor password you entered is incorrect.',
+              style: AppTheme.bodyText,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(context); // Close dialog
+                  // Join as viewer
+                  final doc =
+                      await FirebaseFirestore.instance
+                          .collection('team_tournaments')
+                          .doc(code)
+                          .get();
+                  if (doc.exists && mounted) {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (context) => LiveTeamTournamentScreen(
+                              tournamentCode: code,
+                              userRole: 'Viewer',
+                              isCreator: false,
+                            ),
+                      ),
+                    );
+                  }
+                },
+                child: const Text(
+                  'Join as Viewer',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context); // Close dialog, stay on join screen
+                  _passwordController.clear();
+                  setState(() {
+                    _errorMessage =
+                        'Please try again with the correct password';
+                  });
+                },
+                child: const Text(
+                  'Try Again',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context); // Close dialog, stay on join screen
-              _passwordController.clear();
-              setState(() {
-                _errorMessage = 'Please try again with the correct password';
-              });
-            },
-            child: const Text('Try Again', style: TextStyle(color: AppTheme.primaryTeal)),
-          ),
-        ],
-      ),
     );
   }
-
 }

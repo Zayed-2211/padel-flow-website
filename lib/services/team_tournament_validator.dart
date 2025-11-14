@@ -3,9 +3,11 @@ import '../models/team_tournament_models.dart';
 /// Service for validating team tournament creation and configuration
 class TeamTournamentValidator {
   /// Validate tournament creation configuration
-  /// 
+  ///
   /// Returns: List of error messages (empty if valid)
-  static List<String> validateTournamentCreation(TeamTournamentState tournament) {
+  static List<String> validateTournamentCreation(
+    TeamTournamentState tournament,
+  ) {
     final errors = <String>[];
 
     // 1. Validate tournament name
@@ -41,9 +43,7 @@ class TeamTournamentValidator {
         if (numTeams < 3) {
           errors.add('Round Robin requires minimum 3 teams');
         }
-        if (numTeams > 16) {
-          errors.add('Round Robin with more than 16 teams not recommended');
-        }
+        // Removed 16 team limit - allow up to 32 teams
         break;
 
       case TeamTournamentType.knockout:
@@ -53,7 +53,8 @@ class TeamTournamentValidator {
       case TeamTournamentType.groupKnockout:
         if (numTeams % 4 != 0) {
           errors.add(
-              'Group + Knockout requires teams divisible by 4 (8, 12, 16, 20, 24, 28, 32)');
+            'Group + Knockout requires teams divisible by 4 (8, 12, 16, 20, 24, 28, 32)',
+          );
         }
         if (numTeams < 8) {
           errors.add('Group + Knockout requires minimum 8 teams');
@@ -98,10 +99,13 @@ class TeamTournamentValidator {
     }
 
     // 9. Check for duplicate team names
-    final teamNames = tournament.teams.map((t) => t.teamName.toLowerCase()).toList();
+    final teamNames =
+        tournament.teams.map((t) => t.teamName.toLowerCase()).toList();
     final uniqueNames = teamNames.toSet();
     if (teamNames.length != uniqueNames.length) {
-      errors.add('Duplicate team names found. Each team must have a unique name');
+      errors.add(
+        'Duplicate team names found. Each team must have a unique name',
+      );
     }
 
     // 10. Validate team data
@@ -122,7 +126,7 @@ class TeamTournamentValidator {
   }
 
   /// Validate match result before saving
-  /// 
+  ///
   /// Returns: List of error messages (empty if valid)
   static List<String> validateMatchResult(
     List<SetResult> sets,
@@ -138,13 +142,15 @@ class TeamTournamentValidator {
     }
 
     if (sets.length > setsPerMatch) {
-      errors.add('Too many sets: expected max $setsPerMatch, got ${sets.length}');
+      errors.add(
+        'Too many sets: expected max $setsPerMatch, got ${sets.length}',
+      );
     }
 
     // 2. Validate each set
     for (int i = 0; i < sets.length; i++) {
       final set = sets[i];
-      
+
       // Validate games are non-negative
       if (set.gamesHome < 0 || set.gamesAway < 0) {
         errors.add('Set ${i + 1}: Games cannot be negative');
@@ -169,14 +175,18 @@ class TeamTournamentValidator {
         case GamesFormat.bestOf3:
           // Best of 3 games (max 3 total)
           if (set.gamesHome + set.gamesAway > 3) {
-            errors.add('Set ${i + 1}: Maximum 3 games total in Best of 3 format');
+            errors.add(
+              'Set ${i + 1}: Maximum 3 games total in Best of 3 format',
+            );
           }
           break;
 
         case GamesFormat.bestOf5:
           // Best of 5 games (max 5 total)
           if (set.gamesHome + set.gamesAway > 5) {
-            errors.add('Set ${i + 1}: Maximum 5 games total in Best of 5 format');
+            errors.add(
+              'Set ${i + 1}: Maximum 5 games total in Best of 5 format',
+            );
           }
           break;
 
@@ -188,7 +198,9 @@ class TeamTournamentValidator {
 
       // Validate that there's a winner for the set
       if (set.gamesHome == set.gamesAway) {
-        errors.add('Set ${i + 1}: There must be a winner (games cannot be equal)');
+        errors.add(
+          'Set ${i + 1}: There must be a winner (games cannot be equal)',
+        );
       }
     }
 
@@ -240,7 +252,7 @@ class TeamTournamentValidator {
   static bool isValidTeamCount(TeamTournamentType type, int count) {
     switch (type) {
       case TeamTournamentType.roundRobin:
-        return count >= 3 && count <= 16;
+        return count >= 3 && count <= 32; // Allow up to 32 teams
       case TeamTournamentType.knockout:
         return count >= 2;
       case TeamTournamentType.groupKnockout:

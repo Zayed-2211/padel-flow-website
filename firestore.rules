@@ -2,40 +2,50 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // User documents - users can only read/write their own data
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
     
-    // Mixer Tournament collection rules
-    match /tournaments/{gameCode} {
-      // Anyone can read if they know the game code
-      allow read: if true;
-      
-      // Anyone can create tournaments (works with or without auth)
+    // ==================== USERS COLLECTION ====================
+    // Allow users to create and manage their own profile
+    match /users/{userId} {
+      // Anyone can create a user document (for sign-up)
       allow create: if true;
       
-      // Anyone can update (for collaborative editing)
-      // In production, you may want to restrict this based on allowEditsByJoiners
-      allow update: if true;
+      // Users can read/write their own data
+      allow read, write: if request.auth != null && request.auth.uid == userId;
       
-      // Anyone can delete (for testing - restrict in production)
-      allow delete: if true;
+      // Allow reading other users' public data (for displaying names, etc.)
+      allow read: if request.auth != null;
     }
     
-    // Team Tournament collection rules
-    match /team_tournaments/{tournamentId} {
-      // Anyone can read if they know the tournament code
+    // ==================== MIXER TOURNAMENTS ====================
+    match /tournaments/{gameCode} {
+      // Anyone can read (viewers, editors, admins)
       allow read: if true;
       
-      // Anyone can create tournaments (works with or without auth)
+      // Anyone can create (authenticated or anonymous)
       allow create: if true;
       
       // Anyone can update (for collaborative editing)
       // Password validation happens client-side
       allow update: if true;
       
-      // Anyone can delete (for testing - restrict in production)
+      // Anyone can delete (for cleanup)
+      allow delete: if true;
+    }
+    
+    // ==================== TEAM TOURNAMENTS ====================
+    match /team_tournaments/{tournamentId} {
+      // Anyone can read (viewers, editors, admins)
+      // This includes get, list, and queries
+      allow read: if true;
+      
+      // Anyone can create (authenticated or anonymous)
+      allow create: if true;
+      
+      // Anyone can update (for collaborative editing)
+      // Password validation happens client-side
+      allow update: if true;
+      
+      // Anyone can delete (for cleanup)
       allow delete: if true;
     }
   }

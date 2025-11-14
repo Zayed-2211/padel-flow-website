@@ -21,13 +21,15 @@ class TournamentScreen extends StatefulWidget {
   State<TournamentScreen> createState() => _TournamentScreenState();
 }
 
-class _TournamentScreenState extends State<TournamentScreen> with SingleTickerProviderStateMixin {
+class _TournamentScreenState extends State<TournamentScreen>
+    with SingleTickerProviderStateMixin {
   TournamentState? state;
   bool isLoading = true;
   bool isSyncing = false;
   String? _syncError; // Track sync errors
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _firebaseListener;
-  int? _previousCurrentSetIndex; // Track previous current set for remote change detection
+  int?
+  _previousCurrentSetIndex; // Track previous current set for remote change detection
 
   // Filter state
   List<String> _filterTeam1 = [];
@@ -37,7 +39,7 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
   // Scroll controller for auto-scroll to top
   final ScrollController _scrollController = ScrollController();
-  
+
   // New current set visual effect
   bool _showNewCurrentSetEffect = false;
 
@@ -56,13 +58,13 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
     _scrollController.dispose();
     super.dispose();
   }
-  
+
   // Trigger visual effect for new current set
   void _triggerNewCurrentSetEffect() {
     setState(() {
       _showNewCurrentSetEffect = true;
     });
-    
+
     // Hide effect after 2 seconds
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {
@@ -96,7 +98,7 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
           }
         }
       });
-      
+
       // Set up Firebase listener for online tournaments
       _setupFirebaseListener();
     } else {
@@ -105,63 +107,65 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
       });
     }
   }
-  
+
   // Set up real-time Firebase listener
   void _setupFirebaseListener() {
     if (state == null || state!.gameCode == null) return;
     if (!FirebaseService().isInitialized) return;
-    
+
     // Store initial current set index
     _previousCurrentSetIndex = state!.currentSetIndex;
-    
+
     // Cancel existing listener if any
     _firebaseListener?.cancel();
-    
+
     // Listen to tournament changes
     _firebaseListener = TournamentFirebaseService()
         .listenToTournament(state!.gameCode!)
         .listen(
-      (snapshot) {
-        if (!snapshot.exists || !mounted) return;
-        
-        final data = snapshot.data();
-        if (data == null) return;
-        
-        final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
-        if (tournamentData == null) return;
-        
-        // Parse new state from Firebase
-        final newState = TournamentState.fromJson(tournamentData);
-        newState.gameCode = state!.gameCode; // Preserve game code
-        
-        // Check if current set changed (remote user changed it)
-        final currentSetChanged = _previousCurrentSetIndex != null && 
-                                   _previousCurrentSetIndex != newState.currentSetIndex;
-        
-        // Update state if different
-        setState(() {
-          state = newState;
-          // Re-sort after receiving updates
-          _resortSchedule();
-          
-          // Update previous index
-          _previousCurrentSetIndex = newState.currentSetIndex;
-        });
-        
-        // If current set changed remotely, trigger visual feedback
-        if (currentSetChanged) {
-          _handleRemoteCurrentSetChange();
-        }
-        
-        // Save to local storage
-        _saveStateLocally();
-      },
-      onError: (error) {
-        print('⚠️ Firebase listener error: $error');
-      },
-    );
+          (snapshot) {
+            if (!snapshot.exists || !mounted) return;
+
+            final data = snapshot.data();
+            if (data == null) return;
+
+            final tournamentData =
+                data['tournamentData'] as Map<String, dynamic>?;
+            if (tournamentData == null) return;
+
+            // Parse new state from Firebase
+            final newState = TournamentState.fromJson(tournamentData);
+            newState.gameCode = state!.gameCode; // Preserve game code
+
+            // Check if current set changed (remote user changed it)
+            final currentSetChanged =
+                _previousCurrentSetIndex != null &&
+                _previousCurrentSetIndex != newState.currentSetIndex;
+
+            // Update state if different
+            setState(() {
+              state = newState;
+              // Re-sort after receiving updates
+              _resortSchedule();
+
+              // Update previous index
+              _previousCurrentSetIndex = newState.currentSetIndex;
+            });
+
+            // If current set changed remotely, trigger visual feedback
+            if (currentSetChanged) {
+              _handleRemoteCurrentSetChange();
+            }
+
+            // Save to local storage
+            _saveStateLocally();
+          },
+          onError: (error) {
+            print('⚠️ Firebase listener error: $error');
+          },
+        );
   }
-  
+
   // Handle when another user changes the current set
   void _handleRemoteCurrentSetChange() {
     // Scroll to top
@@ -172,11 +176,11 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
         curve: Curves.easeOut,
       );
     }
-    
+
     // Trigger glow effect
     _triggerNewCurrentSetEffect();
   }
-  
+
   // Save state locally without syncing to Firebase
   Future<void> _saveStateLocally() async {
     if (state != null) {
@@ -200,10 +204,12 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
       // Sync to Firebase if this is an online tournament
       if (state!.gameCode != null && FirebaseService().isInitialized) {
-        setState(() {
-          isSyncing = true;
-          _syncError = null;
-        });
+        if (mounted) {
+          setState(() {
+            isSyncing = true;
+            _syncError = null;
+          });
+        }
         try {
           await TournamentFirebaseService().updateTournament(
             gameCode: state!.gameCode!,
@@ -229,11 +235,11 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
       }
     }
   }
-  
+
   // Manual sync method for cloud icon - syncs both ways
   Future<void> _manualSync() async {
     if (state == null || state!.gameCode == null) return;
-    
+
     if (!FirebaseService().isInitialized) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -244,43 +250,45 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
       );
       return;
     }
-    
+
     setState(() {
       isSyncing = true;
       _syncError = null;
     });
-    
+
     try {
       // First, push local changes to Firebase
       await TournamentFirebaseService().updateTournament(
         gameCode: state!.gameCode!,
         tournamentData: state!,
       );
-      
+
       // Then, pull latest from Firebase to ensure we're in sync
-      final doc = await FirebaseFirestore.instance
-          .collection('tournaments')
-          .doc(state!.gameCode!)
-          .get();
-      
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('tournaments')
+              .doc(state!.gameCode!)
+              .get();
+
       if (doc.exists && mounted) {
         final data = doc.data();
         if (data != null) {
-          final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
+          final tournamentData =
+              data['tournamentData'] as Map<String, dynamic>?;
           if (tournamentData != null) {
             final newState = TournamentState.fromJson(tournamentData);
             newState.gameCode = state!.gameCode;
-            
+
             setState(() {
               state = newState;
               _resortSchedule();
             });
-            
+
             await _saveStateLocally();
           }
         }
       }
-      
+
       if (mounted) {
         setState(() {
           isSyncing = false;
@@ -325,12 +333,12 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
       if (match.status == 'done' && match.winner != null) {
         final winningTeam = match.winner == 1 ? match.team1 : match.team2;
         final losingTeam = match.winner == 1 ? match.team2 : match.team1;
-        
+
         for (var playerName in winningTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.wins++;
         }
-        
+
         for (var playerName in losingTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.losses++;
@@ -599,56 +607,224 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
     // GROUP 1: Sets 1-14
     final group0 = [
-      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[3]],
+        'team2': [p[2], p[4]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[4]],
+        'team2': [p[3], p[5]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // GROUP 2: Sets 15-28
     final group1 = [
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[3]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[3]],
+        'team2': [p[2], p[4]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // GROUP 3: Sets 29-42
     final group2 = [
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[4]],
+        'team2': [p[3], p[5]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[3]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // Return the requested group (cycle through 0, 1, 2)
@@ -937,7 +1113,8 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
       // Show dialog to select games count (2-13)
       // Get available game counts based on format
       final availableGameCounts = getAvailableGameCounts(state!.gameFormat);
-      int selectedGames = availableGameCounts.contains(2) ? 2 : availableGameCounts.first;
+      int selectedGames =
+          availableGameCounts.contains(2) ? 2 : availableGameCounts.first;
       final gamesCount = await showDialog<int>(
         context: context,
         builder:
@@ -1358,15 +1535,16 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
           // Generate new sets from the next group
           final playerNames = state!.players.map((p) => p.name).toList();
-          final nextGroupSets = state!.players.length == 6
-              ? _get6PlayerGroupMatchups(
-                  playerNames,
-                  state!.currentRotationGroup,
-                )
-              : _get7PlayerGroupMatchups(
-                  playerNames,
-                  state!.currentRotationGroup,
-                );
+          final nextGroupSets =
+              state!.players.length == 6
+                  ? _get6PlayerGroupMatchups(
+                    playerNames,
+                    state!.currentRotationGroup,
+                  )
+                  : _get7PlayerGroupMatchups(
+                    playerNames,
+                    state!.currentRotationGroup,
+                  );
 
           for (var i = 0; i < nextGroupSets.length; i++) {
             final matchup = nextGroupSets[i];
@@ -1501,10 +1679,11 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
     // Fetch tournament access settings from Firebase
     Map<String, dynamic>? accessSettings;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('tournaments')
-          .doc(state!.gameCode!)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('tournaments')
+              .doc(state!.gameCode!)
+              .get();
       if (doc.exists) {
         accessSettings = doc.data();
       }
@@ -1516,10 +1695,11 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
     showDialog(
       context: context,
-      builder: (context) => _ShareTournamentDialog(
-        gameCode: state!.gameCode!,
-        accessSettings: accessSettings,
-      ),
+      builder:
+          (context) => _ShareTournamentDialog(
+            gameCode: state!.gameCode!,
+            accessSettings: accessSettings,
+          ),
     );
   }
 
@@ -1771,18 +1951,20 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
                 isSyncing
                     ? Icons.cloud_sync
                     : _syncError != null
-                        ? Icons.cloud_off
-                        : Icons.cloud_done,
-                color: isSyncing
-                    ? AppTheme.primaryTeal
-                    : _syncError != null
+                    ? Icons.cloud_off
+                    : Icons.cloud_done,
+                color:
+                    isSyncing
+                        ? AppTheme.primaryTeal
+                        : _syncError != null
                         ? AppTheme.errorRed
                         : AppTheme.successGreen,
               ),
               onPressed: isSyncing ? null : _manualSync,
-              tooltip: isSyncing
-                  ? 'Syncing...'
-                  : _syncError != null
+              tooltip:
+                  isSyncing
+                      ? 'Syncing...'
+                      : _syncError != null
                       ? 'Sync failed - tap to retry'
                       : 'Tap to sync/reload',
             ),
@@ -2274,8 +2456,9 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
 
     // Check if this is the new current set with visual effect
     // Apply effect to current set (which is always at top after sorting)
-    final bool showEffect = _showNewCurrentSetEffect && match.status == 'current';
-    
+    final bool showEffect =
+        _showNewCurrentSetEffect && match.status == 'current';
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.only(bottom: AppTheme.spacingMedium),
@@ -2287,15 +2470,16 @@ class _TournamentScreenState extends State<TournamentScreen> with SingleTickerPr
           width: AppTheme.borderWidthMedium,
         ),
         // Add glowing shadow effect for new current set
-        boxShadow: showEffect
-            ? [
-                BoxShadow(
-                  color: AppTheme.primaryTeal.withOpacity(0.6),
-                  blurRadius: 20,
-                  spreadRadius: 5,
-                ),
-              ]
-            : null,
+        boxShadow:
+            showEffect
+                ? [
+                  BoxShadow(
+                    color: AppTheme.primaryTeal.withOpacity(0.6),
+                    blurRadius: 20,
+                    spreadRadius: 5,
+                  ),
+                ]
+                : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -2509,10 +2693,7 @@ class _ShareTournamentDialog extends StatefulWidget {
   final String gameCode;
   final Map<String, dynamic>? accessSettings;
 
-  const _ShareTournamentDialog({
-    required this.gameCode,
-    this.accessSettings,
-  });
+  const _ShareTournamentDialog({required this.gameCode, this.accessSettings});
 
   @override
   State<_ShareTournamentDialog> createState() => _ShareTournamentDialogState();
@@ -2523,10 +2704,12 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
 
   String _getAccessModeText() {
     if (widget.accessSettings == null) return 'Loading...';
-    
-    final allowViewers = widget.accessSettings!['allowViewers'] as bool? ?? false;
-    final allowEditors = widget.accessSettings!['allowEditors'] as bool? ?? false;
-    
+
+    final allowViewers =
+        widget.accessSettings!['allowViewers'] as bool? ?? false;
+    final allowEditors =
+        widget.accessSettings!['allowEditors'] as bool? ?? false;
+
     if (allowViewers && allowEditors) {
       return 'Mix (Viewers & Editors)';
     } else if (allowEditors) {
@@ -2539,10 +2722,12 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
 
   IconData _getAccessIcon() {
     if (widget.accessSettings == null) return Icons.help_outline;
-    
-    final allowViewers = widget.accessSettings!['allowViewers'] as bool? ?? false;
-    final allowEditors = widget.accessSettings!['allowEditors'] as bool? ?? false;
-    
+
+    final allowViewers =
+        widget.accessSettings!['allowViewers'] as bool? ?? false;
+    final allowEditors =
+        widget.accessSettings!['allowEditors'] as bool? ?? false;
+
     if (allowViewers && allowEditors) {
       return Icons.people;
     } else if (allowEditors) {
@@ -2576,7 +2761,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppTheme.spacingLarge),
-          
+
           // Game Code Display
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingLarge),
@@ -2593,9 +2778,9 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
               ),
             ),
           ),
-          
+
           const SizedBox(height: AppTheme.spacingLarge),
-          
+
           // Access Mode Display
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -2612,10 +2797,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Access Mode',
-                        style: AppTheme.labelText,
-                      ),
+                      const Text('Access Mode', style: AppTheme.labelText),
                       Text(
                         _getAccessModeText(),
                         style: AppTheme.bodyText.copyWith(
@@ -2628,7 +2810,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
               ],
             ),
           ),
-          
+
           // Editor Password Display (if exists)
           if (hasPassword) ...[
             const SizedBox(height: AppTheme.spacingMedium),
@@ -2641,7 +2823,11 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.lock, color: AppTheme.warningAmber, size: 20),
+                  const Icon(
+                    Icons.lock,
+                    color: AppTheme.warningAmber,
+                    size: 20,
+                  ),
                   const SizedBox(width: AppTheme.spacingSmall),
                   Expanded(
                     child: Column(
@@ -2662,7 +2848,9 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                   ),
                   IconButton(
                     icon: Icon(
-                      _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                      _isPasswordVisible
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                       color: AppTheme.warningAmber,
                     ),
                     onPressed: () {
@@ -2670,15 +2858,16 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                         _isPasswordVisible = !_isPasswordVisible;
                       });
                     },
-                    tooltip: _isPasswordVisible ? 'Hide password' : 'Show password',
+                    tooltip:
+                        _isPasswordVisible ? 'Hide password' : 'Show password',
                   ),
                 ],
               ),
             ),
           ],
-          
+
           const SizedBox(height: AppTheme.spacingLarge),
-          
+
           // Copy Button
           SizedBox(
             width: double.infinity,

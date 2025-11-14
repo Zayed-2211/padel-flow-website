@@ -7,18 +7,22 @@ import '../app_theme.dart';
 class TeamDetailScreen extends StatelessWidget {
   final Team team;
   final TeamTournamentState tournament;
+  final String? userRole;
+  final Function(Team)? onTeamEdited;
 
   const TeamDetailScreen({
     Key? key,
     required this.team,
     required this.tournament,
+    this.userRole,
+    this.onTeamEdited,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final teamStats = _calculateTeamStats();
     final headToHead = _calculateHeadToHead();
-    
+
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
@@ -31,6 +35,14 @@ class TeamDetailScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          if (userRole == 'Admin' || userRole == 'Editor')
+            IconButton(
+              icon: const Icon(Icons.edit, color: AppTheme.primaryTeal),
+              onPressed: () => _showEditDialog(context),
+              tooltip: 'Edit team',
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -38,16 +50,16 @@ class TeamDetailScreen extends StatelessWidget {
           children: [
             // Team Header
             _buildTeamHeader(),
-            
+
             // Overall Statistics
             _buildOverallStats(teamStats),
-            
+
             // Head-to-Head Records
             _buildHeadToHead(headToHead),
-            
+
             // Match History
             _buildMatchHistory(teamStats['matches'] as List<TeamMatch>),
-            
+
             // Player Stats
             _buildPlayerStats(teamStats),
           ],
@@ -125,7 +137,7 @@ class TeamDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Stats grid
             GridView.count(
               crossAxisCount: 3,
@@ -135,19 +147,27 @@ class TeamDetailScreen extends StatelessWidget {
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               children: [
-                _buildStatBox('Matches', '${stats['matchesPlayed']}', Colors.blue),
+                _buildStatBox(
+                  'Matches',
+                  '${stats['matchesPlayed']}',
+                  Colors.blue,
+                ),
                 _buildStatBox('Wins', '${stats['wins']}', Colors.green),
                 _buildStatBox('Losses', '${stats['losses']}', Colors.red),
-                _buildStatBox('Win Rate', '${stats['winRate']}%', AppTheme.primaryTeal),
+                _buildStatBox(
+                  'Win Rate',
+                  '${stats['winRate']}%',
+                  AppTheme.primaryTeal,
+                ),
                 _buildStatBox('Points', '${stats['points']}', Colors.orange),
                 _buildStatBox('Rank', '#${stats['rank']}', Colors.purple),
               ],
             ),
-            
+
             const SizedBox(height: 16),
             const Divider(color: AppTheme.borderGray),
             const SizedBox(height: 16),
-            
+
             // Detailed stats
             _buildStatRow('Sets Won', '${stats['setsWon']}'),
             _buildStatRow('Sets Lost', '${stats['setsLost']}'),
@@ -155,7 +175,11 @@ class TeamDetailScreen extends StatelessWidget {
             _buildStatRow('Games Lost', '${stats['gamesLost']}'),
             _buildStatRow('Goal Difference', '${stats['goalDifference']}'),
             if (stats['cancelled'] > 0)
-              _buildStatRow('Cancelled', '${stats['cancelled']}', color: Colors.grey),
+              _buildStatRow(
+                'Cancelled',
+                '${stats['cancelled']}',
+                color: Colors.grey,
+              ),
           ],
         ),
       ),
@@ -164,7 +188,7 @@ class TeamDetailScreen extends StatelessWidget {
 
   Widget _buildStatBox(String label, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(8),
@@ -180,19 +204,19 @@ class TeamDetailScreen extends StatelessWidget {
               child: Text(
                 value,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: color,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Flexible(
             child: Text(
               label,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 color: AppTheme.textSecondary,
               ),
               textAlign: TextAlign.center,
@@ -213,10 +237,7 @@ class TeamDetailScreen extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondary,
-            ),
+            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
           ),
           Text(
             value,
@@ -236,7 +257,7 @@ class TeamDetailScreen extends StatelessWidget {
     if (matches.isEmpty) {
       return const SizedBox.shrink();
     }
-    
+
     // Sort matches by round number
     final sortedMatches = List<TeamMatch>.from(matches);
     sortedMatches.sort((a, b) {
@@ -247,7 +268,7 @@ class TeamDetailScreen extends StatelessWidget {
       }
       return a.matchId.compareTo(b.matchId);
     });
-    
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: AppTheme.cardDark,
@@ -276,7 +297,7 @@ class TeamDetailScreen extends StatelessWidget {
     final isHome = match.teamHome.teamId == team.teamId;
     final opponent = isHome ? match.teamAway : match.teamHome;
     final result = _getMatchResult(match, isHome);
-    
+
     Color borderColor;
     if (result == 'W') {
       borderColor = Colors.green;
@@ -287,7 +308,7 @@ class TeamDetailScreen extends StatelessWidget {
     } else {
       borderColor = AppTheme.borderGray;
     }
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -319,7 +340,7 @@ class TeamDetailScreen extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                match.scheduledDate != null 
+                match.scheduledDate != null
                     ? DateFormat('d MMM').format(match.scheduledDate!)
                     : 'TBD',
                 style: const TextStyle(
@@ -340,7 +361,7 @@ class TeamDetailScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          
+
           // Opponent and result
           Row(
             children: [
@@ -363,10 +384,15 @@ class TeamDetailScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  result == 'W' ? 'WON' : 
-                  result == 'L' ? 'LOST' : 
-                  result == 'C' ? 'CANCELLED' : 
-                  result == 'D' ? 'DRAW' : 'TBD',
+                  result == 'W'
+                      ? 'WON'
+                      : result == 'L'
+                      ? 'LOST'
+                      : result == 'C'
+                      ? 'CANCELLED'
+                      : result == 'D'
+                      ? 'DRAW'
+                      : 'TBD',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -376,7 +402,7 @@ class TeamDetailScreen extends StatelessWidget {
               ),
             ],
           ),
-          
+
           // Scores
           if (match.result != null) ...[
             const SizedBox(height: 8),
@@ -399,7 +425,7 @@ class TeamDetailScreen extends StatelessWidget {
       default:
         color = Colors.blue;
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -423,7 +449,7 @@ class TeamDetailScreen extends StatelessWidget {
     if (headToHead.isEmpty) {
       return const SizedBox.shrink();
     }
-    
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: AppTheme.cardDark,
@@ -441,20 +467,22 @@ class TeamDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            ...headToHead.entries.map((entry) => _buildHeadToHeadItem(
-              entry.key,
-              entry.value,
-            )),
+            ...headToHead.entries.map(
+              (entry) => _buildHeadToHeadItem(entry.key, entry.value),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeadToHeadItem(String opponentName, Map<String, dynamic> record) {
+  Widget _buildHeadToHeadItem(
+    String opponentName,
+    Map<String, dynamic> record,
+  ) {
     final wins = record['wins'] as int;
     final losses = record['losses'] as int;
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -477,9 +505,12 @@ class TeamDetailScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: wins > losses ? Colors.green.withOpacity(0.2) : 
-                     wins < losses ? Colors.red.withOpacity(0.2) : 
-                     Colors.orange.withOpacity(0.2),
+              color:
+                  wins > losses
+                      ? Colors.green.withOpacity(0.2)
+                      : wins < losses
+                      ? Colors.red.withOpacity(0.2)
+                      : Colors.orange.withOpacity(0.2),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -487,8 +518,12 @@ class TeamDetailScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: wins > losses ? Colors.green : 
-                       wins < losses ? Colors.red : Colors.orange,
+                color:
+                    wins > losses
+                        ? Colors.green
+                        : wins < losses
+                        ? Colors.red
+                        : Colors.orange,
               ),
             ),
           ),
@@ -563,19 +598,19 @@ class TeamDetailScreen extends StatelessWidget {
   /// Calculate team statistics
   Map<String, dynamic> _calculateTeamStats() {
     final allMatches = <TeamMatch>[];
-    
+
     // Collect all matches for this team
     if (tournament.rounds != null) {
       for (final round in tournament.rounds!) {
         for (final match in round.matches) {
-          if (match.teamHome.teamId == team.teamId || 
+          if (match.teamHome.teamId == team.teamId ||
               match.teamAway?.teamId == team.teamId) {
             allMatches.add(match);
           }
         }
       }
     }
-    
+
     int wins = 0;
     int losses = 0;
     int draws = 0;
@@ -585,24 +620,24 @@ class TeamDetailScreen extends StatelessWidget {
     int gamesWon = 0;
     int gamesLost = 0;
     int points = 0;
-    
+
     for (final match in allMatches) {
       if (match.status == MatchStatus.cancelled) {
         cancelled++;
         continue;
       }
-      
+
       if (match.result == null) continue;
-      
+
       final isHome = match.teamHome.teamId == team.teamId;
       final result = match.result!;
-      
+
       if (isHome) {
         setsWon += result.setsWonHome;
         setsLost += result.setsWonAway;
         gamesWon += result.totalGamesHome;
         gamesLost += result.totalGamesAway;
-        
+
         if (result.winner == 'home') {
           wins++;
           points += 3;
@@ -617,7 +652,7 @@ class TeamDetailScreen extends StatelessWidget {
         setsLost += result.setsWonHome;
         gamesWon += result.totalGamesAway;
         gamesLost += result.totalGamesHome;
-        
+
         if (result.winner == 'away') {
           wins++;
           points += 3;
@@ -629,62 +664,69 @@ class TeamDetailScreen extends StatelessWidget {
         }
       }
     }
-    
+
     final matchesPlayed = wins + losses + draws + cancelled;
-    final winRate = matchesPlayed > 0 ? ((wins / matchesPlayed) * 100).toStringAsFixed(1) : '0.0';
+    final winRate =
+        matchesPlayed > 0
+            ? ((wins / matchesPlayed) * 100).toStringAsFixed(1)
+            : '0.0';
     final goalDifference = gamesWon - gamesLost;
-    
+
     // Get rank from standings
     int rank = 0;
     if (tournament.rounds != null && tournament.rounds!.isNotEmpty) {
-      final allTournamentMatches = tournament.rounds!
-          .expand((r) => r.matches)
-          .toList();
-      
+      final allTournamentMatches =
+          tournament.rounds!.expand((r) => r.matches).toList();
+
       // Calculate standings
       final standingsMap = <int, Map<String, int>>{};
       for (final t in tournament.teams) {
-        standingsMap[t.teamId] = {
-          'points': 0,
-          'gamesWon': 0,
-          'goalDiff': 0,
-        };
+        standingsMap[t.teamId] = {'points': 0, 'gamesWon': 0, 'goalDiff': 0};
       }
-      
+
       for (final match in allTournamentMatches) {
-        if (match.result == null || match.status == MatchStatus.cancelled) continue;
-        
+        if (match.result == null || match.status == MatchStatus.cancelled)
+          continue;
+
         final homeId = match.teamHome.teamId;
         final awayId = match.teamAway?.teamId;
         if (awayId == null) continue;
-        
+
         final result = match.result!;
-        standingsMap[homeId]!['gamesWon'] = standingsMap[homeId]!['gamesWon']! + result.totalGamesHome;
-        standingsMap[awayId]!['gamesWon'] = standingsMap[awayId]!['gamesWon']! + result.totalGamesAway;
-        standingsMap[homeId]!['goalDiff'] = standingsMap[homeId]!['goalDiff']! + (result.totalGamesHome - result.totalGamesAway);
-        standingsMap[awayId]!['goalDiff'] = standingsMap[awayId]!['goalDiff']! + (result.totalGamesAway - result.totalGamesHome);
-        
+        standingsMap[homeId]!['gamesWon'] =
+            standingsMap[homeId]!['gamesWon']! + result.totalGamesHome;
+        standingsMap[awayId]!['gamesWon'] =
+            standingsMap[awayId]!['gamesWon']! + result.totalGamesAway;
+        standingsMap[homeId]!['goalDiff'] =
+            standingsMap[homeId]!['goalDiff']! +
+            (result.totalGamesHome - result.totalGamesAway);
+        standingsMap[awayId]!['goalDiff'] =
+            standingsMap[awayId]!['goalDiff']! +
+            (result.totalGamesAway - result.totalGamesHome);
+
         if (result.winner == 'home') {
-          standingsMap[homeId]!['points'] = standingsMap[homeId]!['points']! + 3;
+          standingsMap[homeId]!['points'] =
+              standingsMap[homeId]!['points']! + 3;
         } else if (result.winner == 'away') {
-          standingsMap[awayId]!['points'] = standingsMap[awayId]!['points']! + 3;
+          standingsMap[awayId]!['points'] =
+              standingsMap[awayId]!['points']! + 3;
         }
       }
-      
-      final sortedTeams = standingsMap.entries.toList()
-        ..sort((a, b) {
-          if (a.value['points'] != b.value['points']) {
-            return b.value['points']!.compareTo(a.value['points']!);
-          }
-          if (a.value['gamesWon'] != b.value['gamesWon']) {
-            return b.value['gamesWon']!.compareTo(a.value['gamesWon']!);
-          }
-          return b.value['goalDiff']!.compareTo(a.value['goalDiff']!);
-        });
-      
+
+      final sortedTeams =
+          standingsMap.entries.toList()..sort((a, b) {
+            if (a.value['points'] != b.value['points']) {
+              return b.value['points']!.compareTo(a.value['points']!);
+            }
+            if (a.value['gamesWon'] != b.value['gamesWon']) {
+              return b.value['gamesWon']!.compareTo(a.value['gamesWon']!);
+            }
+            return b.value['goalDiff']!.compareTo(a.value['goalDiff']!);
+          });
+
       rank = sortedTeams.indexWhere((e) => e.key == team.teamId) + 1;
     }
-    
+
     return {
       'matchesPlayed': matchesPlayed,
       'wins': wins,
@@ -706,29 +748,31 @@ class TeamDetailScreen extends StatelessWidget {
   /// Calculate head-to-head records
   Map<String, Map<String, dynamic>> _calculateHeadToHead() {
     final headToHead = <String, Map<String, dynamic>>{};
-    
+
     if (tournament.rounds == null) return headToHead;
-    
+
     for (final round in tournament.rounds!) {
       for (final match in round.matches) {
-        if (match.result == null || match.status == MatchStatus.cancelled) continue;
-        
+        if (match.result == null || match.status == MatchStatus.cancelled)
+          continue;
+
         final isHome = match.teamHome.teamId == team.teamId;
         final opponent = isHome ? match.teamAway : match.teamHome;
-        
+
         if (opponent == null) continue;
         if (!isHome && match.teamAway?.teamId != team.teamId) continue;
-        
+
         final opponentName = opponent.teamName;
-        
+
         if (!headToHead.containsKey(opponentName)) {
           headToHead[opponentName] = {'wins': 0, 'losses': 0};
         }
-        
+
         final result = match.result!;
-        final won = (isHome && result.winner == 'home') || 
-                    (!isHome && result.winner == 'away');
-        
+        final won =
+            (isHome && result.winner == 'home') ||
+            (!isHome && result.winner == 'away');
+
         if (won) {
           headToHead[opponentName]!['wins']++;
         } else if (result.winner != 'draw') {
@@ -736,7 +780,7 @@ class TeamDetailScreen extends StatelessWidget {
         }
       }
     }
-    
+
     return headToHead;
   }
 
@@ -744,53 +788,281 @@ class TeamDetailScreen extends StatelessWidget {
   String _getMatchResult(TeamMatch match, bool isHome) {
     if (match.status == MatchStatus.cancelled) return 'C';
     if (match.result == null) return '-';
-    
+
     final result = match.result!;
     if (result.winner == 'draw') return 'D';
-    
-    final won = (isHome && result.winner == 'home') || 
-                (!isHome && result.winner == 'away');
-    
+
+    final won =
+        (isHome && result.winner == 'home') ||
+        (!isHome && result.winner == 'away');
+
     return won ? 'W' : 'L';
   }
 
   /// Build color-coded score line for match
   Widget _buildColoredScoreLine(TeamMatch match, bool isHome) {
     if (match.result == null) return const SizedBox.shrink();
-    
+
     return Wrap(
       spacing: 8,
       runSpacing: 4,
-      children: match.result!.sets.map((set) {
-        final myScore = isHome ? set.gamesHome : set.gamesAway;
-        final opponentScore = isHome ? set.gamesAway : set.gamesHome;
-        
-        Color color;
-        if (myScore > opponentScore) {
-          color = Colors.green;
-        } else if (myScore < opponentScore) {
-          color = Colors.red;
-        } else {
-          color = Colors.orange;
-        }
-        
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: color, width: 1),
+      children:
+          match.result!.sets.map((set) {
+            final myScore = isHome ? set.gamesHome : set.gamesAway;
+            final opponentScore = isHome ? set.gamesAway : set.gamesHome;
+
+            Color color;
+            if (myScore > opponentScore) {
+              color = Colors.green;
+            } else if (myScore < opponentScore) {
+              color = Colors.red;
+            } else {
+              color = Colors.orange;
+            }
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: color, width: 1),
+              ),
+              child: Text(
+                '$myScore-$opponentScore',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            );
+          }).toList(),
+    );
+  }
+
+  /// Show edit team dialog
+  void _showEditDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder:
+          (context) => _EditTeamDialog(
+            team: team,
+            onSave: (updatedTeam) {
+              if (onTeamEdited != null) {
+                onTeamEdited!(updatedTeam);
+              }
+              Navigator.pop(context); // Close team detail screen
+            },
           ),
-          child: Text(
-            '$myScore-$opponentScore',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: color,
+    );
+  }
+}
+
+/// Edit team dialog
+class _EditTeamDialog extends StatefulWidget {
+  final Team team;
+  final Function(Team) onSave;
+
+  const _EditTeamDialog({required this.team, required this.onSave});
+
+  @override
+  State<_EditTeamDialog> createState() => _EditTeamDialogState();
+}
+
+class _EditTeamDialogState extends State<_EditTeamDialog> {
+  late TextEditingController _teamNameController;
+  late TextEditingController _player1Controller;
+  late TextEditingController _player2Controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _teamNameController = TextEditingController(text: widget.team.teamName);
+    _player1Controller = TextEditingController(text: widget.team.player1);
+    _player2Controller = TextEditingController(text: widget.team.player2);
+  }
+
+  @override
+  void dispose() {
+    _teamNameController.dispose();
+    _player1Controller.dispose();
+    _player2Controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_teamNameController.text.trim().isEmpty ||
+        _player1Controller.text.trim().isEmpty ||
+        _player2Controller.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill in all fields'),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
+    final updatedTeam = widget.team.copyWith(
+      teamName: _teamNameController.text.trim(),
+      player1: _player1Controller.text.trim(),
+      player2: _player2Controller.text.trim(),
+    );
+
+    widget.onSave(updatedTeam);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Title
+            Row(
+              children: [
+                const Icon(Icons.edit, color: AppTheme.primaryTeal),
+                const SizedBox(width: 12),
+                const Text(
+                  'Edit Team',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
             ),
-          ),
-        );
-      }).toList(),
+            const SizedBox(height: 24),
+
+            // Team Name
+            const Text(
+              'Team Name',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _teamNameController,
+              decoration: InputDecoration(
+                hintText: 'Enter team name',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Player 1
+            const Text(
+              'Player 1',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _player1Controller,
+              decoration: InputDecoration(
+                hintText: 'Enter player 1 name',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Player 2
+            const Text(
+              'Player 2',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _player2Controller,
+              decoration: InputDecoration(
+                hintText: 'Enter player 2 name',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: AppTheme.borderGray),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryTeal,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      'Save',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textLight,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
 import '../services/standings_calculator.dart';
@@ -39,7 +41,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   void initState() {
     super.initState();
     _tournament = widget.tournament;
-    
+
     // Determine number of tabs based on tournament type
     int tabCount = _getTabCount();
     _tabController = TabController(length: tabCount, vsync: this);
@@ -59,19 +61,28 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   bool _isTournamentCompleted() {
     if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
       // All matches in all rounds must be completed
-      return _tournament.rounds?.every((round) =>
-        round.matches.every((match) => match.status == MatchStatus.completed)
-      ) ?? false;
+      return _tournament.rounds?.every(
+            (round) => round.matches.every(
+              (match) => match.status == MatchStatus.completed,
+            ),
+          ) ??
+          false;
     } else if (_tournament.tournamentType == TeamTournamentType.knockout) {
       // Final match must be completed
       final finalStage = _tournament.stages?.lastOrNull;
-      return finalStage?.matches.every((match) => match.status == MatchStatus.completed) ?? false;
+      return finalStage?.matches.every(
+            (match) => match.status == MatchStatus.completed,
+          ) ??
+          false;
     } else {
       // Group+Knockout: all knockout matches must be completed
       final knockoutStages = _tournament.stages;
-      return knockoutStages?.every((stage) =>
-        stage.matches.every((match) => match.status == MatchStatus.completed)
-      ) ?? false;
+      return knockoutStages?.every(
+            (stage) => stage.matches.every(
+              (match) => match.status == MatchStatus.completed,
+            ),
+          ) ??
+          false;
     }
   }
 
@@ -88,7 +99,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
 
   List<Widget> _getTabs() {
     List<Widget> tabs = [];
-    
+
     // For Round Robin, use "Rounds" tab, otherwise "Matches"
     if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
       tabs.add(const Tab(icon: Icon(Icons.view_list), text: 'Rounds'));
@@ -113,7 +124,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
 
   List<Widget> _getTabViews() {
     List<Widget> views = [];
-    
+
     // For Round Robin, use rounds view, otherwise matches view
     if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
       views.add(_buildRoundsTab());
@@ -143,25 +154,12 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       appBar: AppBar(
         backgroundColor: AppTheme.backgroundDark,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _tournament.tournamentName,
-              style: AppTheme.titleText.copyWith(
-                color: AppTheme.textLight,
-                fontSize: 18,
-              ),
-            ),
-            if (_tournament.tournamentCode != null)
-              Text(
-                'Code: ${_tournament.tournamentCode}',
-                style: AppTheme.smallText.copyWith(
-                  color: AppTheme.primaryTeal,
-                  fontSize: 12,
-                ),
-              ),
-          ],
+        title: Text(
+          _tournament.tournamentName,
+          style: AppTheme.titleText.copyWith(
+            color: AppTheme.textLight,
+            fontSize: 20,
+          ),
         ),
         actions: [
           if (!widget.isOffline)
@@ -179,10 +177,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           tabs: _getTabs(),
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: _getTabViews(),
-      ),
+      body: TabBarView(controller: _tabController, children: _getTabViews()),
     );
   }
 
@@ -214,24 +209,27 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => RoundDetailScreen(
-          round: round,
-          setsPerMatch: _tournament.setsPerMatch,
-          gamesFormat: _tournament.gamesFormat,
-          canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
-          onRoundUpdated: (updatedRound) {
-            _updateRound(updatedRound);
-          },
-        ),
+        builder:
+            (context) => RoundDetailScreen(
+              round: round,
+              setsPerMatch: _tournament.setsPerMatch,
+              gamesFormat: _tournament.gamesFormat,
+              canEdit:
+                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              onRoundUpdated: (updatedRound) {
+                _updateRound(updatedRound);
+              },
+            ),
       ),
     );
   }
 
   /// Update round in tournament
   void _updateRound(Round updatedRound) {
-    final updatedRounds = _tournament.rounds!.map((r) {
-      return r.roundNumber == updatedRound.roundNumber ? updatedRound : r;
-    }).toList();
+    final updatedRounds =
+        _tournament.rounds!.map((r) {
+          return r.roundNumber == updatedRound.roundNumber ? updatedRound : r;
+        }).toList();
 
     final updatedTournament = _tournament.copyWith(rounds: updatedRounds);
 
@@ -243,7 +241,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     if (widget.onTournamentUpdate != null) {
       widget.onTournamentUpdate!(updatedTournament);
     }
-    
+
     // Auto-save to local storage if offline
     if (widget.isOffline) {
       _storage.saveActiveTournament(updatedTournament);
@@ -310,10 +308,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       return _buildEmptyState('No matches available');
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: matchSections,
-    );
+    return ListView(padding: const EdgeInsets.all(16), children: matchSections);
   }
 
   Widget _buildRoundSection(Round round) {
@@ -325,7 +320,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryTeal.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(20),
@@ -342,16 +340,23 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               const SizedBox(width: 12),
               Text(
                 '${_getCompletedMatchesCount(round.matches)} / ${round.matches.length} completed',
-                style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                style: AppTheme.smallText.copyWith(
+                  color: AppTheme.textSecondary,
+                ),
               ),
             ],
           ),
         ),
-        ...round.matches.map((match) => MatchCardWidget(
-          match: match,
-          canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
-          onTap: () => _openMatchDetail(match),
-        )).toList(),
+        ...round.matches
+            .map(
+              (match) => MatchCardWidget(
+                match: match,
+                canEdit:
+                    widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                onTap: () => _openMatchDetail(match),
+              ),
+            )
+            .toList(),
         const SizedBox(height: 16),
       ],
     );
@@ -366,7 +371,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.orange.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(20),
@@ -383,16 +391,23 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               const SizedBox(width: 12),
               Text(
                 '${_getCompletedMatchesCount(stage.matches)} / ${stage.matches.length} completed',
-                style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                style: AppTheme.smallText.copyWith(
+                  color: AppTheme.textSecondary,
+                ),
               ),
             ],
           ),
         ),
-        ...stage.matches.map((match) => MatchCardWidget(
-          match: match,
-          canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
-          onTap: () => _openMatchDetail(match),
-        )).toList(),
+        ...stage.matches
+            .map(
+              (match) => MatchCardWidget(
+                match: match,
+                canEdit:
+                    widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                onTap: () => _openMatchDetail(match),
+              ),
+            )
+            .toList(),
         const SizedBox(height: 16),
       ],
     );
@@ -421,11 +436,17 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           ),
         ),
         if (group.rounds != null)
-          ...group.rounds!.expand((round) => round.matches).map((match) => MatchCardWidget(
-            match: match,
-            canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
-            onTap: () => _openMatchDetail(match),
-          )).toList(),
+          ...group.rounds!
+              .expand((round) => round.matches)
+              .map(
+                (match) => MatchCardWidget(
+                  match: match,
+                  canEdit:
+                      widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                  onTap: () => _openMatchDetail(match),
+                ),
+              )
+              .toList(),
         const SizedBox(height: 16),
       ],
     );
@@ -450,9 +471,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             const SizedBox(height: 16),
             Text(
               message,
-              style: AppTheme.bodyText.copyWith(
-                color: AppTheme.textSecondary,
-              ),
+              style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],
@@ -465,24 +484,26 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => TeamMatchDetailScreen(
-          match: match,
-          tournament: _tournament,
-          canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
-          onMatchUpdated: (updatedMatch, updatedTournament) {
-            setState(() {
-              _tournament = updatedTournament;
-            });
-            // Notify parent if online tournament
-            if (widget.onTournamentUpdate != null) {
-              widget.onTournamentUpdate!(updatedTournament);
-            }
-            // Auto-save to local storage if offline
-            if (widget.isOffline) {
-              _storage.saveActiveTournament(updatedTournament);
-            }
-          },
-        ),
+        builder:
+            (context) => TeamMatchDetailScreen(
+              match: match,
+              tournament: _tournament,
+              canEdit:
+                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              onMatchUpdated: (updatedMatch, updatedTournament) {
+                setState(() {
+                  _tournament = updatedTournament;
+                });
+                // Notify parent if online tournament
+                if (widget.onTournamentUpdate != null) {
+                  widget.onTournamentUpdate!(updatedTournament);
+                }
+                // Auto-save to local storage if offline
+                if (widget.isOffline) {
+                  _storage.saveActiveTournament(updatedTournament);
+                }
+              },
+            ),
       ),
     );
   }
@@ -504,7 +525,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       // Multiple standings tables (one per group)
       return _buildGroupStandingsTabs();
     }
-    
+
     return _buildEmptyState('Standings not available for this tournament type');
   }
 
@@ -516,17 +537,15 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         allMatches.addAll(round.matches);
       }
     }
-    
+
     final standings = StandingsCalculator.calculateStandings(
       _tournament.teams,
       allMatches,
     );
-    
+
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        _buildStandingsTable(standings, 'Overall Standings'),
-      ],
+      children: [_buildStandingsTable(standings, 'Overall Standings')],
     );
   }
 
@@ -534,7 +553,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     if (_tournament.groups == null || _tournament.groups!.isEmpty) {
       return _buildEmptyState('No group standings available');
     }
-    
+
     return DefaultTabController(
       length: _tournament.groups!.length,
       child: Column(
@@ -544,15 +563,17 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             indicatorColor: AppTheme.primaryTeal,
             labelColor: AppTheme.primaryTeal,
             unselectedLabelColor: AppTheme.textSecondary,
-            tabs: _tournament.groups!.map((group) {
-              return Tab(text: group.groupName);
-            }).toList(),
+            tabs:
+                _tournament.groups!.map((group) {
+                  return Tab(text: group.groupName);
+                }).toList(),
           ),
           Expanded(
             child: TabBarView(
-              children: _tournament.groups!.map((group) {
-                return _buildGroupStandingsView(group);
-              }).toList(),
+              children:
+                  _tournament.groups!.map((group) {
+                    return _buildGroupStandingsView(group);
+                  }).toList(),
             ),
           ),
         ],
@@ -568,40 +589,126 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         groupMatches.addAll(round.matches);
       }
     }
-    
+
     final standings = StandingsCalculator.calculateStandings(
       group.teams,
       groupMatches,
     );
-    
+
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [
-        _buildStandingsTable(standings, group.groupName),
-      ],
+      children: [_buildStandingsTable(standings, group.groupName)],
     );
   }
 
   Widget _buildStandingsTable(List<Standing> standings, String title) {
     // Check if any team has cancelled matches
     final hasCancelledMatches = standings.any((s) => s.matchesCancelled > 0);
-    
+
     // Build columns dynamically
     final columns = <DataColumn>[
-      const DataColumn(label: Text('#', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('Team', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('Pts', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('MP', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('W', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('D', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('L', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
+      const DataColumn(
+        label: Text(
+          '#',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'Team',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'Pts',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'MP',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'W',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'D',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'L',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
       if (hasCancelledMatches)
-        const DataColumn(label: Text('C', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('GW', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('GL', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
-      const DataColumn(label: Text('GD', style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold))),
+        const DataColumn(
+          label: Text(
+            'C',
+            style: TextStyle(
+              color: AppTheme.textLight,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      const DataColumn(
+        label: Text(
+          'GW',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'GL',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'GD',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
     ];
-    
+
     return Card(
       color: AppTheme.cardDark,
       child: Padding(
@@ -625,24 +732,83 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 ),
                 dataRowColor: MaterialStateProperty.all(AppTheme.surfaceDark),
                 columns: columns,
-                rows: standings.map((standing) {
-                  final cells = <DataCell>[
-                    DataCell(Text('${standing.rank}', style: const TextStyle(color: AppTheme.textLight))),
-                    DataCell(Text(standing.teamName, style: const TextStyle(color: AppTheme.textLight))),
-                    DataCell(Text('${standing.points}', style: const TextStyle(color: AppTheme.primaryTeal, fontWeight: FontWeight.bold))),
-                    DataCell(Text('${standing.matchesPlayed}', style: const TextStyle(color: AppTheme.textLight))),
-                    DataCell(Text('${standing.matchesWon}', style: const TextStyle(color: Colors.green))),
-                    DataCell(Text('${standing.matchesDrawn}', style: const TextStyle(color: Colors.orange))),
-                    DataCell(Text('${standing.matchesLost}', style: const TextStyle(color: Colors.red))),
-                    if (hasCancelledMatches)
-                      DataCell(Text('${standing.matchesCancelled}', style: const TextStyle(color: Colors.grey))),
-                    DataCell(Text('${standing.gamesWon}', style: const TextStyle(color: AppTheme.textLight))),
-                    DataCell(Text('${standing.gamesLost}', style: const TextStyle(color: AppTheme.textLight))),
-                    DataCell(Text('${standing.goalDifference}', style: const TextStyle(color: AppTheme.textLight))),
-                  ];
-                  
-                  return DataRow(cells: cells);
-                }).toList(),
+                rows:
+                    standings.map((standing) {
+                      final cells = <DataCell>[
+                        DataCell(
+                          Text(
+                            '${standing.rank}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            standing.teamName,
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.points}',
+                            style: const TextStyle(
+                              color: AppTheme.primaryTeal,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesPlayed}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesWon}',
+                            style: const TextStyle(color: Colors.green),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesDrawn}',
+                            style: const TextStyle(color: Colors.orange),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesLost}',
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                        if (hasCancelledMatches)
+                          DataCell(
+                            Text(
+                              '${standing.matchesCancelled}',
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                          ),
+                        DataCell(
+                          Text(
+                            '${standing.gamesWon}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.gamesLost}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.goalDifference}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                      ];
+
+                      return DataRow(cells: cells);
+                    }).toList(),
               ),
             ),
             const SizedBox(height: 16),
@@ -672,7 +838,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     if (_tournament.stages == null || _tournament.stages!.isEmpty) {
       return _buildEmptyState('Bracket not available yet');
     }
-    
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SingleChildScrollView(
@@ -696,12 +862,13 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: _tournament.stages!.map((stage) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 32),
-              child: _buildBracketStage(stage),
-            );
-          }).toList(),
+          children:
+              _tournament.stages!.map((stage) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 32),
+                  child: _buildBracketStage(stage),
+                );
+              }).toList(),
         ),
       ],
     );
@@ -740,9 +907,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: match.status == MatchStatus.completed
-              ? Colors.green
-              : AppTheme.textSecondary.withOpacity(0.3),
+          color:
+              match.status == MatchStatus.completed
+                  ? Colors.green
+                  : AppTheme.textSecondary.withOpacity(0.3),
         ),
       ),
       child: Column(
@@ -751,14 +919,16 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           _buildBracketTeam(
             match.teamHome.teamName,
             match.result?.setsWonHome,
-            match.status == MatchStatus.completed && match.result?.winner == 'home',
+            match.status == MatchStatus.completed &&
+                match.result?.winner == 'home',
           ),
           const Divider(color: AppTheme.textSecondary, height: 16),
           if (match.teamAway != null && !match.isBye)
             _buildBracketTeam(
               match.teamAway!.teamName,
               match.result?.setsWonAway,
-              match.status == MatchStatus.completed && match.result?.winner == 'away',
+              match.status == MatchStatus.completed &&
+                  match.result?.winner == 'away',
             )
           else
             _buildBracketTeam('TBD', null, false),
@@ -804,35 +974,85 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           ),
         ),
         const SizedBox(height: 16),
-        ..._tournament.teams.map((team) => Card(
-          color: AppTheme.cardDark,
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            title: Text(
-              team.teamName,
-              style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
-            ),
-            subtitle: Text(
-              '${team.player1} & ${team.player2}',
-              style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
-            ),
-            trailing: const Icon(Icons.arrow_forward_ios, color: AppTheme.textSecondary, size: 16),
-            onTap: () => _openTeamDetail(team),
-          ),
-        )).toList(),
+        ..._tournament.teams
+            .map(
+              (team) => Card(
+                color: AppTheme.cardDark,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  title: Text(
+                    team.teamName,
+                    style: AppTheme.bodyText.copyWith(
+                      color: AppTheme.textLight,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${team.player1} & ${team.player2}',
+                    style: AppTheme.smallText.copyWith(
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.arrow_forward_ios,
+                    color: AppTheme.textSecondary,
+                    size: 16,
+                  ),
+                  onTap: () => _openTeamDetail(team),
+                ),
+              ),
+            )
+            .toList(),
       ],
     );
   }
 
   /// Open team detail screen
-  void _openTeamDetail(Team team) {
-    Navigator.push(
+  void _openTeamDetail(Team team) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => TeamDetailScreen(
-          team: team,
-          tournament: _tournament,
-        ),
+        builder:
+            (context) => TeamDetailScreen(
+              team: team,
+              tournament: _tournament,
+              userRole: widget.userRole,
+              onTeamEdited: (updatedTeam) {
+                setState(() {
+                  // Update team in teams list
+                  final teamIndex = _tournament.teams.indexWhere(
+                    (t) => t.teamId == team.teamId,
+                  );
+                  if (teamIndex != -1) {
+                    _tournament.teams[teamIndex] = updatedTeam;
+                  }
+
+                  // Update team in all matches
+                  if (_tournament.rounds != null) {
+                    for (var round in _tournament.rounds!) {
+                      for (int i = 0; i < round.matches.length; i++) {
+                        final match = round.matches[i];
+
+                        // Update teamHome if it matches
+                        if (match.teamHome.teamId == updatedTeam.teamId) {
+                          round.matches[i] = match.copyWith(
+                            teamHome: updatedTeam,
+                          );
+                        }
+
+                        // Update teamAway if it matches
+                        if (match.teamAway?.teamId == updatedTeam.teamId) {
+                          round.matches[i] = round.matches[i].copyWith(
+                            teamAway: updatedTeam,
+                          );
+                        }
+                      }
+                    }
+                  }
+
+                  // TODO: Save to database/storage
+                });
+              },
+            ),
       ),
     );
   }
@@ -843,20 +1063,260 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   }
 
   void _shareTournament() {
-    if (_tournament.tournamentCode != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Tournament Code: ${_tournament.tournamentCode}'),
-          backgroundColor: AppTheme.primaryTeal,
-          action: SnackBarAction(
-            label: 'Copy',
-            textColor: AppTheme.textLight,
-            onPressed: () {
-              // TODO: Copy to clipboard
-            },
+    if (_tournament.tournamentCode == null) return;
+
+    showDialog(
+      context: context,
+      builder:
+          (context) => _ShareTournamentDialog(
+            tournamentCode: _tournament.tournamentCode!,
+            isAdminOrEditor:
+                widget.userRole == 'Admin' || widget.userRole == 'Editor',
           ),
-        ),
-      );
+    );
+  }
+}
+
+/// Share tournament dialog
+class _ShareTournamentDialog extends StatefulWidget {
+  final String tournamentCode;
+  final bool isAdminOrEditor;
+
+  const _ShareTournamentDialog({
+    required this.tournamentCode,
+    required this.isAdminOrEditor,
+  });
+
+  @override
+  State<_ShareTournamentDialog> createState() => _ShareTournamentDialogState();
+}
+
+class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
+  bool _showPassword = false;
+  String? _editorPassword;
+  bool _isLoadingPassword = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isAdminOrEditor) {
+      _fetchEditorPassword();
     }
+  }
+
+  /// Fetch editor password from Firebase (only for admin/editor)
+  Future<void> _fetchEditorPassword() async {
+    setState(() {
+      _isLoadingPassword = true;
+    });
+
+    try {
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('team_tournaments')
+              .doc(widget.tournamentCode)
+              .get();
+
+      if (doc.exists) {
+        final data = doc.data();
+        setState(() {
+          _editorPassword = data?['editorPassword'] as String?;
+          _isLoadingPassword = false;
+        });
+      } else {
+        setState(() {
+          _isLoadingPassword = false;
+        });
+      }
+    } catch (e) {
+      print('Error fetching password: $e');
+      setState(() {
+        _isLoadingPassword = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Title
+            Row(
+              children: [
+                const Icon(Icons.share, color: AppTheme.primaryTeal),
+                const SizedBox(width: 12),
+                const Text(
+                  'Share Tournament',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Tournament Code
+            const Text(
+              'Tournament Code',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceDark,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.borderGray),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.tournamentCode,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryTeal,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.copy, color: AppTheme.primaryTeal),
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(text: widget.tournamentCode),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Code copied to clipboard'),
+                          backgroundColor: AppTheme.successGreen,
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    tooltip: 'Copy code',
+                  ),
+                ],
+              ),
+            ),
+
+            // Editor Password (only for admin/editor)
+            if (widget.isAdminOrEditor) ...[
+              const SizedBox(height: 24),
+              const Text(
+                'Editor Password',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceDark,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderGray),
+                ),
+                child:
+                    _isLoadingPassword
+                        ? const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppTheme.primaryTeal,
+                            ),
+                          ),
+                        )
+                        : _editorPassword == null || _editorPassword!.isEmpty
+                        ? const Text(
+                          'No password set',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppTheme.textSecondary,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        )
+                        : Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _showPassword
+                                    ? _editorPassword!
+                                    : '•' * _editorPassword!.length,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                                color: AppTheme.primaryTeal,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _showPassword = !_showPassword;
+                                });
+                              },
+                              tooltip:
+                                  _showPassword
+                                      ? 'Hide password'
+                                      : 'Show password',
+                            ),
+                          ],
+                        ),
+              ),
+            ],
+
+            const SizedBox(height: 24),
+
+            // Close button
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryTeal,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text(
+                  'Close',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textLight,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

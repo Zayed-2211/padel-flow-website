@@ -7,20 +7,13 @@ import 'tournament_screen.dart';
 import 'unified_join_tournament_screen.dart';
 import 'continue_tournament_screen.dart';
 import 'screens/team_tournament_setup_screen.dart';
-import 'screens/team_tournament_join_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/tournament_firebase_service.dart';
 import 'services/tournament_sorting_engine.dart';
 import 'services/auth_service.dart';
 
 /// Game format options for tournament
-enum GameFormat {
-  bestOf3,
-  bestOf5,
-  firstTo4,
-  firstTo6,
-  mix,
-}
+enum GameFormat { bestOf3, bestOf5, firstTo4, firstTo6, mix }
 
 /// Get available game counts for a format
 List<int> getAvailableGameCounts(GameFormat format) {
@@ -64,7 +57,9 @@ void main() async {
     await FirebaseService().initialize().timeout(
       const Duration(seconds: 10),
       onTimeout: () {
-        print(' Firebase initialization timed out - continuing in offline mode');
+        print(
+          ' Firebase initialization timed out - continuing in offline mode',
+        );
       },
     );
     print(' Firebase initialized successfully');
@@ -79,8 +74,8 @@ void main() async {
 
 // Enums
 enum TournamentType {
-  mixer,  // Current tournament type - players mix and rotate
-  team,   // New tournament type - fixed teams compete
+  mixer, // Current tournament type - players mix and rotate
+  team, // New tournament type - fixed teams compete
 }
 
 // Models
@@ -92,16 +87,16 @@ class Player {
   Player({required this.name, this.wins = 0, this.losses = 0});
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'wins': wins,
-        'losses': losses,
-      };
+    'name': name,
+    'wins': wins,
+    'losses': losses,
+  };
 
   factory Player.fromJson(Map<String, dynamic> json) => Player(
-        name: json['name'],
-        wins: json['wins'] ?? 0,
-        losses: json['losses'] ?? 0,
-      );
+    name: json['name'],
+    wins: json['wins'] ?? 0,
+    losses: json['losses'] ?? 0,
+  );
 }
 
 class PadelMatch {
@@ -173,7 +168,8 @@ class TournamentState {
   String? userRole; // User's role: 'Admin', 'Editor', or 'Viewer'
   String? creatorEmail; // Email of creator (if logged in)
   String? creatorName; // Display name of creator (if logged in)
-  List<Map<String, String>> guests; // List of {email, name, role} for logged-in guests
+  List<Map<String, String>>
+  guests; // List of {email, name, role} for logged-in guests
   int
   currentRotationGroup; // For 6-player format: tracks which group (0, 1, or 2) to use on extend
   bool autoSort; // Whether to automatically resort schedule during tournament
@@ -236,15 +232,17 @@ class TournamentState {
     userRole: json['userRole'],
     creatorEmail: json['creatorEmail'],
     creatorName: json['creatorName'],
-    guests: (json['guests'] as List?)
+    guests:
+        (json['guests'] as List?)
             ?.map((g) => Map<String, String>.from(g as Map))
             .toList() ??
         [],
     currentRotationGroup: json['currentRotationGroup'] ?? 0,
     autoSort: json['autoSort'] ?? true,
-    gameFormat: json['gameFormat'] != null
-        ? GameFormat.values[json['gameFormat']]
-        : GameFormat.mix, // Default for old tournaments
+    gameFormat:
+        json['gameFormat'] != null
+            ? GameFormat.values[json['gameFormat']]
+            : GameFormat.mix, // Default for old tournaments
   );
 }
 
@@ -273,10 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final AuthService _authService = AuthService();
 
   void _showLoginDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => const _LoginDialog(),
-    );
+    showDialog(context: context, builder: (context) => const _LoginDialog());
   }
 
   Future<void> _handleSignOut() async {
@@ -340,7 +335,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Container(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [AppTheme.primaryTeal, Color(0xFF00BFA5)],
+                                colors: [
+                                  AppTheme.primaryTeal,
+                                  Color(0xFF00BFA5),
+                                ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -356,18 +354,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                             child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SetupScreen(
-                                    tournamentType: TournamentType.mixer,
+                              onPressed:
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) => const SetupScreen(
+                                            tournamentType:
+                                                TournamentType.mixer,
+                                          ),
+                                    ),
                                   ),
-                                ),
-                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
                                     AppTheme.borderRadiusMedium,
@@ -408,23 +411,30 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF1565C0).withOpacity(0.3),
+                                  color: const Color(
+                                    0xFF1565C0,
+                                  ).withOpacity(0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
                             child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const TeamTournamentSetupScreen(),
-                                ),
-                              ),
+                              onPressed:
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) =>
+                                              const TeamTournamentSetupScreen(),
+                                    ),
+                                  ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
                                     AppTheme.borderRadiusMedium,
@@ -450,63 +460,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(height: AppTheme.spacingMedium),
-                        // Join Team Tournament Button
-                        SizedBox(
-                          width: double.infinity,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF00838F), Color(0xFF00ACC1)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.borderRadiusMedium,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF00838F).withOpacity(0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const TeamTournamentJoinScreen(),
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.borderRadiusMedium,
-                                  ),
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.people_alt,
-                                size: AppTheme.iconSizeMedium,
-                                color: AppTheme.textLight,
-                              ),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'Join Team Tournament',
-                                  style: AppTheme.bodyText.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.textLight,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.spacingMedium),
+                        // Join Tournament Button (Unified for both Mixer and Team)
                         SizedBox(
                           width: double.infinity,
                           child: Container(
@@ -521,23 +475,30 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF7B1FA2).withOpacity(0.3),
+                                  color: const Color(
+                                    0xFF7B1FA2,
+                                  ).withOpacity(0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
                             child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const UnifiedJoinTournamentScreen(),
-                                ),
-                              ),
+                              onPressed:
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) =>
+                                              const UnifiedJoinTournamentScreen(),
+                                    ),
+                                  ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
                                     AppTheme.borderRadiusMedium,
@@ -552,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Join Mixer Tournament',
+                                  'Join Tournament',
                                   style: AppTheme.bodyText.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: AppTheme.textLight,
@@ -577,23 +538,30 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFFF6F00).withOpacity(0.3),
+                                  color: const Color(
+                                    0xFFFF6F00,
+                                  ).withOpacity(0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
                             child: ElevatedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const ContinueTournamentScreen(),
-                                ),
-                              ),
+                              onPressed:
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) =>
+                                              const ContinueTournamentScreen(),
+                                    ),
+                                  ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
                                     AppTheme.borderRadiusMedium,
@@ -638,21 +606,23 @@ class _HomeScreenState extends State<HomeScreen> {
         final isSignedIn = _authService.isSignedIn;
         final userName = _authService.currentUserName;
         final userEmail = _authService.currentUserEmail;
-        
+
         return Container(
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: isSignedIn
-                  ? [AppTheme.primaryTeal, AppTheme.primaryTealDark]
-                  : [AppTheme.surfaceDark, AppTheme.cardDark],
+              colors:
+                  isSignedIn
+                      ? [AppTheme.primaryTeal, AppTheme.primaryTealDark]
+                      : [AppTheme.surfaceDark, AppTheme.cardDark],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: (isSignedIn ? AppTheme.primaryTeal : Colors.black).withOpacity(0.2),
+                color: (isSignedIn ? AppTheme.primaryTeal : Colors.black)
+                    .withOpacity(0.2),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -664,16 +634,20 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: isSignedIn ? _showAccountMenu : _showLoginDialog,
               borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
                 child: Row(
                   children: [
                     Container(
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: isSignedIn
-                            ? Colors.white.withOpacity(0.2)
-                            : AppTheme.primaryTeal.withOpacity(0.2),
+                        color:
+                            isSignedIn
+                                ? Colors.white.withOpacity(0.2)
+                                : AppTheme.primaryTeal.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(
@@ -690,9 +664,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             isSignedIn ? 'Signed in as' : 'Not signed in',
                             style: AppTheme.smallText.copyWith(
-                              color: isSignedIn
-                                  ? Colors.white.withOpacity(0.8)
-                                  : AppTheme.textSecondary,
+                              color:
+                                  isSignedIn
+                                      ? Colors.white.withOpacity(0.8)
+                                      : AppTheme.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -702,7 +677,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : 'Click to sign in',
                             style: AppTheme.bodyText.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: isSignedIn ? Colors.white : AppTheme.textLight,
+                              color:
+                                  isSignedIn
+                                      ? Colors.white
+                                      : AppTheme.textLight,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -711,7 +689,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     Icon(
-                      isSignedIn ? Icons.arrow_drop_down : Icons.arrow_forward_ios,
+                      isSignedIn
+                          ? Icons.arrow_drop_down
+                          : Icons.arrow_forward_ios,
                       color: isSignedIn ? Colors.white : AppTheme.primaryTeal,
                       size: isSignedIn ? 24 : 16,
                     ),
@@ -730,58 +710,76 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: AppTheme.cardDark,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Drag handle
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  decoration: BoxDecoration(
-                    color: AppTheme.textSecondary.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: AppTheme.primaryTeal,
-                    child: Text(
-                      (_authService.currentUserName ?? _authService.currentUserEmail ?? 'U')[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      builder:
+          (context) => Container(
+            decoration: const BoxDecoration(
+              color: AppTheme.cardDark,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Drag handle
+                    Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 20),
+                      decoration: BoxDecoration(
+                        color: AppTheme.textSecondary.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                  ),
-                  title: Text(
-                    _authService.currentUserName ?? 'User',
-                    style: AppTheme.bodyText.copyWith(fontWeight: FontWeight.bold, color: AppTheme.textLight),
-                  ),
-                  subtitle: Text(
-                    _authService.currentUserEmail ?? '',
-                    style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
-                  ),
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: AppTheme.primaryTeal,
+                        child: Text(
+                          (_authService.currentUserName ??
+                                  _authService.currentUserEmail ??
+                                  'U')[0]
+                              .toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        _authService.currentUserName ?? 'User',
+                        style: AppTheme.bodyText.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textLight,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _authService.currentUserEmail ?? '',
+                        style: AppTheme.smallText.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const Divider(color: AppTheme.borderGray),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.logout,
+                        color: AppTheme.errorRed,
+                      ),
+                      title: const Text(
+                        'Sign Out',
+                        style: TextStyle(color: AppTheme.errorRed),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _handleSignOut();
+                      },
+                    ),
+                  ],
                 ),
-                const Divider(color: AppTheme.borderGray),
-                ListTile(
-                  leading: const Icon(Icons.logout, color: AppTheme.errorRed),
-                  title: const Text('Sign Out', style: TextStyle(color: AppTheme.errorRed)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _handleSignOut();
-                  },
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
     );
   }
 }
@@ -825,9 +823,10 @@ class _LoginDialogState extends State<_LoginDialog> {
 
   Future<void> _submit() async {
     if (_isLoading) return;
-    
+
     // Validation
-    if (_emailController.text.trim().isEmpty || _passwordController.text.isEmpty) {
+    if (_emailController.text.trim().isEmpty ||
+        _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please fill in all required fields'),
@@ -836,7 +835,7 @@ class _LoginDialogState extends State<_LoginDialog> {
       );
       return;
     }
-    
+
     if (_isSignUp && _nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -846,7 +845,7 @@ class _LoginDialogState extends State<_LoginDialog> {
       );
       return;
     }
-    
+
     setState(() => _isLoading = true);
 
     try {
@@ -855,7 +854,7 @@ class _LoginDialogState extends State<_LoginDialog> {
         if (_ageController.text.isNotEmpty) {
           age = int.tryParse(_ageController.text);
         }
-        
+
         await _authService.signUpWithEmail(
           _emailController.text.trim(),
           _passwordController.text,
@@ -873,7 +872,9 @@ class _LoginDialogState extends State<_LoginDialog> {
         Navigator.pop(context); // Close dialog on success
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Welcome, ${_authService.currentUserName ?? _authService.currentUserEmail}!'),
+            content: Text(
+              'Welcome, ${_authService.currentUserName ?? _authService.currentUserEmail}!',
+            ),
             backgroundColor: AppTheme.successGreen,
           ),
         );
@@ -943,11 +944,15 @@ class _LoginDialogState extends State<_LoginDialog> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _isSignUp ? 'Join the Padel community' : 'Sign in to continue',
-                  style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary),
+                  _isSignUp
+                      ? 'Join the Padel community'
+                      : 'Sign in to continue',
+                  style: AppTheme.bodyText.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Form fields
                 if (_isSignUp) ...[
                   _buildTextField(
@@ -968,9 +973,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildGenderDropdown(),
-                      ),
+                      Expanded(child: _buildGenderDropdown()),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -989,14 +992,19 @@ class _LoginDialogState extends State<_LoginDialog> {
                   obscureText: _obscurePassword,
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                       color: AppTheme.textSecondary,
                     ),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    onPressed:
+                        () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                   ),
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Submit button
                 SizedBox(
                   width: double.infinity,
@@ -1011,26 +1019,27 @@ class _LoginDialogState extends State<_LoginDialog> {
                       ),
                       elevation: 0,
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    child:
+                        _isLoading
+                            ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                            : Text(
+                              _isSignUp ? 'Sign Up' : 'Sign In',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          )
-                        : Text(
-                            _isSignUp ? 'Sign Up' : 'Sign In',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Toggle sign up/sign in
                 TextButton(
                   onPressed: () => setState(() => _isSignUp = !_isSignUp),
@@ -1048,7 +1057,7 @@ class _LoginDialogState extends State<_LoginDialog> {
       ),
     );
   }
-  
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
@@ -1082,7 +1091,7 @@ class _LoginDialogState extends State<_LoginDialog> {
       ),
     );
   }
-  
+
   Widget _buildGenderDropdown() {
     return Container(
       decoration: BoxDecoration(
@@ -1097,22 +1106,23 @@ class _LoginDialogState extends State<_LoginDialog> {
           icon: const Icon(Icons.arrow_drop_down, color: AppTheme.primaryTeal),
           dropdownColor: AppTheme.surfaceDark,
           style: AppTheme.bodyText,
-          items: ['Male', 'Female'].map((String value) {
-            return DropdownMenuItem<String>(
-              value: value,
-              child: Row(
-                children: [
-                  Icon(
-                    value == 'Male' ? Icons.male : Icons.female,
-                    color: AppTheme.primaryTeal,
-                    size: 20,
+          items:
+              ['Male', 'Female'].map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Row(
+                    children: [
+                      Icon(
+                        value == 'Male' ? Icons.male : Icons.female,
+                        color: AppTheme.primaryTeal,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(value),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(value),
-                ],
-              ),
-            );
-          }).toList(),
+                );
+              }).toList(),
           onChanged: (String? newValue) {
             if (newValue != null) {
               setState(() => _selectedGender = newValue);
@@ -1127,11 +1137,8 @@ class _LoginDialogState extends State<_LoginDialog> {
 // Setup Screen
 class SetupScreen extends StatefulWidget {
   final TournamentType tournamentType;
-  
-  const SetupScreen({
-    super.key,
-    this.tournamentType = TournamentType.mixer,
-  });
+
+  const SetupScreen({super.key, this.tournamentType = TournamentType.mixer});
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -1143,9 +1150,10 @@ class _SetupScreenState extends State<SetupScreen> {
   bool autoSortSets = true; // Default: Automatically sort sets
   GameFormat selectedGameFormat = GameFormat.mix; // Default: Mix format
   bool createOnline = false; // Default: Offline tournament
-  
+
   // Editor password for online tournaments
-  final TextEditingController _editorPasswordController = TextEditingController();
+  final TextEditingController _editorPasswordController =
+      TextEditingController();
 
   @override
   void initState() {
@@ -1239,15 +1247,16 @@ class _SetupScreenState extends State<SetupScreen> {
           print('📦 Found existing tournament, saving to history...');
           final existingJson = jsonDecode(existingStateStr);
           final existingTournament = TournamentState.fromJson(existingJson);
-          
+
           // Load existing history
           final historyStr = prefs.getString('padelTournamentsHistory');
           List<Map<String, dynamic>> history = [];
           if (historyStr != null) {
             final historyJson = jsonDecode(historyStr) as List;
-            history = historyJson.map((h) => h as Map<String, dynamic>).toList();
+            history =
+                historyJson.map((h) => h as Map<String, dynamic>).toList();
           }
-          
+
           // Add existing tournament to history (avoid duplicates by ID)
           final existingId = existingTournament.id;
           if (existingId != null) {
@@ -1261,7 +1270,7 @@ class _SetupScreenState extends State<SetupScreen> {
               }
             });
           }
-          
+
           // Add to history
           history.add(existingTournament.toJson());
           await prefs.setString('padelTournamentsHistory', jsonEncode(history));
@@ -1281,17 +1290,19 @@ class _SetupScreenState extends State<SetupScreen> {
         print('🔥 Creating online tournament...');
         try {
           final tournamentService = TournamentFirebaseService();
-          
+
           // New simplified logic:
           // - If password is empty: everyone joins as editor (allowViewers=false, allowEditors=true, no password)
           // - If password is set: no password = viewer, with password = editor (allowViewers=true, allowEditors=true, password set)
-          final String? editorPassword = _editorPasswordController.text.trim().isNotEmpty 
-              ? _editorPasswordController.text.trim() 
-              : null;
-          
-          final bool allowViewers = editorPassword != null; // Only allow viewers if password is set
+          final String? editorPassword =
+              _editorPasswordController.text.trim().isNotEmpty
+                  ? _editorPasswordController.text.trim()
+                  : null;
+
+          final bool allowViewers =
+              editorPassword != null; // Only allow viewers if password is set
           final bool allowEditors = true; // Always allow editors
-          
+
           final gameCode = await tournamentService.createTournament(
             tournamentData: state,
             allowViewers: allowViewers,
@@ -1322,7 +1333,9 @@ class _SetupScreenState extends State<SetupScreen> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Failed to create online tournament. Created offline instead.'),
+                content: Text(
+                  'Failed to create online tournament. Created offline instead.',
+                ),
                 backgroundColor: AppTheme.warningAmber,
               ),
             );
@@ -1496,7 +1509,7 @@ class _SetupScreenState extends State<SetupScreen> {
       allPlayers: playerNames,
       forcedCurrentSet: null,
     );
-    
+
     // Set first match as current
     if (sortedSchedule.isNotEmpty) {
       sortedSchedule[0].status = 'current';
@@ -1552,7 +1565,7 @@ class _SetupScreenState extends State<SetupScreen> {
       allPlayers: playerNames,
       forcedCurrentSet: null,
     );
-    
+
     // Set first match as current
     if (sortedSchedule.isNotEmpty) {
       sortedSchedule[0].status = 'current';
@@ -1608,7 +1621,7 @@ class _SetupScreenState extends State<SetupScreen> {
       allPlayers: playerNames,
       forcedCurrentSet: null,
     );
-    
+
     // Set first match as current
     if (sortedSchedule.isNotEmpty) {
       sortedSchedule[0].status = 'current';
@@ -1641,56 +1654,224 @@ class _SetupScreenState extends State<SetupScreen> {
 
     // GROUP 1: Sets 1-14
     final group0 = [
-      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[3]],
+        'team2': [p[2], p[4]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[4]],
+        'team2': [p[3], p[5]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // GROUP 2: Sets 15-28
     final group1 = [
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[3]], 'team2': [p[2], p[4]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[3]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[3]],
+        'team2': [p[2], p[4]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // GROUP 3: Sets 29-42
     final group2 = [
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[4]], 'team2': [p[3], p[5]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[1], p[6]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[4]], 'team2': [p[5], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[2]], 'team2': [p[1], p[3]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
-      {'team1': [p[3], p[6]], 'team2': [p[4], p[5]], 'sitting': '${p[0]}, ${p[1]}, ${p[2]}'},
-      {'team1': [p[0], p[1]], 'team2': [p[2], p[6]], 'sitting': '${p[3]}, ${p[4]}, ${p[5]}'},
-      {'team1': [p[2], p[5]], 'team2': [p[3], p[4]], 'sitting': '${p[6]}, ${p[0]}, ${p[1]}'},
-      {'team1': [p[0], p[6]], 'team2': [p[1], p[5]], 'sitting': '${p[2]}, ${p[3]}, ${p[4]}'},
-      {'team1': [p[1], p[4]], 'team2': [p[2], p[3]], 'sitting': '${p[5]}, ${p[6]}, ${p[0]}'},
-      {'team1': [p[0], p[5]], 'team2': [p[4], p[6]], 'sitting': '${p[1]}, ${p[2]}, ${p[3]}'},
-      {'team1': [p[0], p[3]], 'team2': [p[1], p[2]], 'sitting': '${p[4]}, ${p[5]}, ${p[6]}'},
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[4]],
+        'team2': [p[3], p[5]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[1], p[6]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[4]],
+        'team2': [p[5], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[2]],
+        'team2': [p[1], p[3]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
+      {
+        'team1': [p[3], p[6]],
+        'team2': [p[4], p[5]],
+        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
+      },
+      {
+        'team1': [p[0], p[1]],
+        'team2': [p[2], p[6]],
+        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
+      },
+      {
+        'team1': [p[2], p[5]],
+        'team2': [p[3], p[4]],
+        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
+      },
+      {
+        'team1': [p[0], p[6]],
+        'team2': [p[1], p[5]],
+        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
+      },
+      {
+        'team1': [p[1], p[4]],
+        'team2': [p[2], p[3]],
+        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
+      },
+      {
+        'team1': [p[0], p[5]],
+        'team2': [p[4], p[6]],
+        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
+      },
+      {
+        'team1': [p[0], p[3]],
+        'team2': [p[1], p[2]],
+        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
+      },
     ];
 
     // Return the appropriate group based on index
@@ -2099,7 +2280,7 @@ class _SetupScreenState extends State<SetupScreen> {
       allPlayers: playerNames,
       forcedCurrentSet: null,
     );
-    
+
     // Set first match as current
     if (sortedSchedule.isNotEmpty) {
       sortedSchedule[0].status = 'current';
@@ -2143,10 +2324,11 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final String title = widget.tournamentType == TournamentType.mixer
-        ? 'New Mixer Tournament'
-        : 'New Team Tournament';
-    
+    final String title =
+        widget.tournamentType == TournamentType.mixer
+            ? 'New Mixer Tournament'
+            : 'New Team Tournament';
+
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
@@ -2254,15 +2436,16 @@ class _SetupScreenState extends State<SetupScreen> {
                         underline: const SizedBox(),
                         dropdownColor: AppTheme.cardDark,
                         style: AppTheme.bodyText,
-                        items: GameFormat.values.map((format) {
-                          return DropdownMenuItem(
-                            value: format,
-                            child: Text(
-                              getGameFormatDisplayName(format),
-                              style: AppTheme.bodyText,
-                            ),
-                          );
-                        }).toList(),
+                        items:
+                            GameFormat.values.map((format) {
+                              return DropdownMenuItem(
+                                value: format,
+                                child: Text(
+                                  getGameFormatDisplayName(format),
+                                  style: AppTheme.bodyText,
+                                ),
+                              );
+                            }).toList(),
                         onChanged: (value) {
                           setState(() {
                             selectedGameFormat = value!;
@@ -2285,12 +2468,12 @@ class _SetupScreenState extends State<SetupScreen> {
                         ),
                       ),
                       child: CheckboxListTile(
-                      title: const Text(
-                        'Automatically reorder sets for optimal balance',
-                        style: AppTheme.bodyText,
-                        overflow: TextOverflow.visible,
-                        softWrap: true,
-                      ),
+                        title: const Text(
+                          'Automatically reorder sets for optimal balance',
+                          style: AppTheme.bodyText,
+                          overflow: TextOverflow.visible,
+                          softWrap: true,
+                        ),
                         value: autoSortSets,
                         onChanged: (value) {
                           setState(() {
@@ -2339,13 +2522,15 @@ class _SetupScreenState extends State<SetupScreen> {
                             activeColor: AppTheme.primaryTeal,
                             checkColor: AppTheme.backgroundDark,
                           ),
-                          
+
                           // Access Mode Selection (conditional - only for online)
                           if (createOnline) ...[
                             // Divider line
                             Container(
                               height: 1,
-                              margin: const EdgeInsets.symmetric(horizontal: 16),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
                               color: AppTheme.borderGray.withOpacity(0.3),
                             ),
                             Padding(
@@ -2394,17 +2579,23 @@ class _SetupScreenState extends State<SetupScreen> {
                         Expanded(
                           flex: 2,
                           child: ElevatedButton(
-                            onPressed: widget.tournamentType == TournamentType.mixer
-                                ? _startTournament
-                                : () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Team Tournament coming soon!'),
-                                        backgroundColor: AppTheme.warningAmber,
-                                        duration: Duration(seconds: 2),
-                                      ),
-                                    );
-                                  },
+                            onPressed:
+                                widget.tournamentType == TournamentType.mixer
+                                    ? _startTournament
+                                    : () {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Team Tournament coming soon!',
+                                          ),
+                                          backgroundColor:
+                                              AppTheme.warningAmber,
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                    },
                             style: AppTheme.primaryButton(),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
