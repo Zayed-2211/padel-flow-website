@@ -1,18 +1,8 @@
 /// Tournament type enumeration
-enum TeamTournamentType {
-  roundRobin,
-  knockout,
-  groupKnockout,
-}
+enum TeamTournamentType { roundRobin, knockout, groupKnockout }
 
 /// Games format enumeration
-enum GamesFormat {
-  firstTo4,
-  firstTo6,
-  bestOf3,
-  bestOf5,
-  mixed,
-}
+enum GamesFormat { firstTo4, firstTo6, bestOf3, bestOf5, mixed }
 
 /// Match status enumeration
 enum MatchStatus {
@@ -27,12 +17,7 @@ enum MatchStatus {
 }
 
 /// Round status enumeration
-enum RoundStatus {
-  tbd,
-  scheduled,
-  playingNow,
-  finished,
-}
+enum RoundStatus { tbd, scheduled, playingNow, finished }
 
 /// Extension to convert enum to string
 extension TeamTournamentTypeExtension on TeamTournamentType {
@@ -165,7 +150,9 @@ extension RoundStatusExtension on RoundStatus {
     return toString().split('.').last;
   }
 
-  static RoundStatus fromJson(String value) {
+  static RoundStatus fromJson(String? value) {
+    if (value == null) return RoundStatus.tbd;
+
     switch (value) {
       case 'tbd':
         return RoundStatus.tbd;
@@ -176,7 +163,7 @@ extension RoundStatusExtension on RoundStatus {
       case 'finished':
         return RoundStatus.finished;
       default:
-        throw ArgumentError('Invalid round status: $value');
+        return RoundStatus.tbd; // Return default instead of throwing
     }
   }
 
@@ -330,9 +317,10 @@ class MatchResult {
 
   factory MatchResult.fromJson(Map<String, dynamic> json) {
     return MatchResult(
-      sets: (json['sets'] as List)
-          .map((s) => SetResult.fromJson(s as Map<String, dynamic>))
-          .toList(),
+      sets:
+          (json['sets'] as List)
+              .map((s) => SetResult.fromJson(s as Map<String, dynamic>))
+              .toList(),
       setsWonHome: json['sets_won_home'] as int,
       setsWonAway: json['sets_won_away'] as int,
       totalGamesHome: json['total_games_home'] as int,
@@ -396,6 +384,7 @@ class TeamMatch {
   final int? reverseOf;
   final DateTime? scheduledDate;
   final String? scheduledTime; // Format: "5:30 AM"
+  final bool isThirdPlaceMatch;
 
   TeamMatch({
     required this.matchId,
@@ -414,6 +403,7 @@ class TeamMatch {
     this.reverseOf,
     this.scheduledDate,
     this.scheduledTime,
+    this.isThirdPlaceMatch = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -432,8 +422,10 @@ class TeamMatch {
       if (matchLabel != null) 'match_label': matchLabel,
       if (phase != null) 'phase': phase,
       if (reverseOf != null) 'reverse_of': reverseOf,
-      if (scheduledDate != null) 'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledDate != null)
+        'scheduled_date': scheduledDate!.toIso8601String(),
       if (scheduledTime != null) 'scheduled_time': scheduledTime,
+      'is_third_place_match': isThirdPlaceMatch,
     };
   }
 
@@ -444,23 +436,30 @@ class TeamMatch {
       stage: json['stage'] as String?,
       groupName: json['group_name'] as String?,
       teamHome: Team.fromJson(json['team_home'] as Map<String, dynamic>),
-      teamAway: json['team_away'] != null
-          ? Team.fromJson(json['team_away'] as Map<String, dynamic>)
-          : null,
+      teamAway:
+          json['team_away'] != null
+              ? Team.fromJson(json['team_away'] as Map<String, dynamic>)
+              : null,
       isBye: json['is_bye'] as bool? ?? false,
       status: MatchStatusExtension.fromJson(json['status'] as String),
       dependsOn: (json['depends_on'] as List?)?.cast<int>(),
       feedsIntoMatch: json['feeds_into_match'] as int?,
-      result: json['result'] != null
-          ? MatchResult.fromJson(json['result'] as Map<String, dynamic>)
-          : null,
+      result:
+          json['result'] != null
+              ? MatchResult.fromJson(json['result'] as Map<String, dynamic>)
+              : null,
       matchLabel: json['match_label'] as String?,
       phase: json['phase'] as String?,
       reverseOf: json['reverse_of'] as int?,
-      scheduledDate: json['scheduled_date'] != null
-          ? DateTime.parse(json['scheduled_date'] as String)
-          : null,
+      scheduledDate:
+          json['scheduled_date'] != null
+              ? DateTime.parse(json['scheduled_date'] as String)
+              : null,
       scheduledTime: json['scheduled_time'] as String?,
+      isThirdPlaceMatch:
+          (json['is_third_place_match'] is bool)
+              ? json['is_third_place_match'] as bool
+              : false,
     );
   }
 
@@ -481,6 +480,7 @@ class TeamMatch {
     int? reverseOf,
     DateTime? scheduledDate,
     String? scheduledTime,
+    bool? isThirdPlaceMatch,
   }) {
     return TeamMatch(
       matchId: matchId ?? this.matchId,
@@ -499,6 +499,7 @@ class TeamMatch {
       reverseOf: reverseOf ?? this.reverseOf,
       scheduledDate: scheduledDate ?? this.scheduledDate,
       scheduledTime: scheduledTime ?? this.scheduledTime,
+      isThirdPlaceMatch: isThirdPlaceMatch ?? this.isThirdPlaceMatch,
     );
   }
 }
@@ -533,7 +534,8 @@ class Round {
       if (groupName != null) 'group_name': groupName,
       'matches': matches.map((m) => m.toJson()).toList(),
       'status': status.toJson(),
-      if (scheduledDate != null) 'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledDate != null)
+        'scheduled_date': scheduledDate!.toIso8601String(),
       if (scheduledTime != null) 'scheduled_time': scheduledTime,
     };
   }
@@ -544,24 +546,29 @@ class Round {
       roundName: json['round_name'] as String,
       phase: json['phase'] as String?,
       groupName: json['group_name'] as String?,
-      matches: (json['matches'] as List)
-          .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
-          .toList(),
-      status: json['status'] != null
-          ? RoundStatusExtension.fromJson(json['status'] as String)
-          : RoundStatus.tbd,
-      scheduledDate: json['scheduled_date'] != null
-          ? DateTime.parse(json['scheduled_date'] as String)
-          : null,
+      matches:
+          (json['matches'] as List)
+              .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
+              .toList(),
+      status: RoundStatusExtension.fromJson(json['status'] as String?),
+      scheduledDate:
+          json['scheduled_date'] != null
+              ? DateTime.parse(json['scheduled_date'] as String)
+              : null,
       scheduledTime: json['scheduled_time'] as String?,
     );
   }
 
   /// Calculate progress (completed matches / total matches)
   String get progress {
-    final completed = matches.where((m) => 
-      m.status == MatchStatus.finished || m.status == MatchStatus.completed
-    ).length;
+    final completed =
+        matches
+            .where(
+              (m) =>
+                  m.status == MatchStatus.finished ||
+                  m.status == MatchStatus.completed,
+            )
+            .length;
     return '$completed/${matches.length}';
   }
 
@@ -594,11 +601,17 @@ class Stage {
   final int stageNumber;
   final String stageName;
   final List<TeamMatch> matches;
+  final RoundStatus status;
+  final DateTime? scheduledDate;
+  final String? scheduledTime;
 
   Stage({
     required this.stageNumber,
     required this.stageName,
     required this.matches,
+    this.status = RoundStatus.tbd,
+    this.scheduledDate,
+    this.scheduledTime,
   });
 
   Map<String, dynamic> toJson() {
@@ -606,6 +619,9 @@ class Stage {
       'stage_number': stageNumber,
       'stage_name': stageName,
       'matches': matches.map((m) => m.toJson()).toList(),
+      'status': status.toJson(),
+      'scheduled_date': scheduledDate?.toIso8601String(),
+      'scheduled_time': scheduledTime,
     };
   }
 
@@ -613,9 +629,34 @@ class Stage {
     return Stage(
       stageNumber: json['stage_number'] as int,
       stageName: json['stage_name'] as String,
-      matches: (json['matches'] as List)
-          .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
-          .toList(),
+      matches:
+          (json['matches'] as List)
+              .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
+              .toList(),
+      status: RoundStatusExtension.fromJson(json['status'] as String?),
+      scheduledDate:
+          json['scheduled_date'] != null
+              ? DateTime.parse(json['scheduled_date'] as String)
+              : null,
+      scheduledTime: json['scheduled_time'] as String?,
+    );
+  }
+
+  Stage copyWith({
+    int? stageNumber,
+    String? stageName,
+    List<TeamMatch>? matches,
+    RoundStatus? status,
+    DateTime? scheduledDate,
+    String? scheduledTime,
+  }) {
+    return Stage(
+      stageNumber: stageNumber ?? this.stageNumber,
+      stageName: stageName ?? this.stageName,
+      matches: matches ?? this.matches,
+      status: status ?? this.status,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      scheduledTime: scheduledTime ?? this.scheduledTime,
     );
   }
 }
@@ -700,6 +741,11 @@ class Group {
   final List<Team> teams;
   final List<Round> rounds;
   List<Standing>? standings;
+  final RoundStatus status;
+  final DateTime? scheduledDate;
+  final String? scheduledTime;
+  final List<TeamMatch>? tieBreakerMatches;
+  final bool hasPendingTieBreakers;
 
   Group({
     required this.groupName,
@@ -707,6 +753,11 @@ class Group {
     required this.teams,
     required this.rounds,
     this.standings,
+    this.status = RoundStatus.tbd,
+    this.scheduledDate,
+    this.scheduledTime,
+    this.tieBreakerMatches,
+    this.hasPendingTieBreakers = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -717,6 +768,14 @@ class Group {
       'rounds': rounds.map((r) => r.toJson()).toList(),
       if (standings != null)
         'standings': standings!.map((s) => s.toJson()).toList(),
+      'status': status.toString().split('.').last,
+      if (scheduledDate != null)
+        'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledTime != null) 'scheduled_time': scheduledTime,
+      if (tieBreakerMatches != null)
+        'tie_breaker_matches':
+            tieBreakerMatches!.map((m) => m.toJson()).toList(),
+      'has_pending_tie_breakers': hasPendingTieBreakers,
     };
   }
 
@@ -724,18 +783,76 @@ class Group {
     return Group(
       groupName: json['group_name'] as String,
       groupLetter: json['group_letter'] as String,
-      teams: (json['teams'] as List)
-          .map((t) => Team.fromJson(t as Map<String, dynamic>))
-          .toList(),
-      rounds: (json['rounds'] as List)
-          .map((r) => Round.fromJson(r as Map<String, dynamic>))
-          .toList(),
-      standings: json['standings'] != null
-          ? (json['standings'] as List)
-              .map((s) => Standing.fromJson(s as Map<String, dynamic>))
-              .toList()
-          : null,
+      teams:
+          (json['teams'] as List)
+              .map((t) => Team.fromJson(t as Map<String, dynamic>))
+              .toList(),
+      rounds:
+          (json['rounds'] as List)
+              .map((r) => Round.fromJson(r as Map<String, dynamic>))
+              .toList(),
+      standings:
+          json['standings'] != null
+              ? (json['standings'] as List)
+                  .map((s) => Standing.fromJson(s as Map<String, dynamic>))
+                  .toList()
+              : null,
+      status: _parseRoundStatus(json['status']),
+      scheduledDate:
+          json['scheduled_date'] != null
+              ? DateTime.parse(json['scheduled_date'] as String)
+              : null,
+      scheduledTime: json['scheduled_time'] as String?,
+      tieBreakerMatches:
+          json['tie_breaker_matches'] != null
+              ? (json['tie_breaker_matches'] as List)
+                  .map((m) => TeamMatch.fromJson(m as Map<String, dynamic>))
+                  .toList()
+              : null,
+      hasPendingTieBreakers: json['has_pending_tie_breakers'] as bool? ?? false,
     );
+  }
+
+  Group copyWith({
+    String? groupName,
+    String? groupLetter,
+    List<Team>? teams,
+    List<Round>? rounds,
+    List<Standing>? standings,
+    RoundStatus? status,
+    DateTime? scheduledDate,
+    String? scheduledTime,
+    List<TeamMatch>? tieBreakerMatches,
+    bool? hasPendingTieBreakers,
+  }) {
+    return Group(
+      groupName: groupName ?? this.groupName,
+      groupLetter: groupLetter ?? this.groupLetter,
+      teams: teams ?? this.teams,
+      rounds: rounds ?? this.rounds,
+      standings: standings ?? this.standings,
+      status: status ?? this.status,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      scheduledTime: scheduledTime ?? this.scheduledTime,
+      tieBreakerMatches: tieBreakerMatches ?? this.tieBreakerMatches,
+      hasPendingTieBreakers:
+          hasPendingTieBreakers ?? this.hasPendingTieBreakers,
+    );
+  }
+
+  /// Helper method to safely parse RoundStatus from JSON
+  static RoundStatus _parseRoundStatus(dynamic statusValue) {
+    if (statusValue == null) return RoundStatus.tbd;
+
+    try {
+      final statusString = statusValue.toString();
+      return RoundStatus.values.firstWhere(
+        (e) => e.toString().split('.').last == statusString,
+        orElse: () => RoundStatus.tbd,
+      );
+    } catch (e) {
+      return RoundStatus.tbd;
+    }
   }
 }
 
@@ -795,15 +912,17 @@ class TeamTournamentState {
       'sets_per_match': setsPerMatch,
       'games_format': gamesFormat.toJson(),
       if (mixedFormatConfig != null)
-        'mixed_format_config': mixedFormatConfig!
-            .map((k, v) => MapEntry(k.toString(), v.toJson())),
+        'mixed_format_config': mixedFormatConfig!.map(
+          (k, v) => MapEntry(k.toString(), v.toJson()),
+        ),
       'matches_per_pairing': matchesPerPairing,
       if (rounds != null) 'rounds': rounds!.map((r) => r.toJson()).toList(),
       if (stages != null) 'stages': stages!.map((s) => s.toJson()).toList(),
       if (groups != null) 'groups': groups!.map((g) => g.toJson()).toList(),
       if (standings != null)
-        'standings': standings!.map((k, v) =>
-            MapEntry(k, v.map((s) => s.toJson()).toList())),
+        'standings': standings!.map(
+          (k, v) => MapEntry(k, v.map((s) => s.toJson()).toList()),
+        ),
       'status': status,
       'created_at': createdAt.toIso8601String(),
       if (userRole != null) 'user_role': userRole,
@@ -819,42 +938,55 @@ class TeamTournamentState {
       descriptionEn: json['description_en'] as String?,
       descriptionAr: json['description_ar'] as String?,
       tournamentType: TeamTournamentTypeExtension.fromJson(
-          json['tournament_type'] as String),
-      teams: (json['teams'] as List)
-          .map((t) => Team.fromJson(t as Map<String, dynamic>))
-          .toList(),
+        json['tournament_type'] as String,
+      ),
+      teams:
+          (json['teams'] as List)
+              .map((t) => Team.fromJson(t as Map<String, dynamic>))
+              .toList(),
       setsPerMatch: json['sets_per_match'] as int,
-      gamesFormat:
-          GamesFormatExtension.fromJson(json['games_format'] as String),
-      mixedFormatConfig: json['mixed_format_config'] != null
-          ? (json['mixed_format_config'] as Map<String, dynamic>).map(
-              (k, v) => MapEntry(
-                  int.parse(k), GamesFormatExtension.fromJson(v as String)))
-          : null,
+      gamesFormat: GamesFormatExtension.fromJson(
+        json['games_format'] as String,
+      ),
+      mixedFormatConfig:
+          json['mixed_format_config'] != null
+              ? (json['mixed_format_config'] as Map<String, dynamic>).map(
+                (k, v) => MapEntry(
+                  int.parse(k),
+                  GamesFormatExtension.fromJson(v as String),
+                ),
+              )
+              : null,
       matchesPerPairing: json['matches_per_pairing'] as int? ?? 1,
-      rounds: json['rounds'] != null
-          ? (json['rounds'] as List)
-              .map((r) => Round.fromJson(r as Map<String, dynamic>))
-              .toList()
-          : null,
-      stages: json['stages'] != null
-          ? (json['stages'] as List)
-              .map((s) => Stage.fromJson(s as Map<String, dynamic>))
-              .toList()
-          : null,
-      groups: json['groups'] != null
-          ? (json['groups'] as List)
-              .map((g) => Group.fromJson(g as Map<String, dynamic>))
-              .toList()
-          : null,
-      standings: json['standings'] != null
-          ? (json['standings'] as Map<String, dynamic>).map((k, v) =>
-              MapEntry(
+      rounds:
+          json['rounds'] != null
+              ? (json['rounds'] as List)
+                  .map((r) => Round.fromJson(r as Map<String, dynamic>))
+                  .toList()
+              : null,
+      stages:
+          json['stages'] != null
+              ? (json['stages'] as List)
+                  .map((s) => Stage.fromJson(s as Map<String, dynamic>))
+                  .toList()
+              : null,
+      groups:
+          json['groups'] != null
+              ? (json['groups'] as List)
+                  .map((g) => Group.fromJson(g as Map<String, dynamic>))
+                  .toList()
+              : null,
+      standings:
+          json['standings'] != null
+              ? (json['standings'] as Map<String, dynamic>).map(
+                (k, v) => MapEntry(
                   k,
                   (v as List)
                       .map((s) => Standing.fromJson(s as Map<String, dynamic>))
-                      .toList()))
-          : null,
+                      .toList(),
+                ),
+              )
+              : null,
       status: json['status'] as String? ?? 'draft',
       createdAt: DateTime.parse(json['created_at'] as String),
       userRole: json['user_role'] as String?,

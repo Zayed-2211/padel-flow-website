@@ -8,11 +8,8 @@ class RoundEditDialog extends StatefulWidget {
   final Round round;
   final Function(Round) onSave;
 
-  const RoundEditDialog({
-    Key? key,
-    required this.round,
-    required this.onSave,
-  }) : super(key: key);
+  const RoundEditDialog({Key? key, required this.round, required this.onSave})
+    : super(key: key);
 
   @override
   State<RoundEditDialog> createState() => _RoundEditDialogState();
@@ -28,7 +25,7 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
     super.initState();
     _selectedStatus = widget.round.status;
     _selectedDate = widget.round.scheduledDate;
-    
+
     // Parse time from string if available
     if (widget.round.scheduledTime != null) {
       _selectedTime = _parseTimeString(widget.round.scheduledTime!);
@@ -38,9 +35,7 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Container(
         padding: const EdgeInsets.all(24),
         constraints: const BoxConstraints(maxWidth: 400),
@@ -58,7 +53,7 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
               ),
             ),
             const SizedBox(height: 24),
-            
+
             // Status Dropdown
             const Text(
               'Status',
@@ -79,15 +74,16 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
                 child: DropdownButton<RoundStatus>(
                   value: _selectedStatus,
                   isExpanded: true,
-                  items: RoundStatus.values.map((status) {
-                    return DropdownMenuItem(
-                      value: status,
-                      child: Text(
-                        status.displayName,
-                        style: const TextStyle(color: AppTheme.textPrimary),
-                      ),
-                    );
-                  }).toList(),
+                  items:
+                      RoundStatus.values.map((status) {
+                        return DropdownMenuItem(
+                          value: status,
+                          child: Text(
+                            status.displayName,
+                            style: const TextStyle(color: AppTheme.textPrimary),
+                          ),
+                        );
+                      }).toList(),
                   onChanged: (value) {
                     if (value != null) {
                       setState(() {
@@ -100,7 +96,7 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            
+
             // Date Picker
             const Text(
               'Date',
@@ -114,7 +110,10 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
             InkWell(
               onTap: _pickDate,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   border: Border.all(color: AppTheme.borderGray),
                   borderRadius: BorderRadius.circular(8),
@@ -127,18 +126,23 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
                           ? DateFormat('d MMM').format(_selectedDate!)
                           : 'Select Date',
                       style: TextStyle(
-                        color: _selectedDate != null
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
+                        color:
+                            _selectedDate != null
+                                ? AppTheme.textPrimary
+                                : AppTheme.textSecondary,
                       ),
                     ),
-                    const Icon(Icons.calendar_today, color: AppTheme.primaryTeal, size: 20),
+                    const Icon(
+                      Icons.calendar_today,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            
+
             // Time Picker
             const Text(
               'Time',
@@ -152,7 +156,10 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
             InkWell(
               onTap: _pickTime,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   border: Border.all(color: AppTheme.borderGray),
                   borderRadius: BorderRadius.circular(8),
@@ -165,18 +172,23 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
                           ? _formatTimeOfDay(_selectedTime!)
                           : 'Select Time',
                       style: TextStyle(
-                        color: _selectedTime != null
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
+                        color:
+                            _selectedTime != null
+                                ? AppTheme.textPrimary
+                                : AppTheme.textSecondary,
                       ),
                     ),
-                    const Icon(Icons.access_time, color: AppTheme.primaryTeal, size: 20),
+                    const Icon(
+                      Icons.access_time,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 32),
-            
+
             // Action Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -193,7 +205,10 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
                   onPressed: _save,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryTeal,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -279,20 +294,20 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
     try {
       final parts = timeStr.split(' ');
       if (parts.length != 2) return null;
-      
+
       final timeParts = parts[0].split(':');
       if (timeParts.length != 2) return null;
-      
+
       int hour = int.parse(timeParts[0]);
       final minute = int.parse(timeParts[1]);
       final isPM = parts[1].toUpperCase() == 'PM';
-      
+
       if (hour == 12) {
         hour = isPM ? 12 : 0;
       } else if (isPM) {
         hour += 12;
       }
-      
+
       return TimeOfDay(hour: hour, minute: minute);
     } catch (e) {
       return null;
@@ -302,40 +317,60 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
   /// Save changes
   void _save() {
     // Update all matches in the round with the new date/time
-    final timeString = _selectedTime != null ? _formatTimeOfDay(_selectedTime!) : null;
-    final updatedMatches = widget.round.matches.map((match) {
-      return match.copyWith(
-        scheduledDate: _selectedDate,
-        scheduledTime: timeString,
-      );
-    }).toList();
-    
-    // Auto-determine status: if date/time is set, status should be at least "scheduled"
+    final timeString =
+        _selectedTime != null ? _formatTimeOfDay(_selectedTime!) : null;
+    final updatedMatches =
+        widget.round.matches.map((match) {
+          // Auto-update match status based on date/time
+          MatchStatus matchStatus = match.status;
+
+          // If date AND time are set, change TBD to Scheduled
+          if (_selectedDate != null && timeString != null) {
+            if (matchStatus == MatchStatus.tbd) {
+              matchStatus = MatchStatus.scheduled;
+            }
+          }
+          // If date or time are cleared, change Scheduled to TBD
+          else if (_selectedDate == null || timeString == null) {
+            if (matchStatus == MatchStatus.scheduled) {
+              matchStatus = MatchStatus.tbd;
+            }
+          }
+
+          return match.copyWith(
+            scheduledDate: _selectedDate,
+            scheduledTime: timeString,
+            status: matchStatus,
+          );
+        }).toList();
+
+    // Auto-determine round status: if date/time is set, status should be at least "scheduled"
     RoundStatus finalStatus = _selectedStatus;
     if (_selectedDate != null && timeString != null) {
       if (finalStatus == RoundStatus.tbd) {
         finalStatus = RoundStatus.scheduled;
       }
     }
-    
+
     // Check if all matches are finished
-    final allFinished = updatedMatches.every((m) => 
-      m.status == MatchStatus.finished || 
-      m.status == MatchStatus.completed ||
-      m.status == MatchStatus.cancelled
+    final allFinished = updatedMatches.every(
+      (m) =>
+          m.status == MatchStatus.finished ||
+          m.status == MatchStatus.completed ||
+          m.status == MatchStatus.cancelled,
     );
-    
+
     if (allFinished && updatedMatches.isNotEmpty) {
       finalStatus = RoundStatus.finished;
     }
-    
+
     final updatedRound = widget.round.copyWith(
       status: finalStatus,
       scheduledDate: _selectedDate,
       scheduledTime: timeString,
       matches: updatedMatches,
     );
-    
+
     widget.onSave(updatedRound);
     Navigator.pop(context);
   }

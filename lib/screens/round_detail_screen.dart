@@ -37,6 +37,18 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   }
 
   @override
+  void didUpdateWidget(RoundDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Update local state when widget receives new round data from parent
+    if (widget.round != oldWidget.round) {
+      setState(() {
+        _round = widget.round;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
@@ -62,23 +74,24 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
         children: [
           // Round header
           _buildRoundHeader(),
-          
+
           // Matches list
           Expanded(
-            child: _round.matches.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No matches in this round',
-                      style: TextStyle(color: AppTheme.textSecondary),
+            child:
+                _round.matches.isEmpty
+                    ? const Center(
+                      child: Text(
+                        'No matches in this round',
+                        style: TextStyle(color: AppTheme.textSecondary),
+                      ),
+                    )
+                    : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _round.matches.length,
+                      itemBuilder: (context, index) {
+                        return _buildMatchCard(_round.matches[index], index);
+                      },
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _round.matches.length,
-                    itemBuilder: (context, index) {
-                      return _buildMatchCard(_round.matches[index], index);
-                    },
-                  ),
           ),
         ],
       ),
@@ -101,7 +114,11 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.calendar_today, color: AppTheme.primaryTeal, size: 16),
+              const Icon(
+                Icons.calendar_today,
+                color: AppTheme.primaryTeal,
+                size: 16,
+              ),
               const SizedBox(width: 8),
               Text(
                 _formatDate(),
@@ -111,7 +128,11 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                 ),
               ),
               const SizedBox(width: 16),
-              const Icon(Icons.access_time, color: AppTheme.primaryTeal, size: 16),
+              const Icon(
+                Icons.access_time,
+                color: AppTheme.primaryTeal,
+                size: 16,
+              ),
               const SizedBox(width: 8),
               Text(
                 _formatTime(),
@@ -123,12 +144,12 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          
+
           // Status and Progress
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatusBadge(),
+              widget.canEdit ? _buildStatusBadgeButton() : _buildStatusBadge(),
               Text(
                 _round.progress,
                 style: const TextStyle(
@@ -144,24 +165,10 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
     );
   }
 
-  /// Build status badge
+  /// Build status badge (non-clickable)
   Widget _buildStatusBadge() {
-    Color color;
-    switch (_round.status) {
-      case RoundStatus.tbd:
-        color = Colors.grey;
-        break;
-      case RoundStatus.scheduled:
-        color = Colors.blue;
-        break;
-      case RoundStatus.playingNow:
-        color = Colors.orange;
-        break;
-      case RoundStatus.finished:
-        color = Colors.green;
-        break;
-    }
-    
+    Color color = _getStatusColor(_round.status);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -180,14 +187,116 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
     );
   }
 
+  /// Build status badge button (clickable with dropdown)
+  Widget _buildStatusBadgeButton() {
+    Color color = _getStatusColor(_round.status);
+
+    return InkWell(
+      onTap: _showStatusDropdown,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _round.status.displayName,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.arrow_drop_down, color: color, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Get color for round status
+  Color _getStatusColor(RoundStatus status) {
+    switch (status) {
+      case RoundStatus.tbd:
+        return Colors.grey;
+      case RoundStatus.scheduled:
+        return Colors.blue;
+      case RoundStatus.playingNow:
+        return Colors.orange;
+      case RoundStatus.finished:
+        return Colors.green;
+    }
+  }
+
+  /// Show status dropdown
+  void _showStatusDropdown() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.surfaceDark,
+            title: const Text(
+              'Change Round Status',
+              style: TextStyle(color: AppTheme.textPrimary),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children:
+                  RoundStatus.values.map((status) {
+                    final color = _getStatusColor(status);
+                    final isSelected = status == _round.status;
+
+                    return ListTile(
+                      leading: Icon(
+                        isSelected ? Icons.check_circle : Icons.circle_outlined,
+                        color: color,
+                      ),
+                      title: Text(
+                        status.displayName,
+                        style: TextStyle(
+                          color: isSelected ? color : AppTheme.textPrimary,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _changeRoundStatus(status);
+                      },
+                    );
+                  }).toList(),
+            ),
+          ),
+    );
+  }
+
+  /// Change round status
+  void _changeRoundStatus(RoundStatus newStatus) {
+    final updatedRound = _round.copyWith(status: newStatus);
+    setState(() {
+      _round = updatedRound;
+    });
+    widget.onRoundUpdated(updatedRound);
+  }
+
   /// Build match card
   Widget _buildMatchCard(TeamMatch match, int index) {
-    final isFinished = match.status == MatchStatus.finished || 
-                      match.status == MatchStatus.completed;
-    
+    final isFinished =
+        match.status == MatchStatus.finished ||
+        match.status == MatchStatus.completed;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
-      color: isFinished ? AppTheme.successGreen.withOpacity(0.1) : AppTheme.cardDark,
+      color:
+          isFinished
+              ? AppTheme.successGreen.withOpacity(0.1)
+              : AppTheme.cardDark,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
@@ -229,8 +338,8 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            
-            // Teams
+
+            // Teams (with color coding for winners/losers)
             Row(
               children: [
                 // Team 1
@@ -239,10 +348,10 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                     children: [
                       Text(
                         match.teamHome.teamName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: _getTeamColor(match, true),
                         ),
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
@@ -267,7 +376,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                     ],
                   ),
                 ),
-                
+
                 // VS
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
@@ -280,17 +389,17 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Team 2
                 Expanded(
                   child: Column(
                     children: [
                       Text(
                         match.teamAway?.teamName ?? 'TBD',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: _getTeamColor(match, false),
                         ),
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
@@ -317,7 +426,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                 ),
               ],
             ),
-            
+
             // Show scores if match is completed
             if (match.result != null) ...[
               const SizedBox(height: 16),
@@ -325,25 +434,26 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: match.result!.sets.map((set) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      '${set.gamesHome}-${set.gamesAway}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                  );
-                }).toList(),
+                children:
+                    match.result!.sets.map((set) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          '${set.gamesHome}-${set.gamesAway}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                      );
+                    }).toList(),
               ),
             ],
-            
+
             const SizedBox(height: 16),
             const Divider(color: AppTheme.borderGray),
-            
+
             // Action buttons
             if (widget.canEdit)
               Row(
@@ -360,11 +470,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                       ),
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 24,
-                    color: AppTheme.borderGray,
-                  ),
+                  Container(width: 1, height: 24, color: AppTheme.borderGray),
                   Expanded(
                     child: TextButton(
                       onPressed: () => _addResults(match),
@@ -407,7 +513,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
       default:
         color = Colors.grey;
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -443,15 +549,16 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   void _editRound() {
     showDialog(
       context: context,
-      builder: (context) => RoundEditDialog(
-        round: _round,
-        onSave: (updatedRound) {
-          setState(() {
-            _round = updatedRound;
-          });
-          widget.onRoundUpdated(updatedRound);
-        },
-      ),
+      builder:
+          (context) => RoundEditDialog(
+            round: _round,
+            onSave: (updatedRound) {
+              setState(() {
+                _round = updatedRound;
+              });
+              widget.onRoundUpdated(updatedRound);
+            },
+          ),
     );
   }
 
@@ -459,12 +566,13 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   void _editMatch(TeamMatch match) {
     showDialog(
       context: context,
-      builder: (context) => MatchEditDialog(
-        match: match,
-        onSave: (updatedMatch) {
-          _updateMatch(updatedMatch);
-        },
-      ),
+      builder:
+          (context) => MatchEditDialog(
+            match: match,
+            onSave: (updatedMatch) {
+              _updateMatch(updatedMatch);
+            },
+          ),
     );
   }
 
@@ -472,44 +580,78 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   void _addResults(TeamMatch match) {
     showDialog(
       context: context,
-      builder: (context) => MatchResultsDialog(
-        match: match,
-        setsPerMatch: widget.setsPerMatch,
-        gamesFormat: widget.gamesFormat,
-        onSave: (updatedMatch) {
-          _updateMatch(updatedMatch);
-        },
-      ),
+      builder:
+          (context) => MatchResultsDialog(
+            match: match,
+            setsPerMatch: widget.setsPerMatch,
+            gamesFormat: widget.gamesFormat,
+            onSave: (updatedMatch) {
+              _updateMatch(updatedMatch);
+            },
+          ),
     );
   }
 
   /// Update match in round
   void _updateMatch(TeamMatch updatedMatch) {
-    final updatedMatches = _round.matches.map((m) {
-      return m.matchId == updatedMatch.matchId ? updatedMatch : m;
-    }).toList();
-    
-    // Auto-update round status if all matches are finished
+    final updatedMatches =
+        _round.matches.map((m) {
+          return m.matchId == updatedMatch.matchId ? updatedMatch : m;
+        }).toList();
+
+    // Auto-update round status based on match statuses
     RoundStatus roundStatus = _round.status;
-    final allFinished = updatedMatches.every((m) => 
-      m.status == MatchStatus.finished || 
-      m.status == MatchStatus.completed ||
-      m.status == MatchStatus.cancelled
+
+    // Check if any match is playing now
+    final anyPlayingNow = updatedMatches.any(
+      (m) =>
+          m.status == MatchStatus.playingNow ||
+          m.status == MatchStatus.inProgress,
     );
-    
-    if (allFinished && updatedMatches.isNotEmpty) {
+
+    // Check if all matches are finished
+    final allFinished = updatedMatches.every(
+      (m) =>
+          m.status == MatchStatus.finished ||
+          m.status == MatchStatus.completed ||
+          m.status == MatchStatus.cancelled,
+    );
+
+    if (anyPlayingNow) {
+      roundStatus = RoundStatus.playingNow;
+    } else if (allFinished && updatedMatches.isNotEmpty) {
       roundStatus = RoundStatus.finished;
     }
-    
+
     final updatedRound = _round.copyWith(
       matches: updatedMatches,
       status: roundStatus,
     );
-    
+
     setState(() {
       _round = updatedRound;
     });
-    
+
     widget.onRoundUpdated(updatedRound);
+  }
+
+  /// Get team color based on match result (green for winner, red for loser)
+  Color _getTeamColor(TeamMatch match, bool isHomeTeam) {
+    final isFinished =
+        match.status == MatchStatus.finished ||
+        match.status == MatchStatus.completed;
+
+    if (match.result == null || !isFinished) {
+      return AppTheme.textPrimary;
+    }
+
+    final winner = match.result!.winner;
+    if (winner == 'draw') {
+      return AppTheme.textPrimary;
+    }
+
+    final isWinner =
+        (isHomeTeam && winner == 'home') || (!isHomeTeam && winner == 'away');
+    return isWinner ? Colors.green : Colors.red;
   }
 }

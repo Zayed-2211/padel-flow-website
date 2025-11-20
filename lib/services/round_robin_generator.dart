@@ -3,11 +3,11 @@ import '../models/team_tournament_models.dart';
 /// Service for generating round robin tournament schedules
 class RoundRobinGenerator {
   /// Generate round robin schedule using the circle method algorithm
-  /// 
+  ///
   /// Args:
   ///   teams: List of teams to schedule
   ///   doubleRound: If true, generates home & away matches
-  /// 
+  ///
   /// Returns: List of rounds with matches
   static List<Round> generateRoundRobin(
     List<Team> teams, {
@@ -23,12 +23,7 @@ class RoundRobinGenerator {
     // Handle odd number of teams - add BYE
     Team? byeTeam;
     if (numTeams % 2 != 0) {
-      byeTeam = Team(
-        teamId: -1,
-        teamName: 'BYE',
-        player1: '',
-        player2: '',
-      );
+      byeTeam = Team(teamId: -1, teamName: 'BYE', player1: '', player2: '');
       workingTeams.add(byeTeam);
       numTeams++;
     }
@@ -59,7 +54,7 @@ class RoundRobinGenerator {
           teamHome: teamHome,
           teamAway: teamAway,
           isBye: false,
-          status: MatchStatus.scheduled,
+          status: MatchStatus.tbd,
           matchLabel: 'Round $roundNum - Match 1',
           phase: 'first_half',
         );
@@ -78,7 +73,7 @@ class RoundRobinGenerator {
             teamHome: teamHome,
             teamAway: teamAway,
             isBye: false,
-            status: MatchStatus.scheduled,
+            status: MatchStatus.tbd,
             matchLabel: 'Round $roundNum - Match ${roundMatches.length + 1}',
             phase: 'first_half',
           );
@@ -86,22 +81,30 @@ class RoundRobinGenerator {
         }
       }
 
-      rounds.add(Round(
-        roundNumber: roundNum,
-        roundName: 'Round $roundNum',
-        phase: 'first_half',
-        matches: roundMatches,
-      ));
+      rounds.add(
+        Round(
+          roundNumber: roundNum,
+          roundName: 'Round $roundNum',
+          phase: 'first_half',
+          matches: roundMatches,
+        ),
+      );
 
       // Rotate teams clockwise
-      rotatingTeams = [rotatingTeams.last] + rotatingTeams.sublist(0, rotatingTeams.length - 1);
+      rotatingTeams =
+          [rotatingTeams.last] +
+          rotatingTeams.sublist(0, rotatingTeams.length - 1);
     }
 
     // If double round robin, generate second half (away matches)
     if (doubleRound) {
       final firstHalfRounds = rounds.length;
 
-      for (int originalRoundNum = 1; originalRoundNum <= numRounds; originalRoundNum++) {
+      for (
+        int originalRoundNum = 1;
+        originalRoundNum <= numRounds;
+        originalRoundNum++
+      ) {
         final List<TeamMatch> roundMatches = [];
         final originalRound = rounds[originalRoundNum - 1];
 
@@ -113,20 +116,23 @@ class RoundRobinGenerator {
             teamHome: originalMatch.teamAway!, // Reversed
             teamAway: originalMatch.teamHome, // Reversed
             isBye: false,
-            status: MatchStatus.scheduled,
-            matchLabel: 'Round ${firstHalfRounds + originalRoundNum} - Match ${roundMatches.length + 1}',
+            status: MatchStatus.tbd,
+            matchLabel:
+                'Round ${firstHalfRounds + originalRoundNum} - Match ${roundMatches.length + 1}',
             phase: 'second_half',
             reverseOf: originalMatch.matchId,
           );
           roundMatches.add(reversedMatch);
         }
 
-        rounds.add(Round(
-          roundNumber: firstHalfRounds + originalRoundNum,
-          roundName: 'Round ${firstHalfRounds + originalRoundNum}',
-          phase: 'second_half',
-          matches: roundMatches,
-        ));
+        rounds.add(
+          Round(
+            roundNumber: firstHalfRounds + originalRoundNum,
+            roundName: 'Round ${firstHalfRounds + originalRoundNum}',
+            phase: 'second_half',
+            matches: roundMatches,
+          ),
+        );
       }
     }
 
@@ -136,7 +142,7 @@ class RoundRobinGenerator {
   /// Get total number of matches for a round robin tournament
   static int getTotalMatches(int numTeams, bool doubleRound) {
     if (numTeams < 2) return 0;
-    
+
     // Formula: n(n-1)/2 for single round robin
     int singleRoundMatches = (numTeams * (numTeams - 1)) ~/ 2;
     return doubleRound ? singleRoundMatches * 2 : singleRoundMatches;
@@ -145,7 +151,7 @@ class RoundRobinGenerator {
   /// Get total number of rounds for a round robin tournament
   static int getTotalRounds(int numTeams, bool doubleRound) {
     if (numTeams < 2) return 0;
-    
+
     // If odd number of teams, add 1 for BYE
     int adjustedTeams = numTeams % 2 == 0 ? numTeams : numTeams + 1;
     int rounds = adjustedTeams - 1;

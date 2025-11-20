@@ -31,35 +31,33 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
   void initState() {
     super.initState();
     _currentStatus = widget.match.status;
-    
+
     // Initialize set scores from existing result or create empty ones
     _setScores = [];
     if (widget.match.result != null) {
       for (var set in widget.match.result!.sets) {
-        _setScores.add(SetScore(
-          setNumber: set.setNumber,
-          homeScore: set.gamesHome,
-          awayScore: set.gamesAway,
-        ));
+        _setScores.add(
+          SetScore(
+            setNumber: set.setNumber,
+            homeScore: set.gamesHome,
+            awayScore: set.gamesAway,
+          ),
+        );
       }
     }
-    
+
     // Fill remaining sets with zeros
     while (_setScores.length < widget.setsPerMatch) {
-      _setScores.add(SetScore(
-        setNumber: _setScores.length + 1,
-        homeScore: 0,
-        awayScore: 0,
-      ));
+      _setScores.add(
+        SetScore(setNumber: _setScores.length + 1, homeScore: 0, awayScore: 0),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Container(
         padding: const EdgeInsets.all(24),
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 700),
@@ -86,7 +84,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
               ],
             ),
             const SizedBox(height: 16),
-            
+
             // Teams Header
             Container(
               padding: const EdgeInsets.all(16),
@@ -184,7 +182,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
               ),
             ),
             const SizedBox(height: 24),
-            
+
             // Sets
             Flexible(
               child: ListView.builder(
@@ -193,7 +191,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                 itemBuilder: (context, index) => _buildSetRow(index),
               ),
             ),
-            
+
             // Error message
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
@@ -206,7 +204,11 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, color: AppTheme.errorRed, size: 20),
+                    const Icon(
+                      Icons.error_outline,
+                      color: AppTheme.errorRed,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -221,9 +223,9 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                 ),
               ),
             ],
-            
+
             const SizedBox(height: 24),
-            
+
             // Action Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -240,7 +242,10 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                   onPressed: _save,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryTeal,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -263,8 +268,10 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
 
   /// Build a set row with dropdowns
   Widget _buildSetRow(int index) {
-    final validScores = ScoreValidationService.getValidScoreRange(widget.gamesFormat);
-    
+    final validScores = ScoreValidationService.getValidScoreRange(
+      widget.gamesFormat,
+    );
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -346,20 +353,21 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
         child: DropdownButton<int>(
           value: value,
           isExpanded: true,
-          items: scores.map((score) {
-            return DropdownMenuItem(
-              value: score,
-              child: Text(
-                score.toString(),
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            );
-          }).toList(),
+          items:
+              scores.map((score) {
+                return DropdownMenuItem(
+                  value: score,
+                  child: Text(
+                    score.toString(),
+                    style: const TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              }).toList(),
           onChanged: onChanged,
           dropdownColor: AppTheme.surfaceDark,
         ),
@@ -389,7 +397,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
       default:
         color = Colors.grey;
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -411,22 +419,30 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
   /// Update status based on scores
   void _updateStatus() {
     // Check if any score has been entered
-    final hasScores = _setScores.any((set) => set.homeScore > 0 || set.awayScore > 0);
-    
+    final hasScores = _setScores.any(
+      (set) => set.homeScore > 0 || set.awayScore > 0,
+    );
+
     if (!hasScores) {
       // No scores entered, keep current status if it's TBD or Scheduled
-      if (_currentStatus == MatchStatus.tbd || _currentStatus == MatchStatus.scheduled) {
+      if (_currentStatus == MatchStatus.tbd ||
+          _currentStatus == MatchStatus.scheduled) {
         return;
       }
     }
-    
+
     // Convert to SetResult for validation
-    final setResults = _setScores.map((set) => SetResult(
-      setNumber: set.setNumber,
-      gamesHome: set.homeScore,
-      gamesAway: set.awayScore,
-    )).toList();
-    
+    final setResults =
+        _setScores
+            .map(
+              (set) => SetResult(
+                setNumber: set.setNumber,
+                gamesHome: set.homeScore,
+                gamesAway: set.awayScore,
+              ),
+            )
+            .toList();
+
     // Determine new status
     final newStatus = ScoreValidationService.determineMatchStatus(
       sets: setResults,
@@ -434,7 +450,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
       format: widget.gamesFormat,
       currentStatus: _currentStatus,
     );
-    
+
     setState(() {
       _currentStatus = newStatus;
     });
@@ -443,34 +459,47 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
   /// Validate and save
   void _save() {
     // Convert to SetResult for validation
-    final setResults = _setScores.map((set) => SetResult(
-      setNumber: set.setNumber,
-      gamesHome: set.homeScore,
-      gamesAway: set.awayScore,
-    )).toList();
-    
+    final setResults =
+        _setScores
+            .map(
+              (set) => SetResult(
+                setNumber: set.setNumber,
+                gamesHome: set.homeScore,
+                gamesAway: set.awayScore,
+              ),
+            )
+            .toList();
+
     // Validate all sets
     final validation = ScoreValidationService.validateAllSets(
       sets: setResults,
       format: widget.gamesFormat,
     );
-    
+
     if (!validation['valid']) {
       setState(() {
         _errorMessage = validation['message'];
       });
       return;
     }
-    
+
     // Create match result
     final result = MatchResult.fromSets(setResults, widget.setsPerMatch);
-    
+
+    // Auto-set status to Playing Now if currently TBD or Scheduled
+    // (unless user explicitly set it to Finished/Completed)
+    MatchStatus finalStatus = _currentStatus;
+    if (_currentStatus == MatchStatus.tbd ||
+        _currentStatus == MatchStatus.scheduled) {
+      finalStatus = MatchStatus.playingNow;
+    }
+
     // Update match with result and status
     final updatedMatch = widget.match.copyWith(
       result: result,
-      status: _currentStatus,
+      status: finalStatus,
     );
-    
+
     widget.onSave(updatedMatch);
     Navigator.pop(context);
   }

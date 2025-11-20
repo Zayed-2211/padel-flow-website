@@ -8,11 +8,8 @@ class MatchEditDialog extends StatefulWidget {
   final TeamMatch match;
   final Function(TeamMatch) onSave;
 
-  const MatchEditDialog({
-    Key? key,
-    required this.match,
-    required this.onSave,
-  }) : super(key: key);
+  const MatchEditDialog({Key? key, required this.match, required this.onSave})
+    : super(key: key);
 
   @override
   State<MatchEditDialog> createState() => _MatchEditDialogState();
@@ -28,7 +25,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
     super.initState();
     _selectedStatus = widget.match.status;
     _selectedDate = widget.match.scheduledDate;
-    
+
     // Parse time from string if available
     if (widget.match.scheduledTime != null) {
       _selectedTime = _parseTimeString(widget.match.scheduledTime!);
@@ -38,9 +35,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Container(
         padding: const EdgeInsets.all(24),
         constraints: const BoxConstraints(maxWidth: 400),
@@ -67,7 +62,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
               ),
             ),
             const SizedBox(height: 24),
-            
+
             // Status Dropdown
             const Text(
               'Status',
@@ -88,21 +83,22 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                 child: DropdownButton<MatchStatus>(
                   value: _selectedStatus,
                   isExpanded: true,
-                  items: [
-                    MatchStatus.tbd,
-                    MatchStatus.scheduled,
-                    MatchStatus.playingNow,
-                    MatchStatus.finished,
-                    MatchStatus.cancelled,
-                  ].map((status) {
-                    return DropdownMenuItem(
-                      value: status,
-                      child: Text(
-                        status.displayName,
-                        style: const TextStyle(color: AppTheme.textPrimary),
-                      ),
-                    );
-                  }).toList(),
+                  items:
+                      [
+                        MatchStatus.tbd,
+                        MatchStatus.scheduled,
+                        MatchStatus.playingNow,
+                        MatchStatus.finished,
+                        MatchStatus.cancelled,
+                      ].map((status) {
+                        return DropdownMenuItem(
+                          value: status,
+                          child: Text(
+                            status.displayName,
+                            style: const TextStyle(color: AppTheme.textPrimary),
+                          ),
+                        );
+                      }).toList(),
                   onChanged: (value) {
                     if (value != null) {
                       setState(() {
@@ -115,7 +111,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            
+
             // Date Picker
             const Text(
               'Date',
@@ -129,7 +125,10 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
             InkWell(
               onTap: _pickDate,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   border: Border.all(color: AppTheme.borderGray),
                   borderRadius: BorderRadius.circular(8),
@@ -142,18 +141,23 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                           ? DateFormat('d MMM').format(_selectedDate!)
                           : 'Select Date',
                       style: TextStyle(
-                        color: _selectedDate != null
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
+                        color:
+                            _selectedDate != null
+                                ? AppTheme.textPrimary
+                                : AppTheme.textSecondary,
                       ),
                     ),
-                    const Icon(Icons.calendar_today, color: AppTheme.primaryTeal, size: 20),
+                    const Icon(
+                      Icons.calendar_today,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            
+
             // Time Picker
             const Text(
               'Time',
@@ -167,7 +171,10 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
             InkWell(
               onTap: _pickTime,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   border: Border.all(color: AppTheme.borderGray),
                   borderRadius: BorderRadius.circular(8),
@@ -180,18 +187,23 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                           ? _formatTimeOfDay(_selectedTime!)
                           : 'Select Time',
                       style: TextStyle(
-                        color: _selectedTime != null
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
+                        color:
+                            _selectedTime != null
+                                ? AppTheme.textPrimary
+                                : AppTheme.textSecondary,
                       ),
                     ),
-                    const Icon(Icons.access_time, color: AppTheme.primaryTeal, size: 20),
+                    const Icon(
+                      Icons.access_time,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 32),
-            
+
             // Action Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -208,7 +220,10 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                   onPressed: _save,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryTeal,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -294,20 +309,20 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
     try {
       final parts = timeStr.split(' ');
       if (parts.length != 2) return null;
-      
+
       final timeParts = parts[0].split(':');
       if (timeParts.length != 2) return null;
-      
+
       int hour = int.parse(timeParts[0]);
       final minute = int.parse(timeParts[1]);
       final isPM = parts[1].toUpperCase() == 'PM';
-      
+
       if (hour == 12) {
         hour = isPM ? 12 : 0;
       } else if (isPM) {
         hour += 12;
       }
-      
+
       return TimeOfDay(hour: hour, minute: minute);
     } catch (e) {
       return null;
@@ -316,12 +331,26 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
 
   /// Save changes
   void _save() {
+    // Auto-change status from TBD to Scheduled if date and time are set
+    MatchStatus finalStatus = _selectedStatus;
+    if (_selectedStatus == MatchStatus.tbd &&
+        _selectedDate != null &&
+        _selectedTime != null) {
+      finalStatus = MatchStatus.scheduled;
+    }
+    // Auto-change status from Scheduled to TBD if date or time are cleared
+    else if (_selectedStatus == MatchStatus.scheduled &&
+        (_selectedDate == null || _selectedTime == null)) {
+      finalStatus = MatchStatus.tbd;
+    }
+
     final updatedMatch = widget.match.copyWith(
-      status: _selectedStatus,
+      status: finalStatus,
       scheduledDate: _selectedDate,
-      scheduledTime: _selectedTime != null ? _formatTimeOfDay(_selectedTime!) : null,
+      scheduledTime:
+          _selectedTime != null ? _formatTimeOfDay(_selectedTime!) : null,
     );
-    
+
     widget.onSave(updatedMatch);
     Navigator.pop(context);
   }

@@ -3,12 +3,12 @@ import '../models/team_tournament_models.dart';
 /// Service for calculating tournament standings
 class StandingsCalculator {
   /// Calculate standings for round robin or group stage
-  /// 
+  ///
   /// Points system:
   /// - Win: 3 points
   /// - Draw: 1 point (rare in padel)
   /// - Loss: 0 points
-  /// 
+  ///
   /// Tie-breakers (in order):
   /// 1. Total points
   /// 2. Games won
@@ -34,6 +34,12 @@ class StandingsCalculator {
       final awayId = match.teamAway?.teamId;
       if (awayId == null) continue; // Skip bye matches
 
+      // Skip if teams not in standings map (shouldn't happen but safety check)
+      if (!standingsMap.containsKey(homeId) ||
+          !standingsMap.containsKey(awayId)) {
+        continue;
+      }
+
       final homeStanding = standingsMap[homeId]!;
       final awayStanding = standingsMap[awayId]!;
 
@@ -48,7 +54,8 @@ class StandingsCalculator {
       }
 
       // Process completed matches
-      if ((match.status != MatchStatus.completed && match.status != MatchStatus.finished) || 
+      if ((match.status != MatchStatus.completed &&
+              match.status != MatchStatus.finished) ||
           match.result == null) {
         continue;
       }
@@ -174,7 +181,9 @@ class StandingsCalculator {
 
     for (final group in groups) {
       if (group.standings == null || group.standings!.isEmpty) {
-        throw StateError('Group ${group.groupName} has no standings calculated');
+        throw StateError(
+          'Group ${group.groupName} has no standings calculated',
+        );
       }
 
       // Get top N teams from this group
@@ -192,10 +201,12 @@ class StandingsCalculator {
 
   /// Check if all matches in a round/group are completed
   static bool areAllMatchesCompleted(List<TeamMatch> matches) {
-    return matches.every((match) =>
-        match.status == MatchStatus.completed || 
-        match.status == MatchStatus.finished || 
-        match.isBye);
+    return matches.every(
+      (match) =>
+          match.status == MatchStatus.completed ||
+          match.status == MatchStatus.finished ||
+          match.isBye,
+    );
   }
 
   /// Check if any matches were cancelled (for conditional column display)
@@ -212,9 +223,12 @@ class StandingsCalculator {
   static double getCompletionPercentage(List<TeamMatch> matches) {
     if (matches.isEmpty) return 0.0;
 
-    final completedCount = matches
-        .where((match) => match.status == MatchStatus.completed || match.isBye)
-        .length;
+    final completedCount =
+        matches
+            .where(
+              (match) => match.status == MatchStatus.completed || match.isBye,
+            )
+            .length;
 
     return (completedCount / matches.length) * 100;
   }

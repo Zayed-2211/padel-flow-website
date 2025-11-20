@@ -49,3 +49,6 @@ app.*.map.json
 *.keystore
 android/key.properties
 key.properties
+
+# Old docs
+old_docs/

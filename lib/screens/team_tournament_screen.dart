@@ -5,10 +5,17 @@ import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
 import '../services/standings_calculator.dart';
 import '../services/team_tournament_storage.dart';
+import '../services/group_knockout_updater_v2.dart';
+import '../services/winner_advancement_service.dart';
+import '../services/tie_breaker_service.dart';
 import '../widgets/match_card_widget.dart';
 import '../widgets/round_card_widget.dart';
+import '../widgets/stage_card_widget.dart';
+import '../widgets/group_card_widget.dart';
 import 'team_match_detail_screen.dart';
 import 'round_detail_screen.dart';
+import 'stage_detail_screen.dart';
+import 'group_detail_screen.dart';
 import 'team_detail_screen.dart';
 
 /// Main screen for viewing and managing a team tournament
@@ -45,6 +52,18 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     // Determine number of tabs based on tournament type
     int tabCount = _getTabCount();
     _tabController = TabController(length: tabCount, vsync: this);
+  }
+
+  @override
+  void didUpdateWidget(TeamTournamentScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Update local state when widget receives new tournament data from StreamBuilder
+    if (widget.tournament != oldWidget.tournament) {
+      setState(() {
+        _tournament = widget.tournament;
+      });
+    }
   }
 
   @override
@@ -89,34 +108,24 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   int _getTabCount() {
     switch (_tournament.tournamentType) {
       case TeamTournamentType.roundRobin:
-        return 3; // Matches, Standings, Teams
+        return 3; // Rounds, Standings, Teams
       case TeamTournamentType.knockout:
-        return 3; // Matches, Bracket, Teams
+        return 3; // Matches, Standings, Teams
       case TeamTournamentType.groupKnockout:
-        return 4; // Matches, Standings, Bracket, Teams
+        return 3; // Matches, Standings, Teams
     }
   }
 
   List<Widget> _getTabs() {
     List<Widget> tabs = [];
 
-    // For Round Robin, use "Rounds" tab, otherwise "Matches"
-    if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
-      tabs.add(const Tab(icon: Icon(Icons.view_list), text: 'Rounds'));
-    } else {
-      tabs.add(const Tab(icon: Icon(Icons.sports_tennis), text: 'Matches'));
-    }
+    // All tournament types use "Rounds" tab
+    tabs.add(const Tab(icon: Icon(Icons.view_list), text: 'Rounds'));
 
-    if (_tournament.tournamentType == TeamTournamentType.roundRobin ||
-        _tournament.tournamentType == TeamTournamentType.groupKnockout) {
-      tabs.add(const Tab(icon: Icon(Icons.leaderboard), text: 'Standings'));
-    }
+    // Standings tab for all tournament types
+    tabs.add(const Tab(icon: Icon(Icons.leaderboard), text: 'Standings'));
 
-    if (_tournament.tournamentType == TeamTournamentType.knockout ||
-        _tournament.tournamentType == TeamTournamentType.groupKnockout) {
-      tabs.add(const Tab(icon: Icon(Icons.account_tree), text: 'Bracket'));
-    }
-
+    // Teams tab for all tournament types
     tabs.add(const Tab(icon: Icon(Icons.groups), text: 'Teams'));
 
     return tabs;
@@ -125,23 +134,17 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   List<Widget> _getTabViews() {
     List<Widget> views = [];
 
-    // For Round Robin, use rounds view, otherwise matches view
+    // Rounds tab for all tournament types
     if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
       views.add(_buildRoundsTab());
     } else {
-      views.add(_buildMatchesTab());
+      views.add(_buildMatchesTab()); // Shows stages for knockout
     }
 
-    if (_tournament.tournamentType == TeamTournamentType.roundRobin ||
-        _tournament.tournamentType == TeamTournamentType.groupKnockout) {
-      views.add(_buildStandingsTab());
-    }
+    // Standings tab for all tournament types
+    views.add(_buildStandingsTab());
 
-    if (_tournament.tournamentType == TeamTournamentType.knockout ||
-        _tournament.tournamentType == TeamTournamentType.groupKnockout) {
-      views.add(_buildBracketTab());
-    }
-
+    // Teams tab for all tournament types
     views.add(_buildTeamsTab());
 
     return views;
@@ -250,10 +253,118 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
 
   // ==================== MATCHES TAB ====================
   Widget _buildMatchesTab() {
+    // For knockout tournaments, use StageCardWidget
+    if (_tournament.tournamentType == TeamTournamentType.knockout) {
+      if (_tournament.stages == null || _tournament.stages!.isEmpty) {
+        return _buildEmptyState('No matches scheduled yet');
+      }
+
+      return RefreshIndicator(
+        onRefresh: _refreshTournament,
+        color: AppTheme.primaryTeal,
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          itemCount: _tournament.stages!.length,
+          itemBuilder: (context, index) {
+            final stage = _tournament.stages![index];
+            return StageCardWidget(
+              stage: stage,
+              onTap: () => _openStageDetail(stage),
+              canEdit:
+                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+            );
+          },
+        ),
+      );
+    }
+
+    // For group+knockout, show groups (round robin style) then stages (knockout style)
+    if (_tournament.tournamentType == TeamTournamentType.groupKnockout) {
+      return RefreshIndicator(
+        onRefresh: _refreshTournament,
+        color: AppTheme.primaryTeal,
+        child: _buildGroupKnockoutRounds(),
+      );
+    }
+
+    // For other tournament types, use the old match list view
     return RefreshIndicator(
       onRefresh: _refreshTournament,
       color: AppTheme.primaryTeal,
       child: _buildMatchesList(),
+    );
+  }
+
+  /// Build group+knockout rounds page (groups + stages)
+  Widget _buildGroupKnockoutRounds() {
+    List<Widget> sections = [];
+
+    // Add group cards (each group is a card that opens GroupDetailScreen)
+    if (_tournament.groups != null && _tournament.groups!.isNotEmpty) {
+      for (var group in _tournament.groups!) {
+        sections.add(
+          GroupCardWidget(group: group, onTap: () => _openGroupDetail(group)),
+        );
+      }
+
+      // Auto-qualification happens when all groups are finished
+    }
+
+    // Add separator between groups and knockout stages
+    if (_tournament.stages != null && _tournament.stages!.isNotEmpty) {
+      sections.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: Row(
+            children: [
+              Expanded(
+                child: Divider(
+                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                  thickness: 2,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'KNOCKOUT STAGE',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryTeal,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Divider(
+                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                  thickness: 2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Add knockout stages (using StageCardWidget like knockout)
+      for (var stage in _tournament.stages!) {
+        sections.add(
+          StageCardWidget(
+            stage: stage,
+            onTap: () => _openStageDetail(stage),
+            canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
+          ),
+        );
+      }
+    }
+
+    if (sections.isEmpty) {
+      return _buildEmptyState('No matches scheduled yet');
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: sections,
     );
   }
 
@@ -265,15 +376,6 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       if (_tournament.rounds != null && _tournament.rounds!.isNotEmpty) {
         for (var round in _tournament.rounds!) {
           matchSections.add(_buildRoundSection(round));
-        }
-      } else {
-        matchSections.add(_buildEmptyState('No matches scheduled yet'));
-      }
-    } else if (_tournament.tournamentType == TeamTournamentType.knockout) {
-      // Group by stages
-      if (_tournament.stages != null && _tournament.stages!.isNotEmpty) {
-        for (var stage in _tournament.stages!) {
-          matchSections.add(_buildStageSection(stage));
         }
       } else {
         matchSections.add(_buildEmptyState('No matches scheduled yet'));
@@ -521,9 +623,12 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     if (_tournament.tournamentType == TeamTournamentType.roundRobin) {
       // Single standings table
       return _buildSingleStandingsTable();
+    } else if (_tournament.tournamentType == TeamTournamentType.knockout) {
+      // Knockout statistics table (no match points)
+      return _buildKnockoutStandingsTable();
     } else if (_tournament.tournamentType == TeamTournamentType.groupKnockout) {
-      // Multiple standings tables (one per group)
-      return _buildGroupStandingsTabs();
+      // Group+Knockout statistics table (like knockout - no match points)
+      return _buildKnockoutStandingsTable();
     }
 
     return _buildEmptyState('Standings not available for this tournament type');
@@ -598,6 +703,303 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [_buildStandingsTable(standings, group.groupName)],
+    );
+  }
+
+  Widget _buildKnockoutStandingsTable() {
+    // Calculate statistics from all matches across all stages and groups
+    List<TeamMatch> allMatches = [];
+
+    // Add matches from knockout stages
+    if (_tournament.stages != null) {
+      for (var stage in _tournament.stages!) {
+        allMatches.addAll(stage.matches.where((m) => !m.isBye));
+      }
+    }
+
+    // Add matches from groups (for group+knockout tournaments)
+    if (_tournament.groups != null) {
+      for (var group in _tournament.groups!) {
+        if (group.rounds != null) {
+          for (var round in group.rounds!) {
+            allMatches.addAll(round.matches.where((m) => !m.isBye));
+          }
+        }
+      }
+    }
+
+    // Check if we have any matches
+    if (allMatches.isEmpty) {
+      return _buildEmptyState('No matches available yet');
+    }
+
+    final standings = StandingsCalculator.calculateStandings(
+      _tournament.teams,
+      allMatches,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [_buildKnockoutStatsTable(standings, 'Team Statistics')],
+    );
+  }
+
+  Widget _buildKnockoutStatsTable(List<Standing> standings, String title) {
+    // Check if any team has cancelled matches
+    final hasCancelledMatches = standings.any((s) => s.matchesCancelled > 0);
+
+    // Build columns for knockout (no rank, no match points)
+    final columns = <DataColumn>[
+      const DataColumn(
+        label: Text(
+          'Team',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'W',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'D',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'L',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      if (hasCancelledMatches)
+        const DataColumn(
+          label: Text(
+            'C',
+            style: TextStyle(
+              color: AppTheme.textLight,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      const DataColumn(
+        label: Text(
+          'SW',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'SL',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'SD',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'GW',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'GL',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const DataColumn(
+        label: Text(
+          'GD',
+          style: TextStyle(
+            color: AppTheme.textLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    ];
+
+    // Sort standings by wins (descending), then by set difference
+    final sortedStandings = List<Standing>.from(standings);
+    sortedStandings.sort((a, b) {
+      // First by wins
+      if (a.matchesWon != b.matchesWon) {
+        return b.matchesWon.compareTo(a.matchesWon);
+      }
+      // Then by set difference
+      final aSetDiff = a.setsWon - a.setsLost;
+      final bSetDiff = b.setsWon - b.setsLost;
+      if (aSetDiff != bSetDiff) {
+        return bSetDiff.compareTo(aSetDiff);
+      }
+      // Then by game difference
+      return b.goalDifference.compareTo(a.goalDifference);
+    });
+
+    return Card(
+      color: AppTheme.cardDark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: AppTheme.titleText.copyWith(
+                color: AppTheme.textLight,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor: MaterialStateProperty.all(
+                  AppTheme.primaryTeal.withOpacity(0.2),
+                ),
+                dataRowColor: MaterialStateProperty.all(AppTheme.surfaceDark),
+                columns: columns,
+                rows:
+                    sortedStandings.map((standing) {
+                      final cells = <DataCell>[
+                        DataCell(
+                          Text(
+                            standing.teamName,
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesWon}',
+                            style: const TextStyle(
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesDrawn}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.matchesLost}',
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (hasCancelledMatches)
+                          DataCell(
+                            Text(
+                              '${standing.matchesCancelled}',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        DataCell(
+                          Text(
+                            '${standing.setsWon}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.setsLost}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.setsWon - standing.setsLost}',
+                            style: TextStyle(
+                              color:
+                                  (standing.setsWon - standing.setsLost) >= 0
+                                      ? Colors.green
+                                      : Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.gamesWon}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.gamesLost}',
+                            style: const TextStyle(color: AppTheme.textLight),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            '${standing.goalDifference}',
+                            style: TextStyle(
+                              color:
+                                  standing.goalDifference >= 0
+                                      ? Colors.green
+                                      : Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ];
+
+                      return DataRow(cells: cells);
+                    }).toList(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Legend
+            Text(
+              'W: Wins, D: Draws, L: Losses${hasCancelledMatches ? ', C: Cancelled' : ''}\nSW: Sets Won, SL: Sets Lost, SD: Set Difference\nGW: Games Won, GL: Games Lost, GD: Game Difference',
+              style: AppTheme.smallText.copyWith(
+                color: AppTheme.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -825,143 +1227,311 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     );
   }
 
-  // ==================== BRACKET TAB ====================
-  Widget _buildBracketTab() {
-    return RefreshIndicator(
-      onRefresh: _refreshTournament,
-      color: AppTheme.primaryTeal,
-      child: _buildBracketContent(),
+  /// Open stage detail screen
+  void _openStageDetail(Stage stage) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => StageDetailScreen(
+              stage: stage,
+              setsPerMatch: _tournament.setsPerMatch,
+              gamesFormat: _tournament.gamesFormat,
+              canEdit:
+                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              onStageUpdated: (updatedStage) {
+                _updateStage(updatedStage);
+              },
+            ),
+      ),
     );
   }
 
-  Widget _buildBracketContent() {
-    if (_tournament.stages == null || _tournament.stages!.isEmpty) {
-      return _buildEmptyState('Bracket not available yet');
+  /// Update stage in tournament
+  void _updateStage(Stage updatedStage) {
+    // First, update the stage in the list
+    List<Stage> updatedStages =
+        _tournament.stages!.map((s) {
+          return s.stageNumber == updatedStage.stageNumber ? updatedStage : s;
+        }).toList();
+
+    // Check if any matches in the updated stage are newly completed
+    final originalStage = _tournament.stages!.firstWhere(
+      (s) => s.stageNumber == updatedStage.stageNumber,
+    );
+
+    for (var updatedMatch in updatedStage.matches) {
+      final originalMatch = originalStage.matches.firstWhere(
+        (m) => m.matchId == updatedMatch.matchId,
+        orElse: () => updatedMatch,
+      );
+
+      // Check if match was just completed
+      final wasNotCompleted =
+          originalMatch.status != MatchStatus.finished &&
+          originalMatch.status != MatchStatus.completed;
+      final isNowCompleted =
+          updatedMatch.status == MatchStatus.finished ||
+          updatedMatch.status == MatchStatus.completed;
+
+      if (wasNotCompleted && isNowCompleted) {
+        // Advance winner to next stage
+        updatedStages = WinnerAdvancementService.advanceWinner(
+          updatedStages,
+          updatedMatch,
+        );
+
+        // If semi-final, also advance loser to third place
+        if (WinnerAdvancementService.isSemiFinal(updatedStage)) {
+          updatedStages = WinnerAdvancementService.advanceLoserToThirdPlace(
+            updatedStages,
+            updatedMatch,
+          );
+        }
+      }
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: _buildBracketVisualization(),
+    final updatedTournament = _tournament.copyWith(stages: updatedStages);
+
+    setState(() {
+      _tournament = updatedTournament;
+    });
+
+    // Sync to Firebase if online
+    if (widget.onTournamentUpdate != null) {
+      widget.onTournamentUpdate!(updatedTournament);
+    }
+
+    // Save to local storage if offline
+    if (widget.isOffline) {
+      _storage.saveActiveTournament(updatedTournament);
+    }
+  }
+
+  /// Open group detail screen
+  void _openGroupDetail(Group group) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => GroupDetailScreen(
+              group: group,
+              setsPerMatch: _tournament.setsPerMatch,
+              gamesFormat: _tournament.gamesFormat,
+              canEdit:
+                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              onGroupUpdated: (updatedGroup) {
+                _updateGroup(updatedGroup);
+              },
+            ),
       ),
     );
   }
 
-  Widget _buildBracketVisualization() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Tournament Bracket',
-          style: AppTheme.titleText.copyWith(
-            color: AppTheme.textLight,
-            fontSize: 20,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children:
-              _tournament.stages!.map((stage) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 32),
-                  child: _buildBracketStage(stage),
-                );
-              }).toList(),
-        ),
-      ],
-    );
+  /// Update group in tournament
+  void _updateGroup(Group updatedGroup) {
+    final updatedGroups =
+        _tournament.groups!.map((g) {
+          return g.groupLetter == updatedGroup.groupLetter ? updatedGroup : g;
+        }).toList();
+
+    final updatedTournament = _tournament.copyWith(groups: updatedGroups);
+
+    setState(() {
+      _tournament = updatedTournament;
+    });
+
+    // Sync to Firebase if online
+    if (widget.onTournamentUpdate != null) {
+      widget.onTournamentUpdate!(updatedTournament);
+    }
+
+    // Save to local storage if offline
+    if (widget.isOffline) {
+      _storage.saveActiveTournament(updatedTournament);
+    }
+
+    // Check if all groups are now finished and auto-qualify teams
+    _autoQualifyIfReady();
   }
 
-  Widget _buildBracketStage(Stage stage) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.orange.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.orange),
-          ),
-          child: Text(
-            stage.stageName,
-            style: AppTheme.bodyText.copyWith(
-              color: Colors.orange,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        ...stage.matches.map((match) => _buildBracketMatch(match)).toList(),
-      ],
-    );
-  }
+  /// Auto-qualify teams from groups to knockout stages when all groups are finished
+  void _autoQualifyIfReady() {
+    if (_tournament.groups == null || _tournament.stages == null) return;
 
-  Widget _buildBracketMatch(TeamMatch match) {
-    return Container(
-      width: 200,
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.cardDark,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color:
-              match.status == MatchStatus.completed
-                  ? Colors.green
-                  : AppTheme.textSecondary.withOpacity(0.3),
-        ),
+    // Check if all groups are completed
+    final allCompleted = GroupKnockoutUpdaterV2.areAllGroupsCompleted(
+      _tournament.groups!,
+    );
+
+    if (!allCompleted) return; // Not ready yet
+
+    // Check if already qualified (avoid re-qualifying)
+    final firstStage = _tournament.stages!.first;
+    final alreadyQualified = firstStage.matches.any(
+      (m) => m.teamHome.teamId > 0 && !m.teamHome.teamName.contains('TBD'),
+    );
+
+    if (alreadyQualified) return; // Already qualified
+
+    final teamsAdvancePerGroup = 2; // Default to 2
+
+    // CRITICAL: Check for ties before qualifying
+    final tieAnalysis = GroupKnockoutUpdaterV2.checkForTies(
+      _tournament.groups!,
+      teamsAdvancePerGroup,
+    );
+
+    if (tieAnalysis.isNotEmpty) {
+      // There are unresolved ties - show warning dialog
+      _showTieBreakerWarning(tieAnalysis);
+      return; // Block qualification until ties are resolved
+    }
+
+    // Perform qualification
+    final updatedStages = GroupKnockoutUpdaterV2.updateKnockoutWithQualifiers(
+      _tournament.groups!,
+      _tournament.stages!,
+      teamsAdvancePerGroup,
+    );
+
+    final updatedTournament = _tournament.copyWith(stages: updatedStages);
+
+    setState(() {
+      _tournament = updatedTournament;
+    });
+
+    // Sync to Firebase
+    if (widget.onTournamentUpdate != null) {
+      widget.onTournamentUpdate!(updatedTournament);
+    }
+
+    // Save to local storage if offline
+    if (widget.isOffline) {
+      _storage.saveActiveTournament(updatedTournament);
+    }
+
+    // Show success message
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('✅ Teams automatically qualified to knockout stage!'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 4),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildBracketTeam(
-            match.teamHome.teamName,
-            match.result?.setsWonHome,
-            match.status == MatchStatus.completed &&
-                match.result?.winner == 'home',
-          ),
-          const Divider(color: AppTheme.textSecondary, height: 16),
-          if (match.teamAway != null && !match.isBye)
-            _buildBracketTeam(
-              match.teamAway!.teamName,
-              match.result?.setsWonAway,
-              match.status == MatchStatus.completed &&
-                  match.result?.winner == 'away',
-            )
-          else
-            _buildBracketTeam('TBD', null, false),
-        ],
-      ),
     );
   }
 
-  Widget _buildBracketTeam(String teamName, int? sets, bool isWinner) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            teamName,
-            style: AppTheme.bodyText.copyWith(
-              color: isWinner ? AppTheme.primaryTeal : AppTheme.textLight,
-              fontWeight: isWinner ? FontWeight.bold : FontWeight.normal,
+  /// Show warning dialog when tie-breakers are needed
+  void _showTieBreakerWarning(Map<String, TieBreakerAnalysis> tieAnalysis) {
+    final groupsWithTies = tieAnalysis.keys.toList();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.backgroundDark,
+            title: Row(
+              children: [
+                Icon(Icons.warning, color: Colors.orange, size: 28),
+                const SizedBox(width: 12),
+                const Text(
+                  'Tie-Breakers Required',
+                  style: TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (sets != null)
-          Text(
-            '$sets',
-            style: AppTheme.bodyText.copyWith(
-              color: isWinner ? AppTheme.primaryTeal : AppTheme.textLight,
-              fontWeight: FontWeight.bold,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Cannot qualify teams to knockout stage yet.',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 16),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'The following groups have ties that affect qualification:',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                ...groupsWithTies.map((groupName) {
+                  final analysis = tieAnalysis[groupName]!;
+                  final tieType =
+                      analysis.tieType == TieType.threeWay
+                          ? '3-way tie'
+                          : '2-way tie';
+                  final teamCount = analysis.tiedTeams?.length ?? 0;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.group,
+                          color: AppTheme.primaryTeal,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '$groupName: $tieType ($teamCount teams)',
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: Colors.orange, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Please add tie-breaker matches to resolve these ties before qualification.',
+                          style: TextStyle(
+                            color: Colors.orange.shade200,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'OK',
+                  style: TextStyle(
+                    color: AppTheme.primaryTeal,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ),
-      ],
     );
   }
 
+  // ==================== TEAMS TAB ====================
   Widget _buildTeamsTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1017,40 +1587,117 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               tournament: _tournament,
               userRole: widget.userRole,
               onTeamEdited: (updatedTeam) {
-                setState(() {
-                  // Update team in teams list
-                  final teamIndex = _tournament.teams.indexWhere(
-                    (t) => t.teamId == team.teamId,
-                  );
-                  if (teamIndex != -1) {
-                    _tournament.teams[teamIndex] = updatedTeam;
+                // Update team in teams list
+                final teamIndex = _tournament.teams.indexWhere(
+                  (t) => t.teamId == team.teamId,
+                );
+                if (teamIndex != -1) {
+                  _tournament.teams[teamIndex] = updatedTeam;
+                }
+
+                // Update team in all matches (rounds for round robin)
+                if (_tournament.rounds != null) {
+                  for (var round in _tournament.rounds!) {
+                    for (int i = 0; i < round.matches.length; i++) {
+                      final match = round.matches[i];
+
+                      // Update teamHome if it matches
+                      if (match.teamHome.teamId == updatedTeam.teamId) {
+                        round.matches[i] = match.copyWith(
+                          teamHome: updatedTeam,
+                        );
+                      }
+
+                      // Update teamAway if it matches
+                      if (match.teamAway?.teamId == updatedTeam.teamId) {
+                        round.matches[i] = round.matches[i].copyWith(
+                          teamAway: updatedTeam,
+                        );
+                      }
+                    }
                   }
+                }
 
-                  // Update team in all matches
-                  if (_tournament.rounds != null) {
-                    for (var round in _tournament.rounds!) {
-                      for (int i = 0; i < round.matches.length; i++) {
-                        final match = round.matches[i];
+                // Update team in all matches (stages for knockout)
+                if (_tournament.stages != null) {
+                  for (var stage in _tournament.stages!) {
+                    for (int i = 0; i < stage.matches.length; i++) {
+                      final match = stage.matches[i];
 
-                        // Update teamHome if it matches
-                        if (match.teamHome.teamId == updatedTeam.teamId) {
-                          round.matches[i] = match.copyWith(
-                            teamHome: updatedTeam,
-                          );
-                        }
+                      // Update teamHome if it matches
+                      if (match.teamHome.teamId == updatedTeam.teamId) {
+                        stage.matches[i] = match.copyWith(
+                          teamHome: updatedTeam,
+                        );
+                      }
 
-                        // Update teamAway if it matches
-                        if (match.teamAway?.teamId == updatedTeam.teamId) {
-                          round.matches[i] = round.matches[i].copyWith(
-                            teamAway: updatedTeam,
-                          );
+                      // Update teamAway if it matches
+                      if (match.teamAway?.teamId == updatedTeam.teamId) {
+                        stage.matches[i] = stage.matches[i].copyWith(
+                          teamAway: updatedTeam,
+                        );
+                      }
+                    }
+                  }
+                }
+
+                // Update team in all matches (groups for group+knockout)
+                if (_tournament.groups != null) {
+                  for (var group in _tournament.groups!) {
+                    if (group.rounds != null) {
+                      for (var round in group.rounds!) {
+                        for (int i = 0; i < round.matches.length; i++) {
+                          final match = round.matches[i];
+
+                          // Update teamHome if it matches
+                          if (match.teamHome.teamId == updatedTeam.teamId) {
+                            round.matches[i] = match.copyWith(
+                              teamHome: updatedTeam,
+                            );
+                          }
+
+                          // Update teamAway if it matches
+                          if (match.teamAway?.teamId == updatedTeam.teamId) {
+                            round.matches[i] = round.matches[i].copyWith(
+                              teamAway: updatedTeam,
+                            );
+                          }
                         }
                       }
                     }
                   }
+                }
 
-                  // TODO: Save to database/storage
+                // Create updated tournament
+                final updatedTournament = _tournament.copyWith(
+                  teams: List.from(_tournament.teams),
+                  rounds:
+                      _tournament.rounds != null
+                          ? List.from(_tournament.rounds!)
+                          : null,
+                  stages:
+                      _tournament.stages != null
+                          ? List.from(_tournament.stages!)
+                          : null,
+                  groups:
+                      _tournament.groups != null
+                          ? List.from(_tournament.groups!)
+                          : null,
+                );
+
+                setState(() {
+                  _tournament = updatedTournament;
                 });
+
+                // Sync to Firebase if online
+                if (widget.onTournamentUpdate != null) {
+                  widget.onTournamentUpdate!(updatedTournament);
+                }
+
+                // Save to local storage if offline
+                if (widget.isOffline) {
+                  _storage.saveActiveTournament(updatedTournament);
+                }
               },
             ),
       ),

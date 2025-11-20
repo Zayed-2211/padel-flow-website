@@ -6,9 +6,6 @@ import 'main.dart';
 import 'app_theme.dart';
 import 'live_tournament_screen.dart';
 import 'tournament_screen.dart';
-import 'models/team_tournament_models.dart';
-import 'services/team_tournament_storage.dart';
-import 'screens/team_tournament_screen.dart';
 
 class ContinueTournamentScreen extends StatefulWidget {
   const ContinueTournamentScreen({super.key});

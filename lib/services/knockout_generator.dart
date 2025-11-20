@@ -4,11 +4,11 @@ import '../models/team_tournament_models.dart';
 /// Service for generating knockout (single elimination) tournament brackets
 class KnockoutGenerator {
   /// Generate knockout bracket using standard seeding
-  /// 
+  ///
   /// Args:
   ///   teams: List of teams to schedule
   ///   seeded: If true, use proper seeding (1v16, 8v9, etc.)
-  /// 
+  ///
   /// Returns: List of stages with matches
   static List<Stage> generateKnockoutBracket(
     List<Team> teams, {
@@ -21,7 +21,8 @@ class KnockoutGenerator {
     final numTeams = teams.length;
 
     // Calculate bracket size (next power of 2)
-    final bracketSize = math.pow(2, (math.log(numTeams) / math.log(2)).ceil()).toInt();
+    final bracketSize =
+        math.pow(2, (math.log(numTeams) / math.log(2)).ceil()).toInt();
     final numByes = bracketSize - numTeams;
 
     // Seed teams
@@ -82,18 +83,21 @@ class KnockoutGenerator {
           teamHome: team1,
           teamAway: team2,
           isBye: false,
-          status: MatchStatus.scheduled,
+          status: MatchStatus.tbd,
           matchLabel: '${stageNames[0]} - Match ${stage1Matches.length + 1}',
         );
         stage1Matches.add(match);
       }
     }
 
-    stages.add(Stage(
-      stageNumber: 1,
-      stageName: stageNames[0],
-      matches: stage1Matches,
-    ));
+    stages.add(
+      Stage(
+        stageNumber: 1,
+        stageName: stageNames[0],
+        matches: stage1Matches,
+        status: RoundStatus.tbd,
+      ),
+    );
 
     // Generate subsequent stages
     List<TeamMatch> previousStageMatches = stage1Matches;
@@ -124,8 +128,12 @@ class KnockoutGenerator {
           teamHome: homeTeam,
           teamAway: awayTeam,
           isBye: false,
-          status: (match1.isBye && match2.isBye) ? MatchStatus.scheduled : MatchStatus.pending,
-          matchLabel: '${stageNames[stageNum - 1]} - Match ${currentStageMatches.length + 1}',
+          status:
+              (match1.isBye && match2.isBye)
+                  ? MatchStatus.tbd
+                  : MatchStatus.pending,
+          matchLabel:
+              '${stageNames[stageNum - 1]} - Match ${currentStageMatches.length + 1}',
           dependsOn: [match1.matchId, match2.matchId],
         );
 
@@ -139,13 +147,61 @@ class KnockoutGenerator {
         matchIdCounter++;
       }
 
-      stages.add(Stage(
-        stageNumber: stageNum,
-        stageName: stageNames[stageNum - 1],
-        matches: currentStageMatches,
-      ));
+      stages.add(
+        Stage(
+          stageNumber: stageNum,
+          stageName: stageNames[stageNum - 1],
+          matches: currentStageMatches,
+          status: RoundStatus.tbd,
+        ),
+      );
 
       previousStageMatches = currentStageMatches;
+    }
+
+    // Add third place match to the Final stage
+    if (stages.isNotEmpty && stages.length >= 2) {
+      final finalStage = stages.last; // Final is LAST in list
+      final semiFinalStage =
+          stages[stages.length - 2]; // Semi-finals is second to last
+
+      // Create third place match
+      final thirdPlaceMatch = TeamMatch(
+        matchId: matchIdCounter,
+        matchLabel: 'Third Place Match',
+        stage: finalStage.stageName,
+        teamHome: Team(
+          teamId: -1000 - matchIdCounter,
+          teamName: 'Semi-Final Loser 1',
+          player1: '',
+          player2: '',
+        ),
+        teamAway: Team(
+          teamId: -1001 - matchIdCounter,
+          teamName: 'Semi-Final Loser 2',
+          player1: '',
+          player2: '',
+        ),
+        status: MatchStatus.tbd,
+        isBye: false,
+        isThirdPlaceMatch: true,
+        // Depends on semi-final matches (losers)
+        dependsOn: semiFinalStage.matches.map((m) => m.matchId).toList(),
+      );
+
+      // Add third place match to final stage
+      final updatedFinalMatches = [...finalStage.matches, thirdPlaceMatch];
+      final updatedFinalStage = Stage(
+        stageNumber: finalStage.stageNumber,
+        stageName: finalStage.stageName,
+        matches: updatedFinalMatches,
+        status: finalStage.status,
+        scheduledDate: finalStage.scheduledDate,
+        scheduledTime: finalStage.scheduledTime,
+      );
+
+      // Replace final stage with updated one
+      stages[stages.length - 1] = updatedFinalStage;
     }
 
     return stages;
@@ -204,7 +260,13 @@ class KnockoutGenerator {
     } else if (numStages == 4) {
       return ['Round of 16', 'Quarter-Finals', 'Semi-Finals', 'Final'];
     } else if (numStages == 5) {
-      return ['Round of 32', 'Round of 16', 'Quarter-Finals', 'Semi-Finals', 'Final'];
+      return [
+        'Round of 32',
+        'Round of 16',
+        'Quarter-Finals',
+        'Semi-Finals',
+        'Final',
+      ];
     } else {
       // For larger brackets
       final names = <String>[];
@@ -218,13 +280,14 @@ class KnockoutGenerator {
   }
 
   /// Advance winner to next match after a match is completed
-  /// 
+  ///
   /// Returns: Updated next match, or null if this was the final
   static TeamMatch? advanceWinnerToNextMatch(
     TeamMatch completedMatch,
     List<Stage> allStages,
   ) {
-    if (completedMatch.status != MatchStatus.completed || completedMatch.result == null) {
+    if (completedMatch.status != MatchStatus.completed ||
+        completedMatch.result == null) {
       throw ArgumentError('Match must be completed with result');
     }
 
@@ -251,9 +314,10 @@ class KnockoutGenerator {
     }
 
     // Determine winner team
-    final winnerTeam = completedMatch.result!.winner == 'home'
-        ? completedMatch.teamHome
-        : completedMatch.teamAway;
+    final winnerTeam =
+        completedMatch.result!.winner == 'home'
+            ? completedMatch.teamHome
+            : completedMatch.teamAway;
 
     // Determine which slot this winner fills
     final dependsOn = nextMatch.dependsOn ?? [];
@@ -283,7 +347,8 @@ class KnockoutGenerator {
   /// Get total number of stages for a knockout tournament
   static int getTotalStages(int numTeams) {
     if (numTeams < 2) return 0;
-    final bracketSize = math.pow(2, (math.log(numTeams) / math.log(2)).ceil()).toInt();
+    final bracketSize =
+        math.pow(2, (math.log(numTeams) / math.log(2)).ceil()).toInt();
     return (math.log(bracketSize) / math.log(2)).toInt();
   }
 }
