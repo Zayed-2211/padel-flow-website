@@ -19,6 +19,39 @@ enum MatchStatus {
 /// Round status enumeration
 enum RoundStatus { tbd, scheduled, playingNow, finished }
 
+/// Tournament status enumeration
+enum TournamentStatus { active, completed, cancelled }
+
+/// Extension for TournamentStatus
+extension TournamentStatusExtension on TournamentStatus {
+  String toJson() {
+    switch (this) {
+      case TournamentStatus.active:
+        return 'active';
+      case TournamentStatus.completed:
+        return 'completed';
+      case TournamentStatus.cancelled:
+        return 'cancelled';
+    }
+  }
+
+  static TournamentStatus fromJson(String? value) {
+    switch (value) {
+      case 'completed':
+        return TournamentStatus.completed;
+      case 'cancelled':
+        return TournamentStatus.cancelled;
+      case 'active':
+      default:
+        return TournamentStatus.active;
+    }
+  }
+
+  bool get isCompleted => this == TournamentStatus.completed;
+  bool get isActive => this == TournamentStatus.active;
+  bool get isCancelled => this == TournamentStatus.cancelled;
+}
+
 /// Extension to convert enum to string
 extension TeamTournamentTypeExtension on TeamTournamentType {
   String toJson() {
@@ -142,6 +175,29 @@ extension MatchStatusExtension on MatchStatus {
       case MatchStatus.completed:
         return 'Completed';
     }
+  }
+
+  /// Returns true if the match is done (finished or completed)
+  /// Use this instead of checking both finished and completed separately
+  bool get isDone {
+    return this == MatchStatus.finished || this == MatchStatus.completed;
+  }
+
+  /// Returns true if the match is currently being played
+  bool get isPlaying {
+    return this == MatchStatus.playingNow || this == MatchStatus.inProgress;
+  }
+
+  /// Returns true if the match is waiting to be played
+  bool get isPending {
+    return this == MatchStatus.tbd ||
+        this == MatchStatus.pending ||
+        this == MatchStatus.scheduled;
+  }
+
+  /// Returns true if the match counts towards standings (done or cancelled)
+  bool get countsForStandings {
+    return isDone || this == MatchStatus.cancelled;
   }
 }
 
@@ -463,6 +519,11 @@ class TeamMatch {
     );
   }
 
+  /// Creates a copy of this match with the given fields replaced.
+  ///
+  /// Use [clearResult] = true to explicitly set result to null.
+  /// Use [clearScheduledDate] = true to explicitly set scheduledDate to null.
+  /// Use [clearScheduledTime] = true to explicitly set scheduledTime to null.
   TeamMatch copyWith({
     int? matchId,
     int? roundNumber,
@@ -475,11 +536,14 @@ class TeamMatch {
     List<int>? dependsOn,
     int? feedsIntoMatch,
     MatchResult? result,
+    bool clearResult = false,
     String? matchLabel,
     String? phase,
     int? reverseOf,
     DateTime? scheduledDate,
+    bool clearScheduledDate = false,
     String? scheduledTime,
+    bool clearScheduledTime = false,
     bool? isThirdPlaceMatch,
   }) {
     return TeamMatch(
@@ -493,14 +557,32 @@ class TeamMatch {
       status: status ?? this.status,
       dependsOn: dependsOn ?? this.dependsOn,
       feedsIntoMatch: feedsIntoMatch ?? this.feedsIntoMatch,
-      result: result ?? this.result,
+      result: clearResult ? null : (result ?? this.result),
       matchLabel: matchLabel ?? this.matchLabel,
       phase: phase ?? this.phase,
       reverseOf: reverseOf ?? this.reverseOf,
-      scheduledDate: scheduledDate ?? this.scheduledDate,
-      scheduledTime: scheduledTime ?? this.scheduledTime,
+      scheduledDate:
+          clearScheduledDate ? null : (scheduledDate ?? this.scheduledDate),
+      scheduledTime:
+          clearScheduledTime ? null : (scheduledTime ?? this.scheduledTime),
       isThirdPlaceMatch: isThirdPlaceMatch ?? this.isThirdPlaceMatch,
     );
+  }
+
+  /// Generate a hash for quick comparison
+  String get dataHash {
+    final buffer = StringBuffer();
+    buffer.write(matchId);
+    buffer.write(status.toJson());
+    buffer.write(teamHome.teamId);
+    buffer.write(teamAway?.teamId ?? 0);
+    buffer.write(result?.toJson().toString() ?? '');
+    return buffer.toString().hashCode.toString();
+  }
+
+  /// Check if this match has the same data as another
+  bool hasSameData(TeamMatch other) {
+    return dataHash == other.dataHash;
   }
 }
 
@@ -594,6 +676,22 @@ class Round {
       scheduledTime: scheduledTime ?? this.scheduledTime,
     );
   }
+
+  /// Generate a hash for quick comparison
+  String get dataHash {
+    final buffer = StringBuffer();
+    buffer.write(roundNumber);
+    buffer.write(status.toJson());
+    for (var match in matches) {
+      buffer.write(match.dataHash);
+    }
+    return buffer.toString().hashCode.toString();
+  }
+
+  /// Check if this round has the same data as another
+  bool hasSameData(Round other) {
+    return dataHash == other.dataHash;
+  }
 }
 
 /// Stage model (for knockout)
@@ -658,6 +756,22 @@ class Stage {
       scheduledDate: scheduledDate ?? this.scheduledDate,
       scheduledTime: scheduledTime ?? this.scheduledTime,
     );
+  }
+
+  /// Generate a hash for quick comparison
+  String get dataHash {
+    final buffer = StringBuffer();
+    buffer.write(stageNumber);
+    buffer.write(status.toJson());
+    for (var match in matches) {
+      buffer.write(match.dataHash);
+    }
+    return buffer.toString().hashCode.toString();
+  }
+
+  /// Check if this stage has the same data as another
+  bool hasSameData(Stage other) {
+    return dataHash == other.dataHash;
   }
 }
 
@@ -854,6 +968,68 @@ class Group {
       return RoundStatus.tbd;
     }
   }
+
+  /// Generate a hash for quick comparison
+  String get dataHash {
+    final buffer = StringBuffer();
+    buffer.write(groupLetter);
+    buffer.write(status.toJson());
+    for (var round in rounds) {
+      buffer.write(round.dataHash);
+    }
+    return buffer.toString().hashCode.toString();
+  }
+
+  /// Check if this group has the same data as another
+  bool hasSameData(Group other) {
+    return dataHash == other.dataHash;
+  }
+}
+
+/// Final standing for completed tournaments
+class FinalStanding {
+  final int position;
+  final Team team;
+  final String
+  source; // "knockout_winner", "knockout_runnerup", "group_stage", etc.
+  final int totalWins;
+  final int totalLosses;
+  final int totalPoints;
+  final int goalDifference;
+
+  const FinalStanding({
+    required this.position,
+    required this.team,
+    required this.source,
+    this.totalWins = 0,
+    this.totalLosses = 0,
+    this.totalPoints = 0,
+    this.goalDifference = 0,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'position': position,
+      'team': team.toJson(),
+      'source': source,
+      'total_wins': totalWins,
+      'total_losses': totalLosses,
+      'total_points': totalPoints,
+      'goal_difference': goalDifference,
+    };
+  }
+
+  factory FinalStanding.fromJson(Map<String, dynamic> json) {
+    return FinalStanding(
+      position: json['position'] as int,
+      team: Team.fromJson(json['team'] as Map<String, dynamic>),
+      source: json['source'] as String? ?? 'unknown',
+      totalWins: json['total_wins'] as int? ?? 0,
+      totalLosses: json['total_losses'] as int? ?? 0,
+      totalPoints: json['total_points'] as int? ?? 0,
+      goalDifference: json['goal_difference'] as int? ?? 0,
+    );
+  }
 }
 
 /// Main tournament state model
@@ -877,6 +1053,12 @@ class TeamTournamentState {
   final DateTime createdAt;
   final String? userRole;
   final String? gameCode;
+  final DateTime? scheduledDate;
+  final String? scheduledTime;
+  final TournamentStatus tournamentStatus;
+  final DateTime? completedAt;
+  final Team? winner;
+  final List<FinalStanding>? finalStandings;
 
   TeamTournamentState({
     this.tournamentId,
@@ -898,6 +1080,12 @@ class TeamTournamentState {
     required this.createdAt,
     this.userRole,
     this.gameCode,
+    this.scheduledDate,
+    this.scheduledTime,
+    this.tournamentStatus = TournamentStatus.active,
+    this.completedAt,
+    this.winner,
+    this.finalStandings,
   });
 
   Map<String, dynamic> toJson() {
@@ -927,6 +1115,14 @@ class TeamTournamentState {
       'created_at': createdAt.toIso8601String(),
       if (userRole != null) 'user_role': userRole,
       if (gameCode != null) 'game_code': gameCode,
+      if (scheduledDate != null)
+        'scheduled_date': scheduledDate!.toIso8601String(),
+      if (scheduledTime != null) 'scheduled_time': scheduledTime,
+      'tournament_status': tournamentStatus.toJson(),
+      if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+      if (winner != null) 'winner': winner!.toJson(),
+      if (finalStandings != null)
+        'final_standings': finalStandings!.map((s) => s.toJson()).toList(),
     };
   }
 
@@ -991,6 +1187,28 @@ class TeamTournamentState {
       createdAt: DateTime.parse(json['created_at'] as String),
       userRole: json['user_role'] as String?,
       gameCode: json['game_code'] as String?,
+      scheduledDate:
+          json['scheduled_date'] != null
+              ? DateTime.parse(json['scheduled_date'] as String)
+              : null,
+      scheduledTime: json['scheduled_time'] as String?,
+      tournamentStatus: TournamentStatusExtension.fromJson(
+        json['tournament_status'] as String?,
+      ),
+      completedAt:
+          json['completed_at'] != null
+              ? DateTime.parse(json['completed_at'] as String)
+              : null,
+      winner:
+          json['winner'] != null
+              ? Team.fromJson(json['winner'] as Map<String, dynamic>)
+              : null,
+      finalStandings:
+          json['final_standings'] != null
+              ? (json['final_standings'] as List)
+                  .map((s) => FinalStanding.fromJson(s as Map<String, dynamic>))
+                  .toList()
+              : null,
     );
   }
 
@@ -1014,6 +1232,12 @@ class TeamTournamentState {
     DateTime? createdAt,
     String? userRole,
     String? gameCode,
+    DateTime? scheduledDate,
+    String? scheduledTime,
+    TournamentStatus? tournamentStatus,
+    DateTime? completedAt,
+    Team? winner,
+    List<FinalStanding>? finalStandings,
   }) {
     return TeamTournamentState(
       tournamentId: tournamentId ?? this.tournamentId,
@@ -1035,6 +1259,77 @@ class TeamTournamentState {
       createdAt: createdAt ?? this.createdAt,
       userRole: userRole ?? this.userRole,
       gameCode: gameCode ?? this.gameCode,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
+      scheduledTime: scheduledTime ?? this.scheduledTime,
+      tournamentStatus: tournamentStatus ?? this.tournamentStatus,
+      completedAt: completedAt ?? this.completedAt,
+      winner: winner ?? this.winner,
+      finalStandings: finalStandings ?? this.finalStandings,
     );
+  }
+
+  /// Generate a hash of the tournament data for quick comparison
+  /// This is used to detect if the tournament data has actually changed
+  /// without doing deep equality checks on all nested objects
+  String get dataHash {
+    // Create a simple hash based on key changing fields
+    final buffer = StringBuffer();
+    buffer.write(tournamentName);
+    buffer.write(status);
+    buffer.write(tournamentStatus.toJson());
+    buffer.write(teams.length);
+
+    // Hash rounds
+    if (rounds != null) {
+      for (var round in rounds!) {
+        buffer.write(round.status.toJson());
+        for (var match in round.matches) {
+          buffer.write(match.status.toJson());
+          buffer.write(match.result?.toJson().toString() ?? '');
+        }
+      }
+    }
+
+    // Hash stages
+    if (stages != null) {
+      for (var stage in stages!) {
+        buffer.write(stage.status.toJson());
+        for (var match in stage.matches) {
+          buffer.write(match.status.toJson());
+          buffer.write(match.teamHome.teamId);
+          buffer.write(match.teamAway?.teamId ?? 0);
+          buffer.write(match.result?.toJson().toString() ?? '');
+        }
+      }
+    }
+
+    // Hash groups
+    if (groups != null) {
+      for (var group in groups!) {
+        buffer.write(group.status.toJson());
+        for (var round in group.rounds) {
+          buffer.write(round.status.toJson());
+          for (var match in round.matches) {
+            buffer.write(match.status.toJson());
+            buffer.write(match.result?.toJson().toString() ?? '');
+          }
+        }
+      }
+    }
+
+    // Hash teams (for edits)
+    for (var team in teams) {
+      buffer.write(team.teamName);
+      buffer.write(team.player1);
+      buffer.write(team.player2);
+    }
+
+    return buffer.toString().hashCode.toString();
+  }
+
+  /// Check if this tournament has the same data as another
+  /// Uses dataHash for efficient comparison
+  bool hasSameData(TeamTournamentState other) {
+    return dataHash == other.dataHash;
   }
 }

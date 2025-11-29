@@ -35,6 +35,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: AppTheme.cardDark,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Container(
         padding: const EdgeInsets.all(24),

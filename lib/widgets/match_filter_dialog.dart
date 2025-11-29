@@ -63,25 +63,27 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
   }) {
     showDialog(
       context: context,
-      builder: (context) => _PlayerSelectorDialog(
-        title: title,
-        allPlayers: widget.allPlayers,
-        currentSelection: currentSelection,
-        maxSelection: maxSelection,
-        selectedPlayers: _selectedPlayers,
-        getPlayerLocation: _getPlayerLocation,
-        onDone: (selected) {
-          setState(() {
-            onDone(selected);
-          });
-        },
-      ),
+      builder:
+          (context) => _PlayerSelectorDialog(
+            title: title,
+            allPlayers: widget.allPlayers,
+            currentSelection: currentSelection,
+            maxSelection: maxSelection,
+            selectedPlayers: _selectedPlayers,
+            getPlayerLocation: _getPlayerLocation,
+            onDone: (selected) {
+              setState(() {
+                onDone(selected);
+              });
+            },
+          ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: AppTheme.cardDark,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
       ),
@@ -133,12 +135,13 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                       label: 'Sitting out',
                       selectedPlayers: _sittingOut,
                       maxSelection: _maxSittingOut,
-                      onTap: () => _showPlayerSelector(
-                        title: 'Select Sitting Out Players',
-                        currentSelection: _sittingOut,
-                        maxSelection: _maxSittingOut,
-                        onDone: (selected) => _sittingOut = selected,
-                      ),
+                      onTap:
+                          () => _showPlayerSelector(
+                            title: 'Select Sitting Out Players',
+                            currentSelection: _sittingOut,
+                            maxSelection: _maxSittingOut,
+                            onDone: (selected) => _sittingOut = selected,
+                          ),
                     ),
                     const SizedBox(height: AppTheme.spacingLarge),
                     // Thick separator line
@@ -159,12 +162,13 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                     maxSelection: 2,
                     teamColor: AppTheme.team1Color,
                     teamBgColor: AppTheme.team1Bg,
-                    onTap: () => _showPlayerSelector(
-                      title: 'Select Team 1 Players',
-                      currentSelection: _team1,
-                      maxSelection: 2,
-                      onDone: (selected) => _team1 = selected,
-                    ),
+                    onTap:
+                        () => _showPlayerSelector(
+                          title: 'Select Team 1 Players',
+                          currentSelection: _team1,
+                          maxSelection: 2,
+                          onDone: (selected) => _team1 = selected,
+                        ),
                   ),
 
                   const SizedBox(height: AppTheme.spacingSmall),
@@ -203,12 +207,13 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                     maxSelection: 2,
                     teamColor: AppTheme.team2Color,
                     teamBgColor: AppTheme.team2Bg,
-                    onTap: () => _showPlayerSelector(
-                      title: 'Select Team 2 Players',
-                      currentSelection: _team2,
-                      maxSelection: 2,
-                      onDone: (selected) => _team2 = selected,
-                    ),
+                    onTap:
+                        () => _showPlayerSelector(
+                          title: 'Select Team 2 Players',
+                          currentSelection: _team2,
+                          maxSelection: 2,
+                          onDone: (selected) => _team2 = selected,
+                        ),
                   ),
 
                   const SizedBox(height: AppTheme.spacingLarge),
@@ -217,15 +222,16 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _hasAnyFilter
-                          ? () {
-                              Navigator.pop(context, {
-                                'team1': _team1,
-                                'team2': _team2,
-                                'sittingOut': _sittingOut,
-                              });
-                            }
-                          : null,
+                      onPressed:
+                          _hasAnyFilter
+                              ? () {
+                                Navigator.pop(context, {
+                                  'team1': _team1,
+                                  'team2': _team2,
+                                  'sittingOut': _sittingOut,
+                                });
+                              }
+                              : null,
                       style: AppTheme.primaryButton(),
                       child: const Text('Apply Filter'),
                     ),
@@ -248,21 +254,29 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
     Color? teamBgColor,
   }) {
     final hasTeamColor = teamColor != null && teamBgColor != null;
-    
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
       child: Container(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
         decoration: BoxDecoration(
-          color: hasTeamColor
-              ? teamBgColor.withOpacity(selectedPlayers.isNotEmpty ? 0.2 : 0.1)
-              : AppTheme.surfaceDark,
+          color:
+              hasTeamColor
+                  ? teamBgColor.withOpacity(
+                    selectedPlayers.isNotEmpty ? 0.2 : 0.1,
+                  )
+                  : AppTheme.surfaceDark,
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
           border: Border.all(
-            color: hasTeamColor
-                ? (selectedPlayers.isNotEmpty ? teamColor : teamColor.withOpacity(0.5))
-                : (selectedPlayers.isNotEmpty ? AppTheme.primaryTeal : AppTheme.borderGray),
+            color:
+                hasTeamColor
+                    ? (selectedPlayers.isNotEmpty
+                        ? teamColor
+                        : teamColor.withOpacity(0.5))
+                    : (selectedPlayers.isNotEmpty
+                        ? AppTheme.primaryTeal
+                        : AppTheme.borderGray),
             width: selectedPlayers.isNotEmpty ? 2 : 1,
           ),
         ),
@@ -275,13 +289,17 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                   Text(
                     label,
                     style: AppTheme.labelText.copyWith(
-                      color: hasTeamColor
-                          ? (selectedPlayers.isNotEmpty ? teamColor : teamColor.withOpacity(0.7))
-                          : AppTheme.textSecondary,
+                      color:
+                          hasTeamColor
+                              ? (selectedPlayers.isNotEmpty
+                                  ? teamColor
+                                  : teamColor.withOpacity(0.7))
+                              : AppTheme.textSecondary,
                       fontSize: 12,
-                      fontWeight: hasTeamColor && selectedPlayers.isNotEmpty
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                      fontWeight:
+                          hasTeamColor && selectedPlayers.isNotEmpty
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -290,12 +308,16 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                         ? 'Tap to select (max $maxSelection)'
                         : selectedPlayers.join(', '),
                     style: AppTheme.bodyText.copyWith(
-                      color: selectedPlayers.isEmpty
-                          ? AppTheme.textSecondary
-                          : (hasTeamColor ? teamColor : AppTheme.textPrimary),
-                      fontWeight: selectedPlayers.isEmpty
-                          ? FontWeight.normal
-                          : FontWeight.bold,
+                      color:
+                          selectedPlayers.isEmpty
+                              ? AppTheme.textSecondary
+                              : (hasTeamColor
+                                  ? teamColor
+                                  : AppTheme.textPrimary),
+                      fontWeight:
+                          selectedPlayers.isEmpty
+                              ? FontWeight.normal
+                              : FontWeight.bold,
                     ),
                   ),
                 ],
@@ -303,9 +325,10 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
             ),
             Icon(
               Icons.arrow_drop_down,
-              color: hasTeamColor && selectedPlayers.isNotEmpty
-                  ? teamColor
-                  : AppTheme.textSecondary,
+              color:
+                  hasTeamColor && selectedPlayers.isNotEmpty
+                      ? teamColor
+                      : AppTheme.textSecondary,
             ),
           ],
         ),
@@ -351,7 +374,7 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
     return !widget.selectedPlayers.contains(player) ||
         widget.currentSelection.contains(player);
   }
-  
+
   bool _canSelectMore() {
     // Can select more if haven't reached max selection
     return _selected.length < widget.maxSelection;
@@ -374,7 +397,7 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
 
             // Calculate if this player can be selected
             final canSelect = isAvailable && (isSelected || _canSelectMore());
-            
+
             return Opacity(
               opacity: canSelect || isSelected ? 1.0 : 0.4,
               child: CheckboxListTile(
@@ -384,9 +407,10 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                       child: Text(
                         player,
                         style: TextStyle(
-                          color: isAvailable
-                              ? AppTheme.textPrimary
-                              : AppTheme.textSecondary,
+                          color:
+                              isAvailable
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary,
                         ),
                       ),
                     ),
@@ -402,19 +426,20 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                 ),
                 value: isSelected,
                 enabled: isAvailable || isSelected,
-                onChanged: isAvailable || isSelected
-                    ? (bool? value) {
-                        setState(() {
-                          if (value == true) {
-                            if (_selected.length < widget.maxSelection) {
-                              _selected.add(player);
+                onChanged:
+                    isAvailable || isSelected
+                        ? (bool? value) {
+                          setState(() {
+                            if (value == true) {
+                              if (_selected.length < widget.maxSelection) {
+                                _selected.add(player);
+                              }
+                            } else {
+                              _selected.remove(player);
                             }
-                          } else {
-                            _selected.remove(player);
-                          }
-                        });
-                      }
-                    : null,
+                          });
+                        }
+                        : null,
                 activeColor: AppTheme.primaryTeal,
               ),
             );

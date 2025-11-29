@@ -395,9 +395,32 @@ class TournamentSortingEngine {
     
     // Step 4: Main greedy loop
     while (remainingSets.isNotEmpty) {
+      // 🔥 NEW: Separate high-priority sets (queuePriority > 0)
+      final highPrioritySets = remainingSets.where((s) => s.queuePriority > 0).toList();
+      final normalPrioritySets = remainingSets.where((s) => s.queuePriority == 0).toList();
+      
+      // If there are high-priority sets, pick the highest priority one
+      if (highPrioritySets.isNotEmpty) {
+        // Sort by priority (highest first)
+        highPrioritySets.sort((a, b) => b.queuePriority.compareTo(a.queuePriority));
+        final chosenSet = highPrioritySets.first;
+        
+        // Add to sorted order
+        sortedOrder.add(chosenSet);
+        
+        // Remove from remaining
+        remainingSets.remove(chosenSet);
+        
+        // Update virtual state
+        _updateVirtualState(virtualState, chosenSet, allPlayers);
+        
+        continue; // Skip to next iteration
+      }
+      
+      // Normal constraint-based selection for non-prioritized sets
       // Filter valid candidates
       var validCandidates = ConstraintValidator.filterValidSets(
-        remainingSets,
+        normalPrioritySets,
         virtualState,
       );
       
@@ -405,7 +428,7 @@ class TournamentSortingEngine {
       if (validCandidates.isEmpty) {
         print('⚠️ No valid sets with strict constraints, relaxing pair constraint...');
         validCandidates = ConstraintValidator.filterWithRelaxedPairs(
-          remainingSets,
+          normalPrioritySets,
           virtualState,
         );
       }

@@ -17,7 +17,7 @@ class MatchCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isCompleted = match.status == MatchStatus.completed;
+    final bool isCompleted = match.status.isDone;
 
     return Card(
       color: AppTheme.cardDark,
@@ -37,9 +37,15 @@ class MatchCardWidget extends StatelessWidget {
                   const Spacer(),
                   if (match.isBye)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppTheme.textSecondary.withOpacity(0.2),
+                        color: AppTheme.withOpacity(
+                          AppTheme.textSecondary,
+                          0.2,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -53,7 +59,7 @@ class MatchCardWidget extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              
+
               // Team Home
               _buildTeamRow(
                 match.teamHome.teamName,
@@ -61,9 +67,9 @@ class MatchCardWidget extends StatelessWidget {
                 match.result?.setsWonHome,
                 isCompleted && match.result?.winner == 'home',
               ),
-              
+
               const SizedBox(height: 8),
-              
+
               Center(
                 child: Text(
                   'VS',
@@ -73,9 +79,9 @@ class MatchCardWidget extends StatelessWidget {
                   ),
                 ),
               ),
-              
+
               const SizedBox(height: 8),
-              
+
               // Team Away
               if (match.teamAway != null && !match.isBye)
                 _buildTeamRow(
@@ -86,7 +92,7 @@ class MatchCardWidget extends StatelessWidget {
                 )
               else
                 _buildTeamRow('TBD', 'Waiting for previous match', null, false),
-              
+
               // Show set scores if completed
               if (isCompleted && match.result != null)
                 Padding(
@@ -100,17 +106,22 @@ class MatchCardWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildTeamRow(String teamName, String players, int? sets, bool isWinner) {
+  Widget _buildTeamRow(
+    String teamName,
+    String players,
+    int? sets,
+    bool isWinner,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isWinner 
-            ? AppTheme.primaryTeal.withOpacity(0.2)
-            : AppTheme.surfaceDark,
+        color:
+            isWinner
+                ? AppTheme.withOpacity(AppTheme.primaryTeal, 0.2)
+                : AppTheme.surfaceDark,
         borderRadius: BorderRadius.circular(8),
-        border: isWinner 
-            ? Border.all(color: AppTheme.primaryTeal, width: 2)
-            : null,
+        border:
+            isWinner ? Border.all(color: AppTheme.primaryTeal, width: 2) : null,
       ),
       child: Row(
         children: [
@@ -141,7 +152,8 @@ class MatchCardWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isWinner ? AppTheme.primaryTeal : AppTheme.backgroundDark,
+                color:
+                    isWinner ? AppTheme.primaryTeal : AppTheme.backgroundDark,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -178,14 +190,15 @@ class MatchCardWidget extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,
-            children: result.sets.map((set) {
-              return Text(
-                '${set.gamesHome}-${set.gamesAway}',
-                style: AppTheme.bodyText.copyWith(
-                  color: AppTheme.textLight,
-                ),
-              );
-            }).toList(),
+            children:
+                result.sets.map((set) {
+                  return Text(
+                    '${set.gamesHome}-${set.gamesAway}',
+                    style: AppTheme.bodyText.copyWith(
+                      color: AppTheme.textLight,
+                    ),
+                  );
+                }).toList(),
           ),
         ],
       ),
@@ -193,58 +206,6 @@ class MatchCardWidget extends StatelessWidget {
   }
 
   Widget _buildStatusBadge(MatchStatus status) {
-    Color color;
-    String text;
-    
-    switch (status) {
-      case MatchStatus.tbd:
-        color = Colors.grey;
-        text = 'TBD';
-        break;
-      case MatchStatus.scheduled:
-        color = Colors.blue;
-        text = 'Scheduled';
-        break;
-      case MatchStatus.playingNow:
-        color = Colors.orange;
-        text = 'Playing Now';
-        break;
-      case MatchStatus.finished:
-        color = Colors.green;
-        text = 'Finished';
-        break;
-      case MatchStatus.cancelled:
-        color = Colors.red;
-        text = 'Cancelled';
-        break;
-      case MatchStatus.pending:
-        color = AppTheme.textSecondary;
-        text = 'Pending';
-        break;
-      case MatchStatus.inProgress:
-        color = Colors.orange;
-        text = 'In Progress';
-        break;
-      case MatchStatus.completed:
-        color = Colors.green;
-        text = 'Completed';
-        break;
-    }
-    
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        text,
-        style: AppTheme.smallText.copyWith(
-          color: color,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
+    return AppTheme.buildMatchStatusBadge(status);
   }
 }

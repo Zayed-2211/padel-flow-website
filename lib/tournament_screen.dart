@@ -899,6 +899,156 @@ class _TournamentScreenState extends State<TournamentScreen>
     }
   }
 
+  /// Move a set to next up in the queue by setting its priority
+  void _moveSetToNextUp(int index) {
+    if (state == null) return;
+
+    final match = state!.schedule[index];
+    
+    // Only allow for upcoming sets
+    if (match.status != 'upcoming') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Can only prioritize upcoming sets'),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      // Set priority to 1000 (high priority)
+      match.queuePriority = 1000;
+      
+      // Re-sort schedule
+      _resortSchedule();
+      
+      // Save state
+      _saveState();
+      
+      // Show confirmation
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Set moved to next up! ⭐'),
+          backgroundColor: AppTheme.successGreen,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    });
+  }
+
+  /// Hold a player - pause them temporarily
+  void _holdPlayer(String playerName) {
+    if (state == null) return;
+
+    final player = state!.players.firstWhere((p) => p.name == playerName);
+    
+    // Check if player is in current set
+    final currentSet = state!.schedule.firstWhere(
+      (s) => s.status == 'current',
+      orElse: () => state!.schedule.first,
+    );
+    
+    final playersInCurrentSet = [...currentSet.team1, ...currentSet.team2];
+    if (playersInCurrentSet.contains(playerName)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cannot hold player during their active set'),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      // Mark player as on hold
+      player.isOnHold = true;
+      
+      // Find all future sets where this player is scheduled
+      for (var match in state!.schedule) {
+        if (match.status == 'upcoming') {
+          final playersInSet = [...match.team1, ...match.team2];
+          if (playersInSet.contains(playerName)) {
+            match.isOnHoldForPlayer = true;
+            match.onHoldPlayerName = playerName;
+          }
+        }
+      }
+      
+      _saveState();
+      
+      print('⏸️ Player $playerName put on hold');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$playerName is now on hold ⏸️'),
+          backgroundColor: AppTheme.primaryTeal,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    });
+  }
+
+  /// Unhold a player - bring them back with smart balancing
+  void _unholdPlayer(String playerName) {
+    if (state == null) return;
+
+    final player = state!.players.firstWhere((p) => p.name == playerName);
+    
+    setState(() {
+      // Calculate minimum counts among ACTIVE players only
+      final activePlayers = state!.players.where((p) => !p.isOnHold && p.name != playerName).toList();
+      
+      if (activePlayers.isEmpty) {
+        // Player is alone, reset hidden counts
+        player.hiddenGamesPlayed = 0;
+        player.hiddenTimesServed = 0;
+      } else {
+        // Get serving counts for active players
+        final servingCounts = _calculateServingCounts();
+        
+        // Find minimum games played
+        int minGames = activePlayers
+            .map((p) => state!.schedule
+                .where((s) => s.status == 'done' || s.status == 'current')
+                .where((s) => [...s.team1, ...s.team2].contains(p.name))
+                .length)
+            .reduce((a, b) => a < b ? a : b);
+        
+        // Find minimum serves
+        int minServes = activePlayers
+            .map((p) => servingCounts[p.name] ?? 0)
+            .reduce((a, b) => a < b ? a : b);
+        
+        // Set hidden counts to minimum (THIS IS THE KEY!)
+        player.hiddenGamesPlayed = minGames;
+        player.hiddenTimesServed = minServes;
+        
+        print('✅ Player $playerName unhold. Hidden counts: $minGames games, $minServes serves');
+      }
+      
+      // Unhold player
+      player.isOnHold = false;
+      
+      // Clear on-hold flags from sets
+      for (var match in state!.schedule) {
+        if (match.onHoldPlayerName == playerName) {
+          match.isOnHoldForPlayer = false;
+          match.onHoldPlayerName = null;
+        }
+      }
+      
+      _saveState();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$playerName is back! Counts balanced ✅'),
+          backgroundColor: AppTheme.successGreen,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    });
+  }
+
   // Scroll to top and show message
   void _scrollToTopWithMessage(String message) {
     // Scroll to top
@@ -1734,6 +1884,10 @@ class _TournamentScreenState extends State<TournamentScreen>
           originalIndex: state!.schedule.length,
         );
 
+        // 🔥 FIX: Calculate serving order for the new set immediately
+        newMatch.servingOrder = _calculateServingOrder(newMatch);
+        print('✅ Calculated serving order for new set: ${newMatch.servingOrder}');
+
         // If making current, set all other matches to upcoming
         if (result['makeCurrent']) {
           for (var match in state!.schedule) {
@@ -2490,12 +2644,69 @@ class _TournamentScreenState extends State<TournamentScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
-                  child: Text(
-                    match.setName ?? 'Set ${match.originalIndex + 1}',
-                    style: AppTheme.labelText,
+                  child: Row(
+                    children: [
+                      // Priority indicator
+                      if (match.queuePriority > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.star,
+                            size: 16,
+                            color: Colors.amber,
+                          ),
+                        ),
+                      Flexible(
+                        child: Text(
+                          match.setName ?? 'Set ${match.originalIndex + 1}',
+                          style: AppTheme.labelText,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (statusWidget != null) statusWidget,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (statusWidget != null) statusWidget,
+                    // 3-dot menu for upcoming sets only
+                    if (match.status == 'upcoming') ...[
+                      const SizedBox(width: 8),
+                      PopupMenuButton<String>(
+                        icon: Icon(
+                          Icons.more_vert,
+                          color: AppTheme.textSecondary,
+                          size: 20,
+                        ),
+                        color: AppTheme.cardDark,
+                        onSelected: (value) {
+                          if (value == 'move_to_next') {
+                            _moveSetToNextUp(index);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'move_to_next',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.arrow_upward,
+                                  size: 18,
+                                  color: AppTheme.primaryTeal,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Move to Next Up',
+                                  style: AppTheme.bodyText,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
             if (match.sittingOut != null && match.sittingOut!.isNotEmpty) ...[

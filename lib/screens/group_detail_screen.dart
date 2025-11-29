@@ -40,7 +40,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   @override
   void didUpdateWidget(GroupDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.group != widget.group) {
+    // Use hasSameData for efficient comparison to prevent unnecessary rebuilds
+    if (!widget.group.hasSameData(oldWidget.group)) {
       setState(() {
         _group = widget.group;
       });
@@ -110,7 +111,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         border: Border(
-          bottom: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+          bottom: BorderSide(
+            color: AppTheme.withOpacity(AppTheme.borderGray, 0.3),
+          ),
         ),
       ),
       child: Column(
@@ -202,44 +205,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Widget _buildStatusBadge(RoundStatus status) {
-    Color color;
-    String text;
-
-    switch (status) {
-      case RoundStatus.tbd:
-        color = Colors.grey;
-        text = 'TBD';
-        break;
-      case RoundStatus.scheduled:
-        color = Colors.blue;
-        text = 'Scheduled';
-        break;
-      case RoundStatus.playingNow:
-        color = Colors.orange;
-        text = 'Playing Now';
-        break;
-      case RoundStatus.finished:
-        color = Colors.green;
-        text = 'Finished';
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
+    return AppTheme.buildRoundStatusBadge(status);
   }
 
   Widget _buildRoundsTab() {
@@ -303,8 +269,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: MaterialStateProperty.all(
-                      AppTheme.primaryTeal.withOpacity(0.1),
+                    headingRowColor: WidgetStateProperty.all(
+                      AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
                     ),
                     columns: const [
                       DataColumn(
@@ -441,7 +407,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               DataCell(
                                 Text(
                                   '${standing.matchesWon}',
-                                  style: const TextStyle(color: Colors.green),
+                                  style: const TextStyle(
+                                    color: AppTheme.winnerColor,
+                                  ),
                                 ),
                               ),
                               DataCell(
@@ -455,7 +423,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               DataCell(
                                 Text(
                                   '${standing.matchesLost}',
-                                  style: const TextStyle(color: Colors.red),
+                                  style: const TextStyle(
+                                    color: AppTheme.loserColor,
+                                  ),
                                 ),
                               ),
                               DataCell(
@@ -498,8 +468,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   style: TextStyle(
                                     color:
                                         standing.goalDifference >= 0
-                                            ? Colors.green
-                                            : Colors.red,
+                                            ? AppTheme.winnerColor
+                                            : AppTheme.loserColor,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -525,13 +495,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           Icon(
             Icons.inbox_outlined,
             size: 64,
-            color: AppTheme.textSecondary.withOpacity(0.5),
+            color: AppTheme.withOpacity(AppTheme.textSecondary, 0.5),
           ),
           const SizedBox(height: 16),
           Text(
             message,
             style: TextStyle(
-              color: AppTheme.textSecondary.withOpacity(0.7),
+              color: AppTheme.withOpacity(AppTheme.textSecondary, 0.7),
               fontSize: 16,
             ),
           ),
@@ -624,16 +594,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Color _getStatusColor(RoundStatus status) {
-    switch (status) {
-      case RoundStatus.tbd:
-        return Colors.grey;
-      case RoundStatus.scheduled:
-        return Colors.blue;
-      case RoundStatus.playingNow:
-        return Colors.orange;
-      case RoundStatus.finished:
-        return Colors.green;
-    }
+    return AppTheme.getRoundStatusColor(status);
   }
 
   void _updateGroupStatus(RoundStatus newStatus) {

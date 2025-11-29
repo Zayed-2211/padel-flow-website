@@ -26,7 +26,7 @@ class GroupCardWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.primaryTeal.withOpacity(0.1),
+                color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(8),
                   topRight: Radius.circular(8),
@@ -38,7 +38,7 @@ class GroupCardWidget extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryTeal.withOpacity(0.2),
+                      color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
@@ -168,46 +168,6 @@ class GroupCardWidget extends StatelessWidget {
   }
 
   Widget _buildStatusBadge(RoundStatus status) {
-    Color color;
-    String text;
-
-    switch (status) {
-      case RoundStatus.tbd:
-        color = Colors.grey;
-        text = 'TBD';
-        break;
-      case RoundStatus.scheduled:
-        color = Colors.blue;
-        text = 'Scheduled';
-        break;
-      case RoundStatus.playingNow:
-        color = Colors.orange;
-        text = 'Playing Now';
-        break;
-      case RoundStatus.finished:
-        color = Colors.green;
-        text = 'Finished';
-        break;
-      default:
-        color = Colors.grey;
-        text = 'TBD';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
+    return AppTheme.buildRoundStatusBadge(status);
   }
 }

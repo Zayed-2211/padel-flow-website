@@ -40,7 +40,8 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
     super.didUpdateWidget(oldWidget);
 
     // Update local state when widget receives new match data from parent
-    if (widget.match != oldWidget.match) {
+    // Use hasSameData for efficient comparison to prevent unnecessary rebuilds
+    if (!widget.match.hasSameData(oldWidget.match)) {
       setState(() {
         _match = widget.match;
         _initializeSets();

@@ -53,10 +53,8 @@ class StandingsCalculator {
         continue;
       }
 
-      // Process completed matches
-      if ((match.status != MatchStatus.completed &&
-              match.status != MatchStatus.finished) ||
-          match.result == null) {
+      // Process completed matches - use isDone helper for consistency
+      if (!match.status.isDone || match.result == null) {
         continue;
       }
 
@@ -201,12 +199,7 @@ class StandingsCalculator {
 
   /// Check if all matches in a round/group are completed
   static bool areAllMatchesCompleted(List<TeamMatch> matches) {
-    return matches.every(
-      (match) =>
-          match.status == MatchStatus.completed ||
-          match.status == MatchStatus.finished ||
-          match.isBye,
-    );
+    return matches.every((match) => match.status.isDone || match.isBye);
   }
 
   /// Check if any matches were cancelled (for conditional column display)
@@ -224,12 +217,91 @@ class StandingsCalculator {
     if (matches.isEmpty) return 0.0;
 
     final completedCount =
-        matches
-            .where(
-              (match) => match.status == MatchStatus.completed || match.isBye,
-            )
-            .length;
+        matches.where((match) => match.status.isDone || match.isBye).length;
 
     return (completedCount / matches.length) * 100;
+  }
+}
+
+/// Cached standings calculator for performance optimization
+///
+/// Use this class when you need to calculate standings multiple times
+/// for the same tournament data. It caches results and only recalculates
+/// when the underlying data changes.
+class CachedStandingsCalculator {
+  /// Cache key based on match data hash
+  int _lastMatchesHash = 0;
+
+  /// Cached standings
+  List<Standing>? _cachedStandings;
+
+  /// Cached group standings
+  Map<String, List<Standing>>? _cachedGroupStandings;
+  int _lastGroupsHash = 0;
+
+  /// Calculate standings with caching
+  ///
+  /// Returns cached result if matches haven't changed
+  List<Standing> calculateStandings(List<Team> teams, List<TeamMatch> matches) {
+    final currentHash = _calculateMatchesHash(matches);
+
+    if (currentHash == _lastMatchesHash && _cachedStandings != null) {
+      return _cachedStandings!;
+    }
+
+    _cachedStandings = StandingsCalculator.calculateStandings(teams, matches);
+    _lastMatchesHash = currentHash;
+
+    return _cachedStandings!;
+  }
+
+  /// Calculate group standings with caching
+  Map<String, List<Standing>> calculateGroupStandings(List<Group> groups) {
+    final currentHash = _calculateGroupsHash(groups);
+
+    if (currentHash == _lastGroupsHash && _cachedGroupStandings != null) {
+      return _cachedGroupStandings!;
+    }
+
+    _cachedGroupStandings = StandingsCalculator.calculateGroupStandings(groups);
+    _lastGroupsHash = currentHash;
+
+    return _cachedGroupStandings!;
+  }
+
+  /// Clear all cached data
+  void clearCache() {
+    _cachedStandings = null;
+    _cachedGroupStandings = null;
+    _lastMatchesHash = 0;
+    _lastGroupsHash = 0;
+  }
+
+  /// Calculate a hash for the matches list based on relevant data
+  int _calculateMatchesHash(List<TeamMatch> matches) {
+    int hash = 0;
+    for (final match in matches) {
+      hash = hash ^ match.matchId.hashCode;
+      hash = hash ^ match.status.hashCode;
+      if (match.result != null) {
+        hash = hash ^ match.result!.setsWonHome.hashCode;
+        hash = hash ^ match.result!.setsWonAway.hashCode;
+        hash = hash ^ match.result!.totalGamesHome.hashCode;
+        hash = hash ^ match.result!.totalGamesAway.hashCode;
+      }
+    }
+    return hash;
+  }
+
+  /// Calculate a hash for groups based on their matches
+  int _calculateGroupsHash(List<Group> groups) {
+    int hash = 0;
+    for (final group in groups) {
+      hash = hash ^ group.groupName.hashCode;
+      for (final round in group.rounds) {
+        hash = hash ^ _calculateMatchesHash(round.matches);
+      }
+    }
+    return hash;
   }
 }

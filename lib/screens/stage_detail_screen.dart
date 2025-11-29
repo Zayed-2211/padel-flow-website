@@ -40,7 +40,8 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     super.didUpdateWidget(oldWidget);
 
     // Update local state when widget receives new stage data from parent
-    if (widget.stage != oldWidget.stage) {
+    // Use hasSameData for efficient comparison to prevent unnecessary rebuilds
+    if (!widget.stage.hasSameData(oldWidget.stage)) {
       setState(() {
         _stage = widget.stage;
       });
@@ -50,13 +51,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final completedMatches =
-        _stage.matches
-            .where(
-              (m) =>
-                  m.status == MatchStatus.finished ||
-                  m.status == MatchStatus.completed,
-            )
-            .length;
+        _stage.matches.where((m) => m.status.isDone).length;
     final totalMatches = _stage.matches.length;
 
     return Scaffold(
@@ -117,13 +112,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
   /// Build stage header with status and progress
   Widget _buildStageHeader() {
     final completedMatches =
-        _stage.matches
-            .where(
-              (m) =>
-                  m.status == MatchStatus.finished ||
-                  m.status == MatchStatus.completed,
-            )
-            .length;
+        _stage.matches.where((m) => m.status.isDone).length;
     final totalMatches = _stage.matches.length;
     final progress = totalMatches > 0 ? completedMatches / totalMatches : 0;
 
@@ -247,10 +236,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4CAF50).withOpacity(0.2),
+                      color: AppTheme.withOpacity(AppTheme.statusFinished, 0.2),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFF4CAF50),
+                        color: AppTheme.statusFinished,
                         width: 1.5,
                       ),
                     ),
@@ -259,7 +248,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF4CAF50),
+                        color: AppTheme.statusFinished,
                       ),
                     ),
                   ),
@@ -309,24 +298,14 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     }
 
     // Regular match display
-    final isFinished =
-        match.status == MatchStatus.finished ||
-        match.status == MatchStatus.completed;
+    final isFinished = match.status.isDone;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      color:
-          isFinished ? AppTheme.cardDark : AppTheme.cardDark.withOpacity(0.7),
-      elevation: isFinished ? 3 : 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side:
-            match.result?.winner == 'home' || match.result?.winner == 'away'
-                ? const BorderSide(color: AppTheme.primaryTeal, width: 2)
-                : BorderSide.none,
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
+      color: AppTheme.cardDark,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
-        onTap: widget.canEdit ? () => _openMatchDetail(match) : null,
+        onTap: () => _showMatchDetails(match),
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -600,46 +579,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
   /// Build match status badge
   Widget _buildMatchStatusBadge(MatchStatus status) {
-    Color color;
-    switch (status) {
-      case MatchStatus.tbd:
-        color = Colors.grey;
-        break;
-      case MatchStatus.scheduled:
-        color = Colors.blue;
-        break;
-      case MatchStatus.playingNow:
-      case MatchStatus.inProgress:
-        color = Colors.orange;
-        break;
-      case MatchStatus.finished:
-      case MatchStatus.completed:
-        color = Colors.green;
-        break;
-      case MatchStatus.cancelled:
-        color = Colors.red;
-        break;
-      case MatchStatus.pending:
-        color = Colors.grey;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color, width: 1),
-      ),
-      child: Text(
-        status.displayName,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
+    return AppTheme.buildMatchStatusBadge(status);
   }
 
   /// Format date
@@ -711,11 +651,207 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     );
   }
 
-  /// Open match detail for score entry
-  void _openMatchDetail(TeamMatch match) {
-    // Note: TeamMatchDetailScreen requires full tournament context
-    // For now, just show edit dialog
-    _editMatch(match);
+  /// Show match details - viewers can see, editors can edit
+  void _showMatchDetails(TeamMatch match) {
+    if (widget.canEdit) {
+      // Editors can edit the match
+      _editMatch(match);
+    } else {
+      // Viewers can only see match details in a read-only dialog
+      _showMatchDetailsDialog(match);
+    }
+  }
+
+  /// Show read-only match details dialog for viewers
+  void _showMatchDetailsDialog(TeamMatch match) {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: Row(
+              children: [
+                const Icon(Icons.sports_tennis, color: AppTheme.primaryTeal),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Match ${match.matchId}',
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                  ),
+                ),
+                AppTheme.buildMatchStatusBadge(match.status),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Teams
+                  _buildTeamInfoRow(match.teamHome, 'Home'),
+                  const SizedBox(height: 12),
+                  const Center(
+                    child: Text(
+                      'VS',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildTeamInfoRow(match.teamAway, 'Away'),
+
+                  // Results if available
+                  if (match.result != null &&
+                      match.result!.sets.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Divider(color: AppTheme.borderGray),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Match Result',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Text(
+                        '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryTeal,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Set scores
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children:
+                          match.result!.sets.map((set) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceDark,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${set.gamesHome}-${set.gamesAway}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                    ),
+                  ],
+
+                  // Schedule info
+                  if (match.scheduledDate != null ||
+                      match.scheduledTime != null) ...[
+                    const SizedBox(height: 20),
+                    const Divider(color: AppTheme.borderGray),
+                    const SizedBox(height: 12),
+                    if (match.scheduledDate != null)
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today,
+                            size: 16,
+                            color: AppTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDate(match.scheduledDate!),
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (match.scheduledTime != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.access_time,
+                              size: 16,
+                              color: AppTheme.textSecondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              match.scheduledTime!,
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'Close',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+            ],
+          ),
+    );
+  }
+
+  /// Build team info row for details dialog
+  Widget _buildTeamInfoRow(Team? team, String label) {
+    if (team == null) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceDark,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Center(
+          child: Text('TBD', style: TextStyle(color: AppTheme.textSecondary)),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          Text(
+            team.teamName,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: AppTheme.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${team.player1} & ${team.player2}',
+            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
   }
 
   /// Update match in stage
@@ -748,12 +884,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     int finishedCount = 0;
 
     for (var match in stage.matches) {
-      if (match.status == MatchStatus.playingNow ||
-          match.status == MatchStatus.inProgress) {
+      if (match.status.isPlaying) {
         playingCount++;
-      } else if (match.status == MatchStatus.finished ||
-          match.status == MatchStatus.completed ||
-          match.status == MatchStatus.cancelled) {
+      } else if (match.status.isDone || match.status == MatchStatus.cancelled) {
         finishedCount++;
       } else if (match.status == MatchStatus.scheduled) {
         scheduledCount++;
@@ -780,11 +913,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
   /// Get team color based on match result (green for winner, red for loser)
   Color _getTeamColor(TeamMatch match, bool isHomeTeam) {
-    final isFinished =
-        match.status == MatchStatus.finished ||
-        match.status == MatchStatus.completed;
-
-    if (match.result == null || !isFinished) {
+    if (match.result == null || !match.status.isDone) {
       return AppTheme.textPrimary;
     }
 
@@ -795,6 +924,6 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
     final isWinner =
         (isHomeTeam && winner == 'home') || (!isHomeTeam && winner == 'away');
-    return isWinner ? Colors.green : Colors.red;
+    return isWinner ? AppTheme.winnerColor : AppTheme.loserColor;
   }
 }

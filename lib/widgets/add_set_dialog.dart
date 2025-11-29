@@ -52,24 +52,26 @@ class _AddSetDialogState extends State<AddSetDialog> {
   }) {
     showDialog(
       context: context,
-      builder: (context) => _PlayerSelectorDialog(
-        title: title,
-        allPlayers: widget.allPlayers,
-        currentSelection: currentSelection,
-        selectedPlayers: _selectedPlayers,
-        getPlayerLocation: _getPlayerLocation,
-        onDone: (selected) {
-          setState(() {
-            onDone(selected);
-          });
-        },
-      ),
+      builder:
+          (context) => _PlayerSelectorDialog(
+            title: title,
+            allPlayers: widget.allPlayers,
+            currentSelection: currentSelection,
+            selectedPlayers: _selectedPlayers,
+            getPlayerLocation: _getPlayerLocation,
+            onDone: (selected) {
+              setState(() {
+                onDone(selected);
+              });
+            },
+          ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: AppTheme.cardDark,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
       ),
@@ -121,11 +123,12 @@ class _AddSetDialogState extends State<AddSetDialog> {
                     selectedPlayers: _team1,
                     teamColor: AppTheme.team1Color,
                     teamBgColor: AppTheme.team1Bg,
-                    onTap: () => _showPlayerSelector(
-                      title: 'Select Team 1 Players',
-                      currentSelection: _team1,
-                      onDone: (selected) => _team1 = selected,
-                    ),
+                    onTap:
+                        () => _showPlayerSelector(
+                          title: 'Select Team 1 Players',
+                          currentSelection: _team1,
+                          onDone: (selected) => _team1 = selected,
+                        ),
                   ),
 
                   const SizedBox(height: AppTheme.spacingSmall),
@@ -163,11 +166,12 @@ class _AddSetDialogState extends State<AddSetDialog> {
                     selectedPlayers: _team2,
                     teamColor: AppTheme.team2Color,
                     teamBgColor: AppTheme.team2Bg,
-                    onTap: () => _showPlayerSelector(
-                      title: 'Select Team 2 Players',
-                      currentSelection: _team2,
-                      onDone: (selected) => _team2 = selected,
-                    ),
+                    onTap:
+                        () => _showPlayerSelector(
+                          title: 'Select Team 2 Players',
+                          currentSelection: _team2,
+                          onDone: (selected) => _team2 = selected,
+                        ),
                   ),
 
                   // Show sitting out info
@@ -177,7 +181,9 @@ class _AddSetDialogState extends State<AddSetDialog> {
                       padding: const EdgeInsets.all(AppTheme.spacingSmall),
                       decoration: BoxDecoration(
                         color: AppTheme.cardDark,
-                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.borderRadiusSmall,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -225,16 +231,17 @@ class _AddSetDialogState extends State<AddSetDialog> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _canSubmit
-                          ? () {
-                              Navigator.pop(context, {
-                                'team1': _team1,
-                                'team2': _team2,
-                                'sittingOut': _sittingOut.join(', '),
-                                'makeCurrent': _makeCurrent,
-                              });
-                            }
-                          : null,
+                      onPressed:
+                          _canSubmit
+                              ? () {
+                                Navigator.pop(context, {
+                                  'team1': _team1,
+                                  'team2': _team2,
+                                  'sittingOut': _sittingOut.join(', '),
+                                  'makeCurrent': _makeCurrent,
+                                });
+                              }
+                              : null,
                       style: AppTheme.primaryButton(),
                       child: const Text('Add Set'),
                     ),
@@ -261,10 +268,15 @@ class _AddSetDialogState extends State<AddSetDialog> {
       child: Container(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
         decoration: BoxDecoration(
-          color: teamBgColor.withOpacity(selectedPlayers.isNotEmpty ? 0.2 : 0.1),
+          color: teamBgColor.withOpacity(
+            selectedPlayers.isNotEmpty ? 0.2 : 0.1,
+          ),
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
           border: Border.all(
-            color: selectedPlayers.isNotEmpty ? teamColor : teamColor.withOpacity(0.5),
+            color:
+                selectedPlayers.isNotEmpty
+                    ? teamColor
+                    : teamColor.withOpacity(0.5),
             width: selectedPlayers.isNotEmpty ? 2 : 1,
           ),
         ),
@@ -277,11 +289,15 @@ class _AddSetDialogState extends State<AddSetDialog> {
                   Text(
                     label,
                     style: AppTheme.labelText.copyWith(
-                      color: selectedPlayers.isNotEmpty ? teamColor : teamColor.withOpacity(0.7),
+                      color:
+                          selectedPlayers.isNotEmpty
+                              ? teamColor
+                              : teamColor.withOpacity(0.7),
                       fontSize: 12,
-                      fontWeight: selectedPlayers.isNotEmpty
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                      fontWeight:
+                          selectedPlayers.isNotEmpty
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -290,12 +306,14 @@ class _AddSetDialogState extends State<AddSetDialog> {
                         ? 'Tap to select 2 players'
                         : selectedPlayers.join(', '),
                     style: AppTheme.bodyText.copyWith(
-                      color: selectedPlayers.isEmpty
-                          ? AppTheme.textSecondary
-                          : teamColor,
-                      fontWeight: selectedPlayers.isEmpty
-                          ? FontWeight.normal
-                          : FontWeight.bold,
+                      color:
+                          selectedPlayers.isEmpty
+                              ? AppTheme.textSecondary
+                              : teamColor,
+                      fontWeight:
+                          selectedPlayers.isEmpty
+                              ? FontWeight.normal
+                              : FontWeight.bold,
                     ),
                   ),
                 ],
@@ -303,7 +321,10 @@ class _AddSetDialogState extends State<AddSetDialog> {
             ),
             Icon(
               Icons.arrow_drop_down,
-              color: selectedPlayers.isNotEmpty ? teamColor : teamColor.withOpacity(0.7),
+              color:
+                  selectedPlayers.isNotEmpty
+                      ? teamColor
+                      : teamColor.withOpacity(0.7),
             ),
           ],
         ),
@@ -376,9 +397,10 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                       child: Text(
                         player,
                         style: TextStyle(
-                          color: isAvailable
-                              ? AppTheme.textPrimary
-                              : AppTheme.textSecondary,
+                          color:
+                              isAvailable
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary,
                         ),
                       ),
                     ),
@@ -394,19 +416,20 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                 ),
                 value: isSelected,
                 enabled: canSelect || isSelected,
-                onChanged: canSelect || isSelected
-                    ? (bool? value) {
-                        setState(() {
-                          if (value == true) {
-                            if (_selected.length < 2) {
-                              _selected.add(player);
+                onChanged:
+                    canSelect || isSelected
+                        ? (bool? value) {
+                          setState(() {
+                            if (value == true) {
+                              if (_selected.length < 2) {
+                                _selected.add(player);
+                              }
+                            } else {
+                              _selected.remove(player);
                             }
-                          } else {
-                            _selected.remove(player);
-                          }
-                        });
-                      }
-                    : null,
+                          });
+                        }
+                        : null,
                 activeColor: AppTheme.primaryTeal,
               ),
             );

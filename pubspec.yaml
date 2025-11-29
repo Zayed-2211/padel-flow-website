@@ -45,6 +45,9 @@ dependencies:
   
   # Crypto for password hashing
   crypto: ^3.0.3
+  
+  # UUID for unique ID generation
+  uuid: ^4.5.1
 
 dev_dependencies:
   flutter_test:

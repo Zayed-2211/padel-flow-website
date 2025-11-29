@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'models/team_tournament_models.dart';
 
 /// Unified Design System for Padel Manager App
 class AppTheme {
-  // Color Palette
+  // ============================================
+  // COLOR PALETTE - Base Colors
+  // ============================================
   static const Color primaryTeal = Color(0xFF06B6D4); // Brighter cyan
   static const Color primaryTealDark = Color(0xFF0891B2);
   static const Color backgroundDark = Color(0xFF0F172A);
@@ -11,17 +14,76 @@ class AppTheme {
   static const Color borderGray = Color(0xFF64748B); // Lighter gray
   static const Color textPrimary = Color(0xFFFFFFFF); // Pure white
   static const Color textSecondary = Color(0xFFCBD5E1); // Brighter gray
-  static const Color textLight = Color(0xFFFFFFFF); // Alias for text on dark backgrounds
+  static const Color textLight = Color(
+    0xFFFFFFFF,
+  ); // Alias for text on dark backgrounds
   static const Color successGreen = Color(0xFF22C55E); // Brighter green
   static const Color errorRed = Color(0xFFF87171); // Brighter red
   static const Color warningAmber = Color(0xFFFBBF24);
   static const Color infoBlue = Color(0xFF60A5FA); // Brighter blue
-  
+
   // Team Colors for Matches - Vibrant and Clear
   static const Color team1Color = Color(0xFF60A5FA); // Bright blue
   static const Color team2Color = Color(0xFFF472B6); // Bright pink
   static const Color team1Bg = Color(0xFF3B82F6); // Vivid blue for bg
   static const Color team2Bg = Color(0xFFEC4899); // Vivid pink for bg
+
+  // ============================================
+  // STATUS COLORS - Match/Round/Stage Status
+  // ============================================
+  static const Color statusTbd = Color(0xFF9E9E9E); // Grey
+  static const Color statusScheduled = Color(0xFF2196F3); // Blue
+  static const Color statusPlayingNow = Color(0xFFFF9800); // Orange
+  static const Color statusFinished = Color(0xFF4CAF50); // Green
+  static const Color statusCancelled = Color(0xFFF44336); // Red
+  static const Color statusPending = Color(0xFF9E9E9E); // Grey (same as TBD)
+
+  // ============================================
+  // MATCH RESULT COLORS - Winner/Loser
+  // ============================================
+  static const Color winnerColor = Color(0xFF4CAF50); // Green
+  static const Color loserColor = Color(0xFFF44336); // Red
+  static const Color drawColor = Color(0xFFFF9800); // Orange
+
+  // ============================================
+  // SPECIAL MATCH COLORS - Finals/Third Place
+  // ============================================
+  static const Color thirdPlaceBronze = Color(0xFFCD7F32); // Bronze
+  static const Color finalGold = Color(0xFFFFD700); // Gold
+  static const Color semiSilver = Color(0xFFC0C0C0); // Silver
+
+  // ============================================
+  // BUTTON GRADIENT COLORS - Homepage Buttons
+  // ============================================
+  // Mixer Tournament - Teal gradient
+  static const Color mixerGradientStart = primaryTeal;
+  static const Color mixerGradientEnd = Color(0xFF00BFA5);
+
+  // Team Tournament - Blue gradient
+  static const Color teamGradientStart = Color(0xFF1565C0);
+  static const Color teamGradientEnd = Color(0xFF1976D2);
+
+  // Join Tournament - Purple gradient
+  static const Color joinGradientStart = Color(0xFF7B1FA2);
+  static const Color joinGradientEnd = Color(0xFF9C27B0);
+
+  // History/Continue - Orange gradient
+  static const Color historyGradientStart = Color(0xFFFF6F00);
+  static const Color historyGradientEnd = Color(0xFFFF8F00);
+
+  // ============================================
+  // COLOR UTILITIES
+  // ============================================
+  /// Creates a color with the specified opacity (0.0 to 1.0)
+  /// Use this instead of deprecated withOpacity()
+  static Color withOpacity(Color color, double opacity) {
+    return Color.fromRGBO(
+      color.r.toInt(),
+      color.g.toInt(),
+      color.b.toInt(),
+      opacity,
+    );
+  }
 
   // Typography - Readable & Consistent
   static const double fontSizeSmall = 12.0;
@@ -38,7 +100,7 @@ class AppTheme {
   static const double spacingMedium = 16.0;
   static const double spacingLarge = 24.0;
   static const double spacingXLarge = 32.0;
-  
+
   // Icon Sizes
   static const double iconSizeSmall = 20.0;
   static const double iconSizeMedium = 24.0;
@@ -54,7 +116,7 @@ class AppTheme {
   static const double borderWidthThin = 1.0;
   static const double borderWidthMedium = 2.0;
   static const double borderWidthThick = 3.0; // For winner highlights
-  
+
   // Component Sizes
   static const double buttonHeightStandard = 52.0; // Standard button height
   static const double buttonWidthNarrow = 200.0; // Narrow button width
@@ -151,10 +213,7 @@ class AppTheme {
   }
 
   // Input Decoration
-  static InputDecoration inputDecoration({
-    String? label,
-    String? hint,
-  }) {
+  static InputDecoration inputDecoration({String? label, String? hint}) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -170,10 +229,19 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadiusSmall),
-        borderSide: const BorderSide(color: primaryTeal, width: borderWidthMedium),
+        borderSide: const BorderSide(
+          color: primaryTeal,
+          width: borderWidthMedium,
+        ),
       ),
-      labelStyle: const TextStyle(color: textSecondary, fontSize: fontSizeMedium),
-      hintStyle: const TextStyle(color: textSecondary, fontSize: fontSizeMedium),
+      labelStyle: const TextStyle(
+        color: textSecondary,
+        fontSize: fontSizeMedium,
+      ),
+      hintStyle: const TextStyle(
+        color: textSecondary,
+        fontSize: fontSizeMedium,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
@@ -252,9 +320,244 @@ class AppTheme {
           color: textPrimary,
         ),
       ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: primaryButton(),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton()),
+    );
+  }
+
+  // ============================================
+  // STATUS HELPER METHODS
+  // ============================================
+
+  /// Get color for a MatchStatus enum value
+  static Color getMatchStatusColor(MatchStatus status) {
+    switch (status) {
+      case MatchStatus.tbd:
+        return statusTbd;
+      case MatchStatus.scheduled:
+        return statusScheduled;
+      case MatchStatus.playingNow:
+      case MatchStatus.inProgress:
+        return statusPlayingNow;
+      case MatchStatus.finished:
+      case MatchStatus.completed:
+        return statusFinished;
+      case MatchStatus.cancelled:
+        return statusCancelled;
+      case MatchStatus.pending:
+        return statusPending;
+    }
+  }
+
+  /// Get color for a RoundStatus enum value
+  static Color getRoundStatusColor(RoundStatus status) {
+    switch (status) {
+      case RoundStatus.tbd:
+        return statusTbd;
+      case RoundStatus.scheduled:
+        return statusScheduled;
+      case RoundStatus.playingNow:
+        return statusPlayingNow;
+      case RoundStatus.finished:
+        return statusFinished;
+    }
+  }
+
+  /// Get color for a status string (for backward compatibility)
+  static Color getStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'tbd':
+        return statusTbd;
+      case 'scheduled':
+        return statusScheduled;
+      case 'playingnow':
+      case 'playing now':
+      case 'inprogress':
+      case 'in progress':
+        return statusPlayingNow;
+      case 'finished':
+      case 'completed':
+        return statusFinished;
+      case 'cancelled':
+        return statusCancelled;
+      case 'pending':
+        return statusPending;
+      default:
+        return statusTbd;
+    }
+  }
+
+  /// Get icon for a MatchStatus enum value
+  static IconData getMatchStatusIcon(MatchStatus status) {
+    switch (status) {
+      case MatchStatus.tbd:
+      case MatchStatus.pending:
+        return Icons.help_outline;
+      case MatchStatus.scheduled:
+        return Icons.schedule;
+      case MatchStatus.playingNow:
+      case MatchStatus.inProgress:
+        return Icons.play_circle_outline;
+      case MatchStatus.finished:
+      case MatchStatus.completed:
+        return Icons.check_circle_outline;
+      case MatchStatus.cancelled:
+        return Icons.cancel_outlined;
+    }
+  }
+
+  /// Get icon for a RoundStatus enum value
+  static IconData getRoundStatusIcon(RoundStatus status) {
+    switch (status) {
+      case RoundStatus.tbd:
+        return Icons.help_outline;
+      case RoundStatus.scheduled:
+        return Icons.schedule;
+      case RoundStatus.playingNow:
+        return Icons.play_circle_outline;
+      case RoundStatus.finished:
+        return Icons.check_circle_outline;
+    }
+  }
+
+  // ============================================
+  // COMPONENT DECORATIONS
+  // ============================================
+
+  /// Status badge decoration with consistent styling
+  static BoxDecoration statusBadgeDecoration(Color color) {
+    return BoxDecoration(
+      color: Color.fromRGBO(
+        color.r.toInt(),
+        color.g.toInt(),
+        color.b.toInt(),
+        0.2,
+      ),
+      borderRadius: BorderRadius.circular(borderRadiusMedium),
+      border: Border.all(color: color, width: 1.5),
+    );
+  }
+
+  /// Match card decoration with optional winner highlight
+  static BoxDecoration matchCardDecoration({bool isWinner = false}) {
+    return BoxDecoration(
+      color: surfaceDark,
+      borderRadius: BorderRadius.circular(borderRadiusMedium),
+      border: Border.all(
+        color: isWinner ? primaryTeal : borderGray,
+        width: isWinner ? borderWidthMedium : borderWidthThin,
       ),
     );
+  }
+
+  /// Third place match card decoration with bronze styling
+  static BoxDecoration thirdPlaceCardDecoration() {
+    return BoxDecoration(
+      color: surfaceDark,
+      borderRadius: BorderRadius.circular(borderRadiusMedium),
+      border: Border.all(color: thirdPlaceBronze, width: borderWidthMedium),
+    );
+  }
+
+  /// Final match card decoration with gold styling
+  static BoxDecoration finalMatchCardDecoration() {
+    return BoxDecoration(
+      color: surfaceDark,
+      borderRadius: BorderRadius.circular(borderRadiusMedium),
+      border: Border.all(color: finalGold, width: borderWidthMedium),
+    );
+  }
+
+  // ============================================
+  // TEXT STYLES - Extended for Matches
+  // ============================================
+
+  /// Team name in match card
+  static const TextStyle matchTeamName = TextStyle(
+    fontSize: fontSizeBody,
+    fontWeight: FontWeight.bold,
+    color: textPrimary,
+  );
+
+  /// Match score display
+  static const TextStyle matchScore = TextStyle(
+    fontSize: 20.0,
+    fontWeight: FontWeight.bold,
+    color: textPrimary,
+  );
+
+  /// Status badge text
+  static const TextStyle statusBadgeText = TextStyle(
+    fontSize: fontSizeSmall,
+    fontWeight: FontWeight.bold,
+  );
+
+  /// Card title (stage name, round name)
+  static const TextStyle cardTitle = TextStyle(
+    fontSize: fontSizeLarge,
+    fontWeight: FontWeight.bold,
+    color: textPrimary,
+  );
+
+  /// Card subtitle (progress, date)
+  static const TextStyle cardSubtitle = TextStyle(
+    fontSize: fontSizeMedium,
+    color: textSecondary,
+  );
+
+  // ============================================
+  // SPACING - Extended for Components
+  // ============================================
+  static const double cardPadding = spacingMedium;
+  static const double cardMarginVertical = spacingSmall;
+  static const double cardMarginHorizontal = spacingMedium;
+  static const double dialogPadding = spacingLarge;
+  static const double listItemSpacing = spacingSmall;
+
+  // ============================================
+  // STATUS BADGE WIDGET HELPER
+  // ============================================
+
+  /// Build a status badge widget with consistent styling
+  static Widget buildStatusBadge({
+    required String text,
+    required Color color,
+    EdgeInsets? padding,
+  }) {
+    return Container(
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: statusBadgeDecoration(color),
+      child: Text(text, style: statusBadgeText.copyWith(color: color)),
+    );
+  }
+
+  /// Build a match status badge from MatchStatus enum
+  static Widget buildMatchStatusBadge(MatchStatus status) {
+    return buildStatusBadge(
+      text: status.displayName,
+      color: getMatchStatusColor(status),
+    );
+  }
+
+  /// Build a round status badge from RoundStatus enum
+  static Widget buildRoundStatusBadge(RoundStatus status) {
+    final displayName = status.toString().split('.').last;
+    final capitalizedName =
+        displayName[0].toUpperCase() + displayName.substring(1);
+
+    // Handle special cases
+    String text;
+    switch (status) {
+      case RoundStatus.tbd:
+        text = 'TBD';
+        break;
+      case RoundStatus.playingNow:
+        text = 'Playing Now';
+        break;
+      default:
+        text = capitalizedName;
+    }
+
+    return buildStatusBadge(text: text, color: getRoundStatusColor(status));
   }
 }

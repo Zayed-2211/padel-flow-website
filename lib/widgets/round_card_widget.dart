@@ -8,20 +8,15 @@ class RoundCardWidget extends StatelessWidget {
   final Round round;
   final VoidCallback onTap;
 
-  const RoundCardWidget({
-    Key? key,
-    required this.round,
-    required this.onTap,
-  }) : super(key: key);
+  const RoundCardWidget({Key? key, required this.round, required this.onTap})
+    : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -31,7 +26,10 @@ class RoundCardWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _getStatusColor().withOpacity(0.1),
+                color: AppTheme.withOpacity(
+                  AppTheme.getRoundStatusColor(round.status),
+                  0.1,
+                ),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(8),
                   topRight: Radius.circular(8),
@@ -75,7 +73,7 @@ class RoundCardWidget extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             // Middle section: Status and Progress
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -96,17 +94,19 @@ class RoundCardWidget extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             // Divider
             const Divider(height: 1),
-            
+
             // Match summary list
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ...round.matches.take(5).map((match) => _buildMatchSummary(match)),
+                  ...round.matches
+                      .take(5)
+                      .map((match) => _buildMatchSummary(match)),
                   if (round.matches.length > 5)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -124,7 +124,6 @@ class RoundCardWidget extends StatelessWidget {
                 ],
               ),
             ),
-            
           ],
         ),
       ),
@@ -133,28 +132,28 @@ class RoundCardWidget extends StatelessWidget {
 
   /// Build match summary row
   Widget _buildMatchSummary(TeamMatch match) {
-    final isFinished = match.status == MatchStatus.finished || 
-                      match.status == MatchStatus.completed;
-    
+    final isFinished = match.status.isDone;
+
     final team1 = match.teamHome.teamName;
     final team2 = match.teamAway?.teamName ?? "TBD";
-    
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Expanded(
-            child: isFinished && match.result != null
-                ? _buildColoredMatchText(team1, team2, match.result!.winner)
-                : Text(
-                    '$team1 vs $team2',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textPrimary,
+            child:
+                isFinished && match.result != null
+                    ? _buildColoredMatchText(team1, team2, match.result!.winner)
+                    : Text(
+                      '$team1 vs $team2',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
           ),
           const SizedBox(width: 8),
           _buildMatchStatusBadge(match.status),
@@ -162,20 +161,20 @@ class RoundCardWidget extends StatelessWidget {
       ),
     );
   }
-  
+
   /// Build colored match text with winner in green and loser in red
   Widget _buildColoredMatchText(String team1, String team2, String winner) {
     Color team1Color = AppTheme.textPrimary;
     Color team2Color = AppTheme.textPrimary;
-    
+
     if (winner == 'home') {
-      team1Color = Colors.green;
-      team2Color = Colors.red;
+      team1Color = AppTheme.winnerColor;
+      team2Color = AppTheme.loserColor;
     } else if (winner == 'away') {
-      team1Color = Colors.red;
-      team2Color = Colors.green;
+      team1Color = AppTheme.loserColor;
+      team2Color = AppTheme.winnerColor;
     }
-    
+
     return RichText(
       overflow: TextOverflow.ellipsis,
       maxLines: 1,
@@ -184,10 +183,7 @@ class RoundCardWidget extends StatelessWidget {
         children: [
           TextSpan(
             text: team1,
-            style: TextStyle(
-              color: team1Color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: team1Color, fontWeight: FontWeight.bold),
           ),
           const TextSpan(
             text: ' vs ',
@@ -195,10 +191,7 @@ class RoundCardWidget extends StatelessWidget {
           ),
           TextSpan(
             text: team2,
-            style: TextStyle(
-              color: team2Color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: team2Color, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -207,34 +200,10 @@ class RoundCardWidget extends StatelessWidget {
 
   /// Build match status badge (smaller version)
   Widget _buildMatchStatusBadge(MatchStatus status) {
-    Color color;
-    switch (status) {
-      case MatchStatus.tbd:
-        color = Colors.grey;
-        break;
-      case MatchStatus.scheduled:
-        color = Colors.blue;
-        break;
-      case MatchStatus.playingNow:
-        color = Colors.orange;
-        break;
-      case MatchStatus.finished:
-        color = Colors.green;
-        break;
-      case MatchStatus.cancelled:
-        color = Colors.red;
-        break;
-      default:
-        color = Colors.grey;
-    }
-    
+    final color = AppTheme.getMatchStatusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color, width: 1),
-      ),
+      decoration: AppTheme.statusBadgeDecoration(color),
       child: Text(
         status.displayName,
         style: TextStyle(
@@ -248,38 +217,7 @@ class RoundCardWidget extends StatelessWidget {
 
   /// Build status badge with color
   Widget _buildStatusBadge() {
-    final color = _getStatusColor();
-    
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Text(
-        round.status.displayName,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
-  }
-
-  /// Get status color
-  Color _getStatusColor() {
-    switch (round.status) {
-      case RoundStatus.tbd:
-        return Colors.grey;
-      case RoundStatus.scheduled:
-        return Colors.blue;
-      case RoundStatus.playingNow:
-        return Colors.orange;
-      case RoundStatus.finished:
-        return Colors.green;
-    }
+    return AppTheme.buildRoundStatusBadge(round.status);
   }
 
   /// Format date as "12 Oct" or "TBD"

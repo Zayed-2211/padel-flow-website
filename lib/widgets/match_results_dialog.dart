@@ -57,6 +57,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: AppTheme.cardDark,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Container(
         padding: const EdgeInsets.all(24),
@@ -198,7 +199,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.errorRed.withOpacity(0.2),
+                  color: AppTheme.withOpacity(AppTheme.errorRed, 0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppTheme.errorRed),
                 ),
@@ -377,43 +378,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
 
   /// Build status badge
   Widget _buildStatusBadge() {
-    Color color;
-    switch (_currentStatus) {
-      case MatchStatus.tbd:
-        color = Colors.grey;
-        break;
-      case MatchStatus.scheduled:
-        color = Colors.blue;
-        break;
-      case MatchStatus.playingNow:
-        color = Colors.orange;
-        break;
-      case MatchStatus.finished:
-        color = Colors.green;
-        break;
-      case MatchStatus.cancelled:
-        color = Colors.red;
-        break;
-      default:
-        color = Colors.grey;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Text(
-        _currentStatus.displayName,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
+    return AppTheme.buildMatchStatusBadge(_currentStatus);
   }
 
   /// Update status based on scores

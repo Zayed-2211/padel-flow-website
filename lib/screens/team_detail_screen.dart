@@ -118,141 +118,254 @@ class TeamDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Build overall statistics card
+  /// Build overall statistics card with compact tile design
   Widget _buildOverallStats(Map<String, dynamic> stats) {
+    final winRate = stats['winRate'] as int;
+
     return Card(
       margin: const EdgeInsets.all(16),
       color: AppTheme.cardDark,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Overall Statistics',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(12),
+                topRight: Radius.circular(12),
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Stats grid
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.5,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
+            child: Row(
               children: [
-                _buildStatBox(
-                  'Matches',
-                  '${stats['matchesPlayed']}',
-                  Colors.blue,
+                const Icon(
+                  Icons.bar_chart,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
                 ),
-                _buildStatBox('Wins', '${stats['wins']}', Colors.green),
-                _buildStatBox('Losses', '${stats['losses']}', Colors.red),
-                _buildStatBox(
-                  'Win Rate',
-                  '${stats['winRate']}%',
-                  AppTheme.primaryTeal,
+                const SizedBox(width: 8),
+                const Text(
+                  'Overall Statistics',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
-                _buildStatBox('Points', '${stats['points']}', Colors.orange),
-                _buildStatBox('Rank', '#${stats['rank']}', Colors.purple),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.withOpacity(AppTheme.infoBlue, 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Rank #${stats['rank']}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.infoBlue,
+                    ),
+                  ),
+                ),
               ],
             ),
+          ),
 
-            const SizedBox(height: 16),
-            const Divider(color: AppTheme.borderGray),
-            const SizedBox(height: 16),
+          // Matches Row
+          _buildStatTile(
+            icon: Icons.sports_tennis,
+            iconColor: AppTheme.primaryTeal,
+            title: 'Matches',
+            mainValue: '${stats['matchesPlayed']} Played',
+            details: [
+              _StatDetail('${stats['wins']}W', AppTheme.winnerColor),
+              _StatDetail('${stats['losses']}L', AppTheme.loserColor),
+              if ((stats['draws'] as int?) != null && stats['draws'] > 0)
+                _StatDetail('${stats['draws']}D', AppTheme.drawColor),
+            ],
+          ),
 
-            // Detailed stats
-            _buildStatRow('Sets Won', '${stats['setsWon']}'),
-            _buildStatRow('Sets Lost', '${stats['setsLost']}'),
-            _buildStatRow('Games Won', '${stats['gamesWon']}'),
-            _buildStatRow('Games Lost', '${stats['gamesLost']}'),
-            _buildStatRow('Goal Difference', '${stats['goalDifference']}'),
-            if (stats['cancelled'] > 0)
-              _buildStatRow(
-                'Cancelled',
-                '${stats['cancelled']}',
-                color: Colors.grey,
+          const Divider(height: 1, color: AppTheme.borderGray),
+
+          // Sets Row
+          _buildStatTile(
+            icon: Icons.format_list_numbered,
+            iconColor: AppTheme.successGreen,
+            title: 'Sets',
+            mainValue: '${stats['setsWon']} Won',
+            details: [
+              _StatDetail('${stats['setsLost']} Lost', AppTheme.textSecondary),
+            ],
+          ),
+
+          const Divider(height: 1, color: AppTheme.borderGray),
+
+          // Games Row
+          _buildStatTile(
+            icon: Icons.sports_score,
+            iconColor: AppTheme.warningAmber,
+            title: 'Games',
+            mainValue: '${stats['gamesWon']} Won',
+            details: [
+              _StatDetail('${stats['gamesLost']} Lost', AppTheme.textSecondary),
+              _StatDetail(
+                '${stats['goalDifference'] >= 0 ? '+' : ''}${stats['goalDifference']} GD',
+                stats['goalDifference'] >= 0
+                    ? AppTheme.winnerColor
+                    : AppTheme.loserColor,
               ),
-          ],
-        ),
+            ],
+          ),
+
+          const Divider(height: 1, color: AppTheme.borderGray),
+
+          // Win Rate Row with progress bar
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.trending_up,
+                      color: AppTheme.primaryTeal,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Win Rate',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$winRate%',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryTeal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: winRate / 100,
+                    minHeight: 8,
+                    backgroundColor: AppTheme.withOpacity(
+                      AppTheme.textSecondary,
+                      0.2,
+                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      winRate >= 50
+                          ? AppTheme.successGreen
+                          : AppTheme.warningAmber,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Points Row
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppTheme.withOpacity(AppTheme.successGreen, 0.1),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(12),
+                bottomRight: Radius.circular(12),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.star, color: AppTheme.successGreen, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  '${stats['points']} Points',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.successGreen,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatBox(String label, String value, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
+  /// Helper class for stat details
+  Widget _buildStatTile({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String mainValue,
+    required List<_StatDetail> details,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
         children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+          Icon(icon, color: iconColor, size: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  mainValue,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...details.map(
+            (d) => Padding(
+              padding: const EdgeInsets.only(left: 12),
               child: Text(
-                value,
+                d.text,
                 style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: d.color,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildStatRow(String label, String value, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: color ?? AppTheme.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Build match history
+  /// Build all matches section (includes past and upcoming)
   Widget _buildMatchHistory(List<TeamMatch> matches) {
     if (matches.isEmpty) {
       return const SizedBox.shrink();
@@ -277,13 +390,23 @@ class TeamDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Match History',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
-              ),
+            Row(
+              children: [
+                const Icon(
+                  Icons.history,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'All Matches',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             ...sortedMatches.map((match) => _buildMatchHistoryItem(match)),
@@ -1065,4 +1188,12 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
       ),
     );
   }
+}
+
+/// Helper class for stat details display
+class _StatDetail {
+  final String text;
+  final Color color;
+
+  const _StatDetail(this.text, this.color);
 }

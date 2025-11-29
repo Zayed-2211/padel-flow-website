@@ -1,11 +1,134 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'main.dart';
 import 'app_theme.dart';
 import 'live_tournament_screen.dart';
+import 'widgets/empty_state.dart';
 import 'tournament_screen.dart';
+import 'services/team_tournament_storage.dart';
+import 'models/team_tournament_models.dart';
+import 'screens/team_tournament_screen.dart';
+import 'screens/live_team_tournament_screen.dart';
+
+// Unified tournament wrapper to handle both mixer and team tournaments
+class UnifiedTournament {
+  final String type; // 'mixer' or 'team'
+  final dynamic tournament; // TournamentState or TeamTournamentState
+  final dynamic id; // int or String depending on type
+  final DateTime? createdAt;
+  final String? gameCode;
+  final String? userRole;
+  final bool isFinished;
+  final String displayName;
+  final int playerCount;
+  final int totalMatches;
+  final int completedMatches;
+  final String? winnerName; // Winner team/player name for completed tournaments
+  final DateTime? completedAt; // When tournament was completed
+
+  UnifiedTournament({
+    required this.type,
+    required this.tournament,
+    this.id,
+    this.createdAt,
+    this.gameCode,
+    this.userRole,
+    required this.isFinished,
+    required this.displayName,
+    required this.playerCount,
+    required this.totalMatches,
+    required this.completedMatches,
+    this.winnerName,
+    this.completedAt,
+  });
+
+  factory UnifiedTournament.fromMixer(TournamentState mixer) {
+    final completedMatches =
+        mixer.schedule
+            .where((m) => m.status == 'done' || m.status == 'skipped')
+            .length;
+
+    return UnifiedTournament(
+      type: 'mixer',
+      tournament: mixer,
+      id: mixer.id,
+      createdAt:
+          mixer.id != null
+              ? DateTime.fromMillisecondsSinceEpoch(mixer.id!)
+              : null,
+      gameCode: mixer.gameCode,
+      userRole: mixer.userRole,
+      isFinished: mixer.isFinished,
+      displayName: 'Mixer Tournament',
+      playerCount: mixer.players.length,
+      totalMatches: mixer.schedule.length,
+      completedMatches: completedMatches,
+    );
+  }
+
+  factory UnifiedTournament.fromTeam(TeamTournamentState team) {
+    // Count total and completed matches
+    int totalMatches = 0;
+    int completedMatches = 0;
+
+    // Count from rounds (round robin)
+    for (var round in team.rounds ?? <Round>[]) {
+      totalMatches = totalMatches + round.matches.length;
+      completedMatches =
+          completedMatches +
+          round.matches.where((m) => m.status == MatchStatus.completed).length;
+    }
+
+    // Count from stages (knockout)
+    for (var stage in team.stages ?? <Stage>[]) {
+      totalMatches = totalMatches + stage.matches.length;
+      completedMatches =
+          completedMatches +
+          stage.matches.where((m) => m.status == MatchStatus.completed).length;
+    }
+
+    // Count from groups (group stage)
+    for (var group in team.groups ?? <Group>[]) {
+      for (var round in group.rounds) {
+        totalMatches = totalMatches + round.matches.length;
+        completedMatches =
+            completedMatches +
+            round.matches
+                .where((m) => m.status == MatchStatus.completed)
+                .length;
+      }
+    }
+
+    // Use tournamentStatus enum for completion check
+    final isFinished = team.tournamentStatus.isCompleted;
+
+    // Get winner name if tournament is completed
+    String? winnerName;
+    if (isFinished && team.winner != null) {
+      winnerName = team.winner!.teamName;
+    }
+
+    return UnifiedTournament(
+      type: 'team',
+      tournament: team,
+      id: team.tournamentId,
+      createdAt: team.createdAt,
+      gameCode: team.tournamentCode,
+      userRole: team.userRole,
+      isFinished: isFinished,
+      displayName: team.tournamentName,
+      playerCount: team.teams.length * 2, // 2 players per team
+      totalMatches: totalMatches,
+      completedMatches: completedMatches,
+      winnerName: winnerName,
+      completedAt: team.completedAt,
+    );
+  }
+}
 
 class ContinueTournamentScreen extends StatefulWidget {
   const ContinueTournamentScreen({super.key});
@@ -16,12 +139,13 @@ class ContinueTournamentScreen extends StatefulWidget {
 }
 
 class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
-  List<TournamentState> allTournaments = [];
-  List<TournamentState> filteredTournaments = [];
-  Set<int> favoriteTournamentIds = {};
+  List<UnifiedTournament> allTournaments = [];
+  List<UnifiedTournament> filteredTournaments = [];
+  Set<dynamic> favoriteTournamentIds =
+      {}; // Changed to dynamic to support both int and String
   bool isLoading = true;
   String searchQuery = '';
-  String filterStatus = 'all'; // all, active, finished
+  String filterStatus = 'all'; // all, active, finished, mixer, team
 
   @override
   void initState() {
@@ -40,7 +164,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
           favoriteTournamentIds = Set<int>.from(favoritesList);
         });
       } catch (e) {
-        print('Error loading favorites: $e');
+        if (kDebugMode) print('Error loading favorites: $e');
       }
     }
   }
@@ -64,46 +188,146 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
   }
 
   Future<void> _loadAllTournaments() async {
+    final List<UnifiedTournament> tournaments = [];
     final prefs = await SharedPreferences.getInstance();
-    final List<TournamentState> tournaments = [];
 
-    // Load active tournament
-    final activeStr = prefs.getString('padelTournamentState');
-    if (activeStr != null) {
+    // Load mixer tournaments
+    // Load active mixer tournament
+    final activeStateStr = prefs.getString('padelTournamentState');
+    if (activeStateStr != null) {
       try {
-        final activeJson = jsonDecode(activeStr);
-        final activeTournament = TournamentState.fromJson(activeJson);
-        tournaments.add(activeTournament);
+        final activeTournament = TournamentState.fromJson(
+          jsonDecode(activeStateStr),
+        );
+
+        // Save active tournament to history if it has an ID (to preserve role)
+        if (activeTournament.id != null) {
+          final historyStr = prefs.getString('padelTournamentsHistory');
+          List<Map<String, dynamic>> history = [];
+          if (historyStr != null) {
+            final historyJson = jsonDecode(historyStr) as List;
+            history =
+                historyJson.map((h) => h as Map<String, dynamic>).toList();
+          }
+
+          // Check if this tournament already exists in history (by ID)
+          final existingIndex = history.indexWhere((h) {
+            try {
+              final t = TournamentState.fromJson(h);
+              return t.id == activeTournament.id;
+            } catch (e) {
+              return false;
+            }
+          });
+
+          if (existingIndex != -1) {
+            // Update existing entry (preserves role changes)
+            history[existingIndex] = activeTournament.toJson();
+            if (kDebugMode) {
+              print(
+                '✅ Updated active tournament in history with role: ${activeTournament.userRole}',
+              );
+            }
+          } else {
+            // Add new entry
+            history.add(activeTournament.toJson());
+            if (kDebugMode) {
+              print(
+                '✅ Added active tournament to history with role: ${activeTournament.userRole}',
+              );
+            }
+          }
+
+          await prefs.setString('padelTournamentsHistory', jsonEncode(history));
+        }
+
+        tournaments.add(UnifiedTournament.fromMixer(activeTournament));
       } catch (e) {
-        print('Error loading active tournament: $e');
+        if (kDebugMode) print('Error loading active mixer tournament: $e');
       }
     }
 
-    // Load history tournaments
+    // Load mixer history tournaments
     final historyStr = prefs.getString('padelTournamentsHistory');
     if (historyStr != null) {
       try {
         final historyJson = jsonDecode(historyStr) as List;
         for (var item in historyJson) {
           final tournament = TournamentState.fromJson(item);
-          tournaments.add(tournament);
+          tournaments.add(UnifiedTournament.fromMixer(tournament));
         }
       } catch (e) {
-        print('Error loading tournament history: $e');
+        if (kDebugMode) print('Error loading mixer tournament history: $e');
       }
     }
 
-    // Remove duplicates based on tournament ID
-    final Map<int, TournamentState> uniqueTournaments = {};
+    // Load team tournaments
+    try {
+      final teamStorage = TeamTournamentStorage();
+
+      // Load active team tournament
+      final activeTeam = await teamStorage.loadActiveTournament();
+      if (kDebugMode) {
+        print(
+          '🔍 Active team tournament: ${activeTeam != null ? activeTeam.tournamentName : "None"}',
+        );
+      }
+
+      if (activeTeam != null) {
+        // Save active team tournament to history (to ensure it appears in list)
+        await teamStorage.saveToHistory(activeTeam);
+        if (kDebugMode) {
+          print(
+            '✅ Saved active team tournament to history: ${activeTeam.tournamentName}',
+          );
+        }
+        tournaments.add(UnifiedTournament.fromTeam(activeTeam));
+      }
+
+      // Load team tournament history
+      final teamHistory = await teamStorage.loadHistory();
+      if (kDebugMode)
+        print('📋 Loaded ${teamHistory.length} team tournaments from history');
+
+      for (var team in teamHistory) {
+        if (kDebugMode)
+          print('  - ${team.tournamentName} (ID: ${team.tournamentId})');
+        tournaments.add(UnifiedTournament.fromTeam(team));
+      }
+    } catch (e) {
+      if (kDebugMode) print('❌ Error loading team tournaments: $e');
+    }
+
+    // Remove duplicates based on tournament ID and type
+    final Map<String, UnifiedTournament> uniqueTournaments = {};
+    int fallbackIndex = 0;
     for (var tournament in tournaments) {
+      String key;
       if (tournament.id != null) {
-        // Keep the most recent version (last one wins)
-        uniqueTournaments[tournament.id!] = tournament;
+        key = '${tournament.type}_${tournament.id}';
+      } else if (tournament.gameCode != null) {
+        // Use game code as fallback key for online tournaments without ID
+        key = '${tournament.type}_code_${tournament.gameCode}';
+      } else {
+        // Use display name + created date as fallback for offline tournaments
+        key =
+            '${tournament.type}_${tournament.displayName}_${tournament.createdAt?.millisecondsSinceEpoch ?? fallbackIndex++}';
       }
+      // Keep the most recent version (last one wins)
+      uniqueTournaments[key] = tournament;
     }
 
-    final List<TournamentState> deduplicatedTournaments =
+    final List<UnifiedTournament> deduplicatedTournaments =
         uniqueTournaments.values.toList();
+
+    if (kDebugMode) {
+      print(
+        '📊 Total tournaments after deduplication: ${deduplicatedTournaments.length}',
+      );
+      for (var t in deduplicatedTournaments) {
+        print('  - [${t.type}] ${t.displayName} (ID: ${t.id})');
+      }
+    }
 
     setState(() {
       allTournaments = deduplicatedTournaments;
@@ -114,20 +338,48 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
   }
 
   void _applyFilters() {
-    List<TournamentState> filtered = List.from(allTournaments);
+    List<UnifiedTournament> filtered = List.from(allTournaments);
 
     // Apply search filter
     if (searchQuery.isNotEmpty) {
       filtered =
-          filtered.where((tournament) {
+          filtered.where((unified) {
             final query = searchQuery.toLowerCase();
-            // Search in player names
-            final playerNames = tournament.players
-                .map((p) => p.name.toLowerCase())
-                .join(' ');
+
+            // Search in display name
+            if (unified.displayName.toLowerCase().contains(query)) {
+              return true;
+            }
+
             // Search in game code
-            final gameCode = tournament.gameCode?.toLowerCase() ?? '';
-            return playerNames.contains(query) || gameCode.contains(query);
+            final gameCode = unified.gameCode?.toLowerCase() ?? '';
+            if (gameCode.contains(query)) {
+              return true;
+            }
+
+            // For mixer tournaments, search in player names
+            if (unified.type == 'mixer') {
+              final tournament = unified.tournament as TournamentState;
+              final playerNames = tournament.players
+                  .map((p) => p.name.toLowerCase())
+                  .join(' ');
+              if (playerNames.contains(query)) {
+                return true;
+              }
+            }
+
+            // For team tournaments, search in team names
+            if (unified.type == 'team') {
+              final tournament = unified.tournament as TeamTournamentState;
+              final teamNames = tournament.teams
+                  .map((t) => t.teamName.toLowerCase())
+                  .join(' ');
+              if (teamNames.contains(query)) {
+                return true;
+              }
+            }
+
+            return false;
           }).toList();
     }
 
@@ -147,12 +399,16 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
       filtered = filtered.where((t) => t.gameCode != null).toList();
     } else if (filterStatus == 'offline') {
       filtered = filtered.where((t) => t.gameCode == null).toList();
+    } else if (filterStatus == 'mixer') {
+      filtered = filtered.where((t) => t.type == 'mixer').toList();
+    } else if (filterStatus == 'team') {
+      filtered = filtered.where((t) => t.type == 'team').toList();
     }
 
     // Sort by date (newest first)
     filtered.sort((a, b) {
-      final aDate = a.id ?? 0;
-      final bDate = b.id ?? 0;
+      final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
       return bDate.compareTo(aDate);
     });
 
@@ -187,35 +443,101 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
     }
   }
 
-  Future<void> _continueTournament(TournamentState tournament) async {
-    // Save this specific tournament as the active one
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'padelTournamentState',
-      jsonEncode(tournament.toJson()),
-    );
+  Future<void> _continueTournament(UnifiedTournament unifiedTournament) async {
+    if (unifiedTournament.type == 'mixer') {
+      // Handle mixer tournament
+      final tournament = unifiedTournament.tournament as TournamentState;
 
-    // If tournament has game code, navigate to LiveTournamentScreen (same as Join)
-    if (tournament.gameCode != null) {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder:
-                (context) => LiveTournamentScreen(
-                  gameCode: tournament.gameCode!,
-                  userRole: tournament.userRole, // Preserve the original role
-                ),
-          ),
-        );
+      // Save this specific tournament as the active one
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'padelTournamentState',
+        jsonEncode(tournament.toJson()),
+      );
+
+      // If tournament has game code, navigate to LiveTournamentScreen (same as Join)
+      if (tournament.gameCode != null) {
+        // 🔥 FIX: Look up user's role from userRoles map instead of using tournament.userRole
+        final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+        String? userRoleToPass;
+
+        if (currentUserId != null &&
+            tournament.userRoles.containsKey(currentUserId)) {
+          // User's role is in the map - use it!
+          userRoleToPass = tournament.userRoles[currentUserId];
+          if (kDebugMode) {
+            print(
+              '✅ Found user role in userRoles map: $userRoleToPass for user $currentUserId',
+            );
+          }
+        } else if (tournament.userRole != null) {
+          // Fallback to tournament.userRole (for backward compatibility)
+          userRoleToPass = tournament.userRole;
+          if (kDebugMode)
+            print('⚠️ Using fallback tournament.userRole: $userRoleToPass');
+        }
+
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) => LiveTournamentScreen(
+                    gameCode: tournament.gameCode!,
+                    userRole:
+                        userRoleToPass, // Pass the correct role from userRoles map
+                    isRejoining: true, // Indicate this is a rejoin from history
+                  ),
+            ),
+          );
+        }
+      } else {
+        // Offline tournament: Navigate to regular TournamentScreen
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const TournamentScreen()),
+          );
+        }
       }
     } else {
-      // Offline tournament: Navigate to regular TournamentScreen
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const TournamentScreen()),
-        );
+      // Handle team tournament
+      final tournament = unifiedTournament.tournament as TeamTournamentState;
+
+      // Save as active team tournament
+      await TeamTournamentStorage().saveActiveTournament(tournament);
+
+      if (tournament.tournamentCode != null) {
+        // Online team tournament
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) => LiveTeamTournamentScreen(
+                    tournamentCode: tournament.tournamentCode!,
+                    userRole: tournament.userRole ?? 'Viewer',
+                    isCreator: tournament.userRole == 'Admin',
+                    isRejoining: true, // Indicate this is a rejoin from history
+                  ),
+            ),
+          );
+        }
+      } else {
+        // Offline team tournament
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) => TeamTournamentScreen(
+                    tournament: tournament,
+                    isOffline: true,
+                    userRole: tournament.userRole ?? 'Admin',
+                  ),
+            ),
+          );
+        }
       }
     }
   }
@@ -326,6 +648,8 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                               _buildFilterChip('All', 'all'),
                               _buildFilterChip('Active', 'active'),
                               _buildFilterChip('Finished', 'finished'),
+                              _buildFilterChip('Mixer', 'mixer'),
+                              _buildFilterChip('Team', 'team'),
                               _buildFilterChip('Online', 'online'),
                               _buildFilterChip('Offline', 'offline'),
                               _buildFilterChip('Favorites', 'favorites'),
@@ -362,35 +686,19 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                               ),
                             )
                             : filteredTournaments.isEmpty
-                            ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.filter_list_off,
-                                    size: 64,
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                  const SizedBox(
-                                    height: AppTheme.spacingMedium,
-                                  ),
-                                  const Text(
-                                    'No tournaments match your filters.',
-                                    style: AppTheme.bodyTextSecondary,
-                                  ),
-                                  const SizedBox(height: AppTheme.spacingSmall),
-                                  TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        searchQuery = '';
-                                        filterStatus = 'all';
-                                      });
-                                      _applyFilters();
-                                    },
-                                    child: const Text('Clear Filters'),
-                                  ),
-                                ],
-                              ),
+                            ? EmptyState(
+                              icon: Icons.filter_list_off,
+                              title: 'No Matches Found',
+                              message:
+                                  'No tournaments match your current filters.',
+                              actionLabel: 'Clear Filters',
+                              onAction: () {
+                                setState(() {
+                                  searchQuery = '';
+                                  filterStatus = 'all';
+                                });
+                                _applyFilters();
+                              },
                             )
                             : ListView.builder(
                               padding: const EdgeInsets.all(
@@ -435,28 +743,23 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
     );
   }
 
-  Widget _buildTournamentCard(TournamentState tournament, bool isActive) {
+  Widget _buildTournamentCard(UnifiedTournament unified, bool isActive) {
     final isFavorite =
-        tournament.id != null && favoriteTournamentIds.contains(tournament.id!);
-    // Calculate tournament progress
-    final completedMatches =
-        tournament.schedule
-            .where((m) => m.status == 'done' || m.status == 'skipped')
-            .length;
-    final totalMatches = tournament.schedule.length;
+        unified.id != null && favoriteTournamentIds.contains(unified.id!);
+
+    // Use unified tournament data
+    final completedMatches = unified.completedMatches;
+    final totalMatches = unified.totalMatches;
     final progress =
         totalMatches > 0 ? (completedMatches / totalMatches * 100) : 0;
 
     // Format date
-    final date =
-        tournament.id != null
-            ? DateTime.fromMillisecondsSinceEpoch(tournament.id!)
-            : DateTime.now();
+    final date = unified.createdAt ?? DateTime.now();
     final formattedDate = DateFormat('MMM d, yyyy').format(date);
     final formattedTime = DateFormat('HH:mm').format(date);
 
     return GestureDetector(
-      onLongPress: () => _showTournamentOptions(tournament),
+      onLongPress: () => _showTournamentOptions(unified),
       child: Container(
         margin: const EdgeInsets.only(bottom: AppTheme.spacingMedium),
         decoration: AppTheme.cardDecoration(),
@@ -475,6 +778,31 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                       children: [
                         Row(
                           children: [
+                            // Type badge
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    unified.type == 'mixer'
+                                        ? AppTheme.primaryTeal
+                                        : AppTheme.infoBlue,
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.borderRadiusSmall,
+                                ),
+                              ),
+                              child: Text(
+                                unified.type == 'mixer' ? 'MIXER' : 'TEAM',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Flexible(
                               child: Text(
                                 formattedDate,
@@ -514,6 +842,52 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                             ),
                           ],
                         ),
+                        // Winner display for completed tournaments
+                        if (unified.isFinished &&
+                            unified.winnerName != null) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xFFFFD700).withOpacity(0.2),
+                                  const Color(0xFFFFD700).withOpacity(0.05),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.borderRadiusSmall,
+                              ),
+                              border: Border.all(
+                                color: const Color(0xFFFFD700).withOpacity(0.5),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  '🏆',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    unified.winnerName!,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFFD700),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 2),
                         Text(
                           formattedTime,
@@ -523,9 +897,9 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
-                        if (tournament.gameCode != null) ...[
+                        if (unified.gameCode != null) ...[
                           Text(
-                            'Code: ${tournament.gameCode}',
+                            'Code: ${unified.gameCode}',
                             style: AppTheme.bodyTextSecondary.copyWith(
                               color: AppTheme.primaryTeal,
                               fontWeight: FontWeight.bold,
@@ -536,7 +910,10 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                           Row(
                             children: [
                               Icon(
-                                tournament.allowEditsByJoiners == true
+                                unified.type == 'mixer' &&
+                                        (unified.tournament as TournamentState)
+                                                .allowEditsByJoiners ==
+                                            true
                                     ? Icons.edit
                                     : Icons.visibility,
                                 size: 12,
@@ -545,7 +922,11 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  tournament.allowEditsByJoiners == true
+                                  unified.type == 'mixer' &&
+                                          (unified.tournament
+                                                      as TournamentState)
+                                                  .allowEditsByJoiners ==
+                                              true
                                       ? 'Open Edit Access'
                                       : 'View Only',
                                   style: AppTheme.smallText.copyWith(
@@ -591,8 +972,8 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                       // Favorite button with minimal padding
                       GestureDetector(
                         onTap:
-                            tournament.id != null
-                                ? () => _toggleFavorite(tournament.id!)
+                            unified.id != null
+                                ? () => _toggleFavorite(unified.id!)
                                 : null,
                         child: Padding(
                           padding: const EdgeInsets.all(4),
@@ -619,11 +1000,13 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                           ),
                         ),
                         child: Text(
-                          '${tournament.players.length} Players',
+                          unified.type == 'mixer'
+                              ? '${unified.playerCount} Players'
+                              : '${unified.playerCount ~/ 2} Teams',
                           style: AppTheme.smallText.copyWith(fontSize: 11),
                         ),
                       ),
-                      if (tournament.userRole != null) ...[
+                      if (unified.userRole != null) ...[
                         const SizedBox(height: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -631,7 +1014,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: _getRoleColor(tournament.userRole!),
+                            color: _getRoleColor(unified.userRole!),
                             borderRadius: BorderRadius.circular(
                               AppTheme.borderRadiusSmall,
                             ),
@@ -640,13 +1023,13 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                _getRoleIcon(tournament.userRole!),
+                                _getRoleIcon(unified.userRole!),
                                 size: 10,
                                 color: Colors.white,
                               ),
                               const SizedBox(width: 3),
                               Text(
-                                tournament.userRole!,
+                                unified.userRole!,
                                 style: AppTheme.smallText.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -729,82 +1112,158 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                   ),
                   const SizedBox(height: AppTheme.spacingSmall),
                   ...(() {
-                    // Sort players by wins (descending)
-                    final sortedPlayers = List<Player>.from(tournament.players)
-                      ..sort((a, b) => b.wins.compareTo(a.wins));
-                    return sortedPlayers.take(3).toList().asMap().entries.map((
-                      entry,
-                    ) {
-                      final index = entry.key;
-                      final player = entry.value;
+                    if (unified.type == 'mixer') {
+                      // Show player rankings for mixer tournaments
+                      final tournament = unified.tournament as TournamentState;
+                      // Sort players by wins (descending)
+                      final sortedPlayers = List<Player>.from(
+                        tournament.players,
+                      )..sort((a, b) => b.wins.compareTo(a.wins));
+                      return sortedPlayers.take(3).toList().asMap().entries.map(
+                        (entry) {
+                          final index = entry.key;
+                          final player = entry.value;
 
-                      IconData? medalIcon;
-                      Color medalColor = Colors.grey;
+                          IconData? medalIcon;
+                          Color medalColor = Colors.grey;
 
-                      if (index == 0) {
-                        medalIcon = Icons.emoji_events;
-                        medalColor = const Color(0xFFFFD700); // Gold
-                      } else if (index == 1) {
-                        medalIcon = Icons.emoji_events;
-                        medalColor = const Color(0xFFC0C0C0); // Silver
-                      } else if (index == 2) {
-                        medalIcon = Icons.emoji_events;
-                        medalColor = const Color(0xFFCD7F32); // Bronze
-                      }
+                          if (index == 0) {
+                            medalIcon = Icons.emoji_events;
+                            medalColor = const Color(0xFFFFD700); // Gold
+                          } else if (index == 1) {
+                            medalIcon = Icons.emoji_events;
+                            medalColor = const Color(0xFFC0C0C0); // Silver
+                          } else if (index == 2) {
+                            medalIcon = Icons.emoji_events;
+                            medalColor = const Color(0xFFCD7F32); // Bronze
+                          }
 
-                      return Container(
-                        margin: const EdgeInsets.only(
-                          bottom: AppTheme.spacingXSmall,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.spacingSmall,
-                          vertical: AppTheme.spacingXSmall,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.cardDark,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.borderRadiusSmall,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            if (medalIcon != null)
-                              Icon(medalIcon, color: medalColor, size: 16)
-                            else
-                              SizedBox(
-                                width: 18,
-                                child: Text(
-                                  '${index + 1}.',
+                          return Container(
+                            margin: const EdgeInsets.only(
+                              bottom: AppTheme.spacingXSmall,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppTheme.spacingSmall,
+                              vertical: AppTheme.spacingXSmall,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.cardDark,
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.borderRadiusSmall,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                if (medalIcon != null)
+                                  Icon(medalIcon, color: medalColor, size: 16)
+                                else
+                                  SizedBox(
+                                    width: 18,
+                                    child: Text(
+                                      '${index + 1}.',
+                                      style: AppTheme.smallText.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    player.name,
+                                    style: AppTheme.smallText.copyWith(
+                                      fontSize: 11,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${player.wins} wins',
                                   style: AppTheme.smallText.copyWith(
+                                    color: AppTheme.primaryTeal,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                   ),
                                 ),
-                              ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                player.name,
-                                style: AppTheme.smallText.copyWith(
-                                  fontSize: 11,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${player.wins} wins',
-                              style: AppTheme.smallText.copyWith(
-                                color: AppTheme.primaryTeal,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       );
-                    });
+                    } else {
+                      // Show team names for team tournaments
+                      final tournament =
+                          unified.tournament as TeamTournamentState;
+                      return tournament.teams
+                          .take(3)
+                          .toList()
+                          .asMap()
+                          .entries
+                          .map((entry) {
+                            final index = entry.key;
+                            final team = entry.value;
+
+                            IconData? medalIcon;
+                            Color medalColor = Colors.grey;
+
+                            if (index == 0) {
+                              medalIcon = Icons.emoji_events;
+                              medalColor = const Color(0xFFFFD700); // Gold
+                            } else if (index == 1) {
+                              medalIcon = Icons.emoji_events;
+                              medalColor = const Color(0xFFC0C0C0); // Silver
+                            } else if (index == 2) {
+                              medalIcon = Icons.emoji_events;
+                              medalColor = const Color(0xFFCD7F32); // Bronze
+                            }
+
+                            return Container(
+                              margin: const EdgeInsets.only(
+                                bottom: AppTheme.spacingXSmall,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppTheme.spacingSmall,
+                                vertical: AppTheme.spacingXSmall,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.cardDark,
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.borderRadiusSmall,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  if (medalIcon != null)
+                                    Icon(medalIcon, color: medalColor, size: 16)
+                                  else
+                                    SizedBox(
+                                      width: 18,
+                                      child: Text(
+                                        '${index + 1}.',
+                                        style: AppTheme.smallText.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      team.teamName,
+                                      style: AppTheme.smallText.copyWith(
+                                        fontSize: 11,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          });
+                    }
                   })().toList(),
                 ],
               ),
@@ -818,7 +1277,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () => _continueTournament(tournament),
+                  onPressed: () => _continueTournament(unified),
                   style: AppTheme.primaryButton(),
                   icon: const Icon(Icons.play_arrow),
                   label: Text(
@@ -835,7 +1294,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
     );
   }
 
-  Future<void> _showTournamentOptions(TournamentState tournament) async {
+  Future<void> _showTournamentOptions(UnifiedTournament unified) async {
     final result = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppTheme.surfaceDark,
@@ -867,13 +1326,13 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                 ),
                 ListTile(
                   leading: Icon(
-                    favoriteTournamentIds.contains(tournament.id)
+                    favoriteTournamentIds.contains(unified.id)
                         ? Icons.star
                         : Icons.star_border,
                     color: Colors.amber,
                   ),
                   title: Text(
-                    favoriteTournamentIds.contains(tournament.id)
+                    favoriteTournamentIds.contains(unified.id)
                         ? 'Remove from Favorites'
                         : 'Add to Favorites',
                   ),
@@ -894,15 +1353,15 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
     );
 
     if (result == 'continue') {
-      await _continueTournament(tournament);
-    } else if (result == 'favorite' && tournament.id != null) {
-      await _toggleFavorite(tournament.id!);
+      await _continueTournament(unified);
+    } else if (result == 'favorite' && unified.id != null) {
+      await _toggleFavorite(unified.id!);
     } else if (result == 'delete') {
-      await _deleteSingleTournament(tournament);
+      await _deleteSingleTournament(unified);
     }
   }
 
-  Future<void> _deleteSingleTournament(TournamentState tournament) async {
+  Future<void> _deleteSingleTournament(UnifiedTournament unified) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -934,48 +1393,66 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
 
     final prefs = await SharedPreferences.getInstance();
 
-    // Check if it's the active tournament
-    final activeStr = prefs.getString('padelTournamentState');
-    if (activeStr != null) {
-      try {
-        final activeJson = jsonDecode(activeStr);
-        final activeTournament = TournamentState.fromJson(activeJson);
-        if (activeTournament.id == tournament.id) {
-          await prefs.remove('padelTournamentState');
-        }
-      } catch (e) {
-        print('Error checking active tournament: $e');
-      }
-    }
+    if (unified.type == 'mixer') {
+      // Delete mixer tournament
+      final tournament = unified.tournament as TournamentState;
 
-    // Remove from history
-    final historyStr = prefs.getString('padelTournamentsHistory');
-    if (historyStr != null) {
-      try {
-        final historyJson = jsonDecode(historyStr) as List;
-        final updatedHistory =
-            historyJson.where((item) {
-              final t = TournamentState.fromJson(item);
-              return t.id != tournament.id;
-            }).toList();
-
-        if (updatedHistory.isEmpty) {
-          await prefs.remove('padelTournamentsHistory');
-        } else {
-          await prefs.setString(
-            'padelTournamentsHistory',
-            jsonEncode(updatedHistory),
-          );
+      // Check if it's the active tournament
+      final activeStr = prefs.getString('padelTournamentState');
+      if (activeStr != null) {
+        try {
+          final activeJson = jsonDecode(activeStr);
+          final activeTournament = TournamentState.fromJson(activeJson);
+          if (activeTournament.id == tournament.id) {
+            await prefs.remove('padelTournamentState');
+          }
+        } catch (e) {
+          if (kDebugMode) print('Error checking active tournament: $e');
         }
-      } catch (e) {
-        print('Error deleting tournament: $e');
       }
+
+      // Remove from history
+      final historyStr = prefs.getString('padelTournamentsHistory');
+      if (historyStr != null) {
+        try {
+          final historyJson = jsonDecode(historyStr) as List;
+          final updatedHistory =
+              historyJson.where((item) {
+                final t = TournamentState.fromJson(item);
+                return t.id != tournament.id;
+              }).toList();
+
+          if (updatedHistory.isEmpty) {
+            await prefs.remove('padelTournamentsHistory');
+          } else {
+            await prefs.setString(
+              'padelTournamentsHistory',
+              jsonEncode(updatedHistory),
+            );
+          }
+        } catch (e) {
+          if (kDebugMode) print('Error removing from history: $e');
+        }
+      }
+    } else {
+      // Delete team tournament
+      final tournament = unified.tournament as TeamTournamentState;
+      final teamStorage = TeamTournamentStorage();
+
+      // Check if it's the active tournament
+      final activeTournament = await teamStorage.loadActiveTournament();
+      if (activeTournament != null &&
+          activeTournament.tournamentId == tournament.tournamentId) {
+        await teamStorage.clearActiveTournament();
+      }
+
+      // Remove from history
+      await teamStorage.deleteFromHistory(tournament.tournamentId!);
     }
 
     // Remove from favorites
-    if (tournament.id != null &&
-        favoriteTournamentIds.contains(tournament.id!)) {
-      favoriteTournamentIds.remove(tournament.id!);
+    if (unified.id != null) {
+      favoriteTournamentIds.remove(unified.id!);
       await prefs.setString(
         'favoriteTournaments',
         jsonEncode(favoriteTournamentIds.toList()),
@@ -998,8 +1475,8 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
 
 // Advanced Delete Filter Dialog
 class _DeleteFilterDialog extends StatefulWidget {
-  final List<TournamentState> allTournaments;
-  final Set<int> favoriteTournamentIds;
+  final List<UnifiedTournament> allTournaments;
+  final Set<dynamic> favoriteTournamentIds;
   final VoidCallback onDelete;
 
   const _DeleteFilterDialog({
@@ -1321,7 +1798,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
           ),
     );
 
-    if (confirm1 != true) return;
+    if (confirm1 != true || !context.mounted) return;
 
     // Second confirmation
     final confirm2 = await showDialog<bool>(
@@ -1355,7 +1832,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
           ),
     );
 
-    if (confirm2 != true) return;
+    if (confirm2 != true || !context.mounted) return;
 
     // Perform deletion
     await _performDeletion(context, toDelete);
@@ -1405,7 +1882,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
             await prefs.remove('padelTournamentState');
           }
         } catch (e) {
-          print('Error checking active tournament: $e');
+          if (kDebugMode) print('Error checking active tournament: $e');
         }
       }
 
@@ -1423,7 +1900,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
 
       widget.onDelete();
     } catch (e) {
-      print('Error deleting tournaments: $e');
+      if (kDebugMode) print('Error deleting tournaments: $e');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

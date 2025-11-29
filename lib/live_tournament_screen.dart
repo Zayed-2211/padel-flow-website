@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'main.dart';
@@ -12,12 +14,15 @@ import 'player_stats_screen.dart';
 /// Live tournament screen with real-time updates from Firestore
 class LiveTournamentScreen extends StatefulWidget {
   final String gameCode;
-  final String? userRole; // 'Viewer', 'Editor', or null (will be determined from Firebase)
+  final String?
+  userRole; // 'Viewer', 'Editor', or null (will be determined from Firebase)
+  final bool isRejoining; // Flag to indicate rejoining from history
 
   const LiveTournamentScreen({
     super.key,
     required this.gameCode,
     this.userRole,
+    this.isRejoining = false, // Default to false for backward compatibility
   });
 
   @override
@@ -25,18 +30,26 @@ class LiveTournamentScreen extends StatefulWidget {
 }
 
 class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
-  final TournamentFirebaseService _tournamentService = TournamentFirebaseService();
-  
+  final TournamentFirebaseService _tournamentService =
+      TournamentFirebaseService();
+
   TournamentState? state;
   bool isLoading = true;
   String? errorMessage;
-  
+  String? _preservedUserRole; // Store the role to preserve when rejoining
+
   // Creator ID for determining admin status
   String? creatorId;
 
   @override
   void initState() {
     super.initState();
+    // Preserve the role if rejoining from history
+    if (widget.isRejoining && widget.userRole != null) {
+      _preservedUserRole = widget.userRole;
+      if (kDebugMode)
+        print('🔐 Preserving user role when rejoining: $_preservedUserRole');
+    }
     // Real-time listener will be set up in build method
   }
 
@@ -53,7 +66,11 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 64, color: AppTheme.errorRed),
+                  const Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: AppTheme.errorRed,
+                  ),
                   const SizedBox(height: AppTheme.spacingMedium),
                   Text('Error: ${snapshot.error}'),
                 ],
@@ -75,7 +92,11 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.search_off, size: 64, color: AppTheme.textSecondary),
+                  Icon(
+                    Icons.search_off,
+                    size: 64,
+                    color: AppTheme.textSecondary,
+                  ),
                   SizedBox(height: AppTheme.spacingMedium),
                   Text('Tournament not found'),
                 ],
@@ -87,7 +108,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         // Parse tournament data
         final doc = snapshot.data!;
         final data = doc.data()!;
-        
+
         creatorId = data['creatorId'] as String?;
 
         // Parse tournament state
@@ -104,11 +125,41 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
           );
         }
 
-        // Use the userRole parameter passed from unified_join_tournament_screen
-        // If userRole is 'Editor' or 'Admin', redirect to regular TournamentScreen
-        // If userRole is 'Viewer', show view-only version
-        final userRole = widget.userRole ?? 'Viewer';
-        
+        // Determine user role
+        // Priority: 1) userRoles map (persistent), 2) preserved role (from history), 3) provided role, 4) default to Viewer
+        String userRole;
+        final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
+        // First, check if user's role is stored in the tournament's userRoles map
+        if (currentUserId != null &&
+            state!.userRoles.containsKey(currentUserId)) {
+          userRole = state!.userRoles[currentUserId]!;
+          if (kDebugMode) {
+            print(
+              '✅ Using role from userRoles map: $userRole for user $currentUserId',
+            );
+          }
+        } else if (_preservedUserRole != null) {
+          userRole = _preservedUserRole!;
+          if (kDebugMode) print('✅ Using preserved role: $userRole');
+          // Store this role in userRoles map for future rejoins
+          if (currentUserId != null) {
+            state!.userRoles = {...state!.userRoles, currentUserId: userRole};
+            if (kDebugMode)
+              print('💾 Stored role in userRoles map for user $currentUserId');
+          }
+        } else if (widget.userRole != null) {
+          userRole = widget.userRole!;
+          // Store this role in userRoles map
+          if (currentUserId != null) {
+            state!.userRoles = {...state!.userRoles, currentUserId: userRole};
+            if (kDebugMode)
+              print('💾 Stored role in userRoles map for user $currentUserId');
+          }
+        } else {
+          userRole = 'Viewer';
+        }
+
         if (userRole == 'Editor' || userRole == 'Admin') {
           return _buildEditableRedirect(userRole);
         }
@@ -130,7 +181,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        
+
         // Use TournamentScreen for full editing experience
         return TournamentScreen(key: ValueKey(widget.gameCode));
       },
@@ -139,29 +190,34 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
 
   Future<void> _saveToLocal(String userRole) async {
     if (state == null) return;
-    
+
     try {
       // Use the provided userRole
       state!.userRole = userRole;
-      
+
       final prefs = await SharedPreferences.getInstance();
-      
+
       // Save existing active tournament to history before replacing it
       final existingStateStr = prefs.getString('padelTournamentState');
       if (existingStateStr != null) {
         try {
-          print('📦 Found existing tournament, saving to history before joining new one...');
+          if (kDebugMode) {
+            print(
+              '📦 Found existing tournament, saving to history before joining new one...',
+            );
+          }
           final existingJson = jsonDecode(existingStateStr);
           final existingTournament = TournamentState.fromJson(existingJson);
-          
+
           // Load existing history
           final historyStr = prefs.getString('padelTournamentsHistory');
           List<Map<String, dynamic>> history = [];
           if (historyStr != null) {
             final historyJson = jsonDecode(historyStr) as List;
-            history = historyJson.map((h) => h as Map<String, dynamic>).toList();
+            history =
+                historyJson.map((h) => h as Map<String, dynamic>).toList();
           }
-          
+
           // Add existing tournament to history (avoid duplicates by ID)
           final existingId = existingTournament.id;
           if (existingId != null) {
@@ -175,35 +231,52 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
               }
             });
           }
-          
+
           // Add to history
           history.add(existingTournament.toJson());
           await prefs.setString('padelTournamentsHistory', jsonEncode(history));
-          print('✅ Existing tournament saved to history');
+          if (kDebugMode) print('✅ Existing tournament saved to history');
         } catch (e) {
-          print('⚠️ Error saving existing tournament to history: $e');
+          if (kDebugMode)
+            print('⚠️ Error saving existing tournament to history: $e');
         }
       }
-      
+
       // Save new joined tournament as active
-      await prefs.setString('padelTournamentState', jsonEncode(state!.toJson()));
+      await prefs.setString(
+        'padelTournamentState',
+        jsonEncode(state!.toJson()),
+      );
+
+      // Sync userRoles map to Firebase to ensure persistence across devices
+      if (state!.gameCode != null) {
+        try {
+          await _tournamentService.updateTournament(
+            gameCode: state!.gameCode!,
+            tournamentData: state!,
+          );
+          if (kDebugMode) print('✅ Synced userRoles to Firebase');
+        } catch (e) {
+          if (kDebugMode) print('⚠️ Failed to sync userRoles to Firebase: $e');
+        }
+      }
     } catch (e) {
-      print('Error saving to local: $e');
+      if (kDebugMode) print('Error saving to local: $e');
     }
   }
 
   Future<void> _saveToHistory() async {
     if (state == null) return;
-    
+
     try {
       final prefs = await SharedPreferences.getInstance();
-      
+
       // Use the userRole from widget parameter (already set in state)
       // If not set, default to 'Viewer' since this is the view-only screen
       if (state!.userRole == null) {
         state!.userRole = widget.userRole ?? 'Viewer';
       }
-      
+
       // Load existing history
       final historyStr = prefs.getString('padelTournamentsHistory');
       List<Map<String, dynamic>> history = [];
@@ -211,10 +284,12 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         final historyJson = jsonDecode(historyStr) as List;
         history = historyJson.map((h) => h as Map<String, dynamic>).toList();
       }
-      
+
       // Check if this tournament already exists in history (by gameCode)
-      final existingIndex = history.indexWhere((h) => h['gameCode'] == state!.gameCode);
-      
+      final existingIndex = history.indexWhere(
+        (h) => h['gameCode'] == state!.gameCode,
+      );
+
       if (existingIndex != -1) {
         // Update existing entry
         history[existingIndex] = state!.toJson();
@@ -222,11 +297,15 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         // Add new entry
         history.add(state!.toJson());
       }
-      
+
       await prefs.setString('padelTournamentsHistory', jsonEncode(history));
-      print('✅ Saved joined tournament to history with role: ${state!.userRole}');
+      if (kDebugMode) {
+        print(
+          '✅ Saved joined tournament to history with role: ${state!.userRole}',
+        );
+      }
     } catch (e) {
-      print('Error saving to history: $e');
+      if (kDebugMode) print('Error saving to history: $e');
     }
   }
 
@@ -240,229 +319,232 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
   void _showGameCodeDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.cardDark,
-        title: const Row(
-          children: [
-            Icon(Icons.share, color: AppTheme.primaryTeal),
-            SizedBox(width: 8),
-            Text('Share Tournament', style: AppTheme.titleText),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Share this code with other players to let them join:',
-              style: AppTheme.bodyText,
-              textAlign: TextAlign.center,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: const Row(
+              children: [
+                Icon(Icons.share, color: AppTheme.primaryTeal),
+                SizedBox(width: 8),
+                Text('Share Tournament', style: AppTheme.titleText),
+              ],
             ),
-            const SizedBox(height: AppTheme.spacingLarge),
-            Container(
-              padding: const EdgeInsets.all(AppTheme.spacingLarge),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceDark,
-                borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-                border: Border.all(
-                  color: AppTheme.primaryTeal,
-                  width: 2,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Share this code with other players to let them join:',
+                  style: AppTheme.bodyText,
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              child: Text(
-                widget.gameCode,
-                style: AppTheme.heroText.copyWith(
-                  color: AppTheme.primaryTeal,
-                  letterSpacing: 8,
-                  fontSize: 32,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppTheme.spacingLarge),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: widget.gameCode));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Game code ${widget.gameCode} copied!'),
-                      backgroundColor: AppTheme.successGreen,
-                      duration: const Duration(seconds: 2),
+                const SizedBox(height: AppTheme.spacingLarge),
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingLarge),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceDark,
+                    borderRadius: BorderRadius.circular(
+                      AppTheme.borderRadiusMedium,
                     ),
-                  );
-                  Navigator.pop(context);
-                },
-                icon: const Icon(Icons.copy),
-                label: const Text('Copy Code'),
-                style: AppTheme.primaryButton(),
-              ),
+                    border: Border.all(color: AppTheme.primaryTeal, width: 2),
+                  ),
+                  child: Text(
+                    widget.gameCode,
+                    style: AppTheme.heroText.copyWith(
+                      color: AppTheme.primaryTeal,
+                      letterSpacing: 8,
+                      fontSize: 32,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingLarge),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: widget.gameCode));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Game code ${widget.gameCode} copied!'),
+                          backgroundColor: AppTheme.successGreen,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: const Text('Copy Code'),
+                    style: AppTheme.primaryButton(),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
   void _showRankings() {
     if (state == null) return;
-    
+
     // Calculate wins for each player
     _updatePlayerWins();
-    
+
     final sortedPlayers = List<Player>.from(state!.players)
       ..sort((a, b) => b.wins.compareTo(a.wins));
-    
+
     // Get serving counts dynamically
     final servingCounts = _calculateServingCounts();
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        ),
-        title: const Text(
-          'Player Rankings',
-          style: AppTheme.titleText,
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: sortedPlayers.length,
-            itemBuilder: (context, index) {
-              final player = sortedPlayers[index];
-              return InkWell(
-                onTap: () {
-                  Navigator.pop(context); // Close rankings dialog
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => PlayerStatsScreen(
-                        playerName: player.name,
-                        allMatches: state!.schedule,
-                        allPlayers: state!.players,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.surfaceDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+            ),
+            title: const Text('Player Rankings', style: AppTheme.titleText),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: sortedPlayers.length,
+                itemBuilder: (context, index) {
+                  final player = sortedPlayers[index];
+                  return InkWell(
+                    onTap: () {
+                      Navigator.pop(context); // Close rankings dialog
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) => PlayerStatsScreen(
+                                playerName: player.name,
+                                allMatches: state!.schedule,
+                                allPlayers: state!.players,
+                              ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(
+                        bottom: AppTheme.spacingSmall,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spacingMedium,
+                        vertical: AppTheme.spacingSmall,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardDark,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.borderRadiusSmall,
+                        ),
+                        border: Border.all(
+                          color: AppTheme.primaryTeal.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${index + 1}. ${player.name}',
+                                  style: AppTheme.bodyText.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: AppTheme.spacingXSmall),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${player.wins}',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.successGreen,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      ' | ',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${player.losses}',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.errorRed,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      ' (Serving: ',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${servingCounts[player.name] ?? 0}',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.warningAmber,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      ')',
+                                      style: AppTheme.smallText.copyWith(
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 16,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ],
                       ),
                     ),
                   );
                 },
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spacingMedium,
-                    vertical: AppTheme.spacingSmall,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
-                    borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                    border: Border.all(
-                      color: AppTheme.primaryTeal.withOpacity(0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${index + 1}. ${player.name}',
-                              style: AppTheme.bodyText.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: AppTheme.spacingXSmall),
-                            Row(
-                              children: [
-                                Text(
-                                  '${player.wins}',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.successGreen,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ' | ',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                                Text(
-                                  '${player.losses}',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.errorRed,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ' (Serving: ',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                                Text(
-                                  '${servingCounts[player.name] ?? 0}',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.warningAmber,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ')',
-                                  style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward_ios,
-                        size: 16,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+              ),
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: AppTheme.primaryButton(),
+                child: const Text('Close'),
+              ),
+            ],
           ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: AppTheme.primaryButton(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
     );
   }
 
   void _updatePlayerWins() {
     if (state == null) return;
-    
+
     // Reset wins and losses
     for (var player in state!.players) {
       player.wins = 0;
       player.losses = 0;
     }
-    
+
     // Calculate wins and losses from completed matches
     for (var match in state!.schedule) {
       if (match.status == 'done' && match.winner != null) {
         final winningTeam = match.winner == 1 ? match.team1 : match.team2;
         final losingTeam = match.winner == 1 ? match.team2 : match.team1;
-        
+
         for (var playerName in winningTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.wins++;
         }
-        
+
         for (var playerName in losingTeam) {
           final player = state!.players.firstWhere((p) => p.name == playerName);
           player.losses++;
@@ -473,21 +555,23 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
 
   Map<String, int> _calculateServingCounts() {
     final Map<String, int> servingCounts = {};
-    
+
     if (state == null) return servingCounts;
-    
+
     // Initialize all players with 0
     for (var player in state!.players) {
       servingCounts[player.name] = 0;
     }
-    
+
     // Count serves from all completed matches with cycling
     for (var match in state!.schedule) {
-      if (match.status == 'done' && match.servingOrder != null && match.servingOrder!.isNotEmpty) {
+      if (match.status == 'done' &&
+          match.servingOrder != null &&
+          match.servingOrder!.isNotEmpty) {
         // Add serves based on games played (with cycling for games > 4)
         final orderLength = match.servingOrder!.length;
         final gamesCount = match.gamesCount;
-        
+
         for (var i = 0; i < gamesCount; i++) {
           // Use modulo to cycle through serving order
           final playerName = match.servingOrder![i % orderLength];
@@ -495,7 +579,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         }
       }
     }
-    
+
     return servingCounts;
   }
 
@@ -559,9 +643,13 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        border: borderColor != null 
-            ? Border.all(color: borderColor, width: AppTheme.borderWidthMedium)
-            : null,
+        border:
+            borderColor != null
+                ? Border.all(
+                  color: borderColor,
+                  width: AppTheme.borderWidthMedium,
+                )
+                : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -608,13 +696,16 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                     padding: const EdgeInsets.all(AppTheme.spacingSmall),
                     decoration: BoxDecoration(
                       color: AppTheme.team1Bg.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                      border: match.status == 'done' && match.winner == 1
-                          ? Border.all(
-                              color: AppTheme.successGreen,
-                              width: 3,
-                            )
-                          : null,
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.borderRadiusSmall,
+                      ),
+                      border:
+                          match.status == 'done' && match.winner == 1
+                              ? Border.all(
+                                color: AppTheme.successGreen,
+                                width: 3,
+                              )
+                              : null,
                     ),
                     child: Column(
                       children: [
@@ -642,7 +733,9 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingSmall),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spacingSmall,
+                  ),
                   child: Text(
                     'VS',
                     style: AppTheme.bodyText.copyWith(
@@ -656,13 +749,16 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                     padding: const EdgeInsets.all(AppTheme.spacingSmall),
                     decoration: BoxDecoration(
                       color: AppTheme.team2Bg.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                      border: match.status == 'done' && match.winner == 2
-                          ? Border.all(
-                              color: AppTheme.successGreen,
-                              width: 3,
-                            )
-                          : null,
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.borderRadiusSmall,
+                      ),
+                      border:
+                          match.status == 'done' && match.winner == 2
+                              ? Border.all(
+                                color: AppTheme.successGreen,
+                                width: 3,
+                              )
+                              : null,
                     ),
                     child: Column(
                       children: [
@@ -733,12 +829,18 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.textSecondary.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                    borderRadius: BorderRadius.circular(
+                      AppTheme.borderRadiusSmall,
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.visibility, size: 16, color: AppTheme.textSecondary),
+                      Icon(
+                        Icons.visibility,
+                        size: 16,
+                        color: AppTheme.textSecondary,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'View Only - Updates automatically',

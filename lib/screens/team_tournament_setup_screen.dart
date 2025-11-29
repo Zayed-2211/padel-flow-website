@@ -91,32 +91,94 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     });
   }
 
+  /// Handle back button press
+  Future<bool> _onWillPop() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: AppTheme.warningAmber),
+                const SizedBox(width: 12),
+                const Text(
+                  'Discard Changes?',
+                  style: TextStyle(color: AppTheme.textPrimary),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Are you sure you want to go back? All your tournament setup will be lost.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text(
+                  'Keep Editing',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.errorRed,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text(
+                  'Discard',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+    );
+    return result ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
-      appBar: AppBar(
-        title: const Text('Create Team Tournament'),
-        backgroundColor: AppTheme.surfaceDark,
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(AppTheme.spacingMedium),
-          children: [
-            _buildBasicInformationSection(),
-            const SizedBox(height: AppTheme.spacingLarge),
-            _buildTournamentFormatSection(),
-            const SizedBox(height: AppTheme.spacingLarge),
-            _buildMatchConfigurationSection(),
-            const SizedBox(height: AppTheme.spacingLarge),
-            _buildTeamsSection(),
-            const SizedBox(height: AppTheme.spacingLarge),
-            _buildOnlineTournamentSection(),
-            const SizedBox(height: AppTheme.spacingLarge),
-            _buildActionButtons(),
-            const SizedBox(height: AppTheme.spacingXLarge),
-          ],
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: Scaffold(
+        backgroundColor: AppTheme.backgroundDark,
+        appBar: AppBar(
+          title: const Text('Create Team Tournament'),
+          backgroundColor: AppTheme.surfaceDark,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              if (await _onWillPop()) {
+                Navigator.pop(context);
+              }
+            },
+          ),
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(AppTheme.spacingMedium),
+            children: [
+              _buildBasicInformationSection(),
+              const SizedBox(height: AppTheme.spacingLarge),
+              _buildTournamentFormatSection(),
+              const SizedBox(height: AppTheme.spacingLarge),
+              _buildMatchConfigurationSection(),
+              const SizedBox(height: AppTheme.spacingLarge),
+              _buildTeamsSection(),
+              const SizedBox(height: AppTheme.spacingLarge),
+              _buildOnlineTournamentSection(),
+              const SizedBox(height: AppTheme.spacingLarge),
+              _buildActionButtons(),
+              const SizedBox(height: AppTheme.spacingXLarge),
+            ],
+          ),
         ),
       ),
     );
@@ -716,12 +778,18 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       children: [
         Expanded(
           child: OutlinedButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: _showCancelConfirmation,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               side: const BorderSide(color: AppTheme.textSecondary),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: const Text('Cancel'),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
           ),
         ),
         const SizedBox(width: AppTheme.spacingMedium),
@@ -732,11 +800,73 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primaryTeal,
               padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: const Text('Create Tournament'),
+            child: const Text(
+              'Create Tournament',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  /// Show confirmation dialog when user tries to cancel
+  void _showCancelConfirmation() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: AppTheme.warningAmber),
+                const SizedBox(width: 12),
+                const Text(
+                  'Discard Changes?',
+                  style: TextStyle(color: AppTheme.textPrimary),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Are you sure you want to cancel? All your tournament setup will be lost.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'Keep Editing',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(context); // Go back
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.errorRed,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text(
+                  'Discard',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
     );
   }
 
@@ -770,8 +900,12 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       );
     }
 
+    // Generate unique tournament ID (timestamp-based like mixer tournaments)
+    final tournamentId = DateTime.now().millisecondsSinceEpoch;
+
     // Create tournament state
     final tournament = TeamTournamentState(
+      tournamentId: tournamentId,
       tournamentName: _tournamentNameController.text.trim(),
       descriptionEn:
           _descriptionController.text.trim().isEmpty
@@ -913,27 +1047,61 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       // Close loading dialog
       if (mounted) Navigator.pop(context);
 
+      // Set user role to Admin for the creator
+      generatedTournament = generatedTournament.copyWith(userRole: 'Admin');
+
+      print(
+        '🎯 Tournament created with ID: ${generatedTournament.tournamentId}',
+      );
+      print('🎯 Tournament name: ${generatedTournament.tournamentName}');
+      print('🎯 Tournament code: ${generatedTournament.tournamentCode}');
+      print('🎯 User role: ${generatedTournament.userRole}');
+
       // Save to history
       await TeamTournamentStorage().saveToHistory(generatedTournament);
+      print('✅ Saved to history');
 
       // Save as active tournament
       await TeamTournamentStorage().saveActiveTournament(generatedTournament);
+      print('✅ Saved as active tournament');
 
-      // Show success and navigate back
+      // Show success message and navigate
       if (mounted) {
+        // Build message text
+        final message =
+            _createOnline && tournamentCode != null
+                ? 'Tournament created! Code: $tournamentCode'
+                : 'Tournament created!';
+
+        // Show fading snackbar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              _createOnline
-                  ? 'Tournament created! Code: $tournamentCode'
-                  : 'Tournament "${generatedTournament.tournamentName}" created successfully!',
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
             backgroundColor: AppTheme.successGreen,
-            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            margin: const EdgeInsets.all(16),
+            duration: const Duration(seconds: 3),
           ),
         );
 
-        // Navigate to appropriate screen
+        // Navigate immediately
         if (_createOnline && tournamentCode != null) {
           Navigator.pushReplacement(
             context,

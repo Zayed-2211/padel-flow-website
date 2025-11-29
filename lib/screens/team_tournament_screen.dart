@@ -8,7 +8,9 @@ import '../services/team_tournament_storage.dart';
 import '../services/group_knockout_updater_v2.dart';
 import '../services/winner_advancement_service.dart';
 import '../services/tie_breaker_service.dart';
+import '../services/tournament_completion_service.dart';
 import '../widgets/match_card_widget.dart';
+import '../widgets/tournament_completion_dialog.dart';
 import '../widgets/round_card_widget.dart';
 import '../widgets/stage_card_widget.dart';
 import '../widgets/group_card_widget.dart';
@@ -17,6 +19,7 @@ import 'round_detail_screen.dart';
 import 'stage_detail_screen.dart';
 import 'group_detail_screen.dart';
 import 'team_detail_screen.dart';
+import 'tournament_settings_screen.dart';
 
 /// Main screen for viewing and managing a team tournament
 /// Shows tabs for Matches, Standings, Bracket (if applicable), and Teams
@@ -44,6 +47,11 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   late TeamTournamentState _tournament;
   final TeamTournamentStorage _storage = TeamTournamentStorage();
 
+  /// Check if user can edit (has role AND tournament is not completed)
+  bool get _canEdit =>
+      (widget.userRole == 'Admin' || widget.userRole == 'Editor') &&
+      !_tournament.tournamentStatus.isCompleted;
+
   @override
   void initState() {
     super.initState();
@@ -59,7 +67,8 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     super.didUpdateWidget(oldWidget);
 
     // Update local state when widget receives new tournament data from StreamBuilder
-    if (widget.tournament != oldWidget.tournament) {
+    // Use dataHash comparison to avoid unnecessary rebuilds when data hasn't actually changed
+    if (!widget.tournament.hasSameData(oldWidget.tournament)) {
       setState(() {
         _tournament = widget.tournament;
       });
@@ -171,6 +180,12 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               onPressed: _shareTournament,
               tooltip: 'Share',
             ),
+          if (_canEdit)
+            IconButton(
+              icon: const Icon(Icons.settings, color: AppTheme.textSecondary),
+              onPressed: _openSettings,
+              tooltip: 'Settings',
+            ),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -180,7 +195,135 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           tabs: _getTabs(),
         ),
       ),
-      body: TabBarView(controller: _tabController, children: _getTabViews()),
+      body: Column(
+        children: [
+          // Show completed banner if tournament is finalized
+          if (_tournament.tournamentStatus.isCompleted)
+            TournamentCompletedBanner(
+              tournament: _tournament,
+              canUndo: widget.userRole == 'Admin',
+              onUndo: widget.userRole == 'Admin' ? _undoFinalization : null,
+            ),
+
+          // Show finalize button if all matches are complete and not yet finalized
+          if (!_tournament.tournamentStatus.isCompleted &&
+              (_canEdit) &&
+              TournamentCompletionService.areAllMatchesCompleted(_tournament))
+            FinalizeTournamentButton(onPressed: _showFinalizeDialog),
+
+          // Main content
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: _getTabViews(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Show finalize tournament dialog
+  void _showFinalizeDialog() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => TournamentCompletionDialog(
+            tournament: _tournament,
+            onConfirm: _finalizeTournament,
+          ),
+    );
+  }
+
+  /// Finalize the tournament
+  void _finalizeTournament() async {
+    final finalized = TournamentCompletionService.finalizeTournament(
+      _tournament,
+    );
+
+    setState(() {
+      _tournament = finalized;
+    });
+
+    // Save locally
+    _storage.saveActiveTournament(_tournament);
+
+    // Also save to history for completed tournaments
+    await _storage.saveToHistory(_tournament);
+
+    // Notify parent for Firebase sync
+    widget.onTournamentUpdate?.call(_tournament);
+
+    // Show success message
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.emoji_events, color: Colors.white),
+            const SizedBox(width: 12),
+            const Text('Tournament finalized! 🎉'),
+          ],
+        ),
+        backgroundColor: AppTheme.successGreen,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  /// Undo tournament finalization (Admin only)
+  void _undoFinalization() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: const Text(
+              'Undo Finalization?',
+              style: TextStyle(color: AppTheme.textPrimary),
+            ),
+            content: const Text(
+              'This will revert the tournament to active status. You can finalize it again later.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _performUndoFinalization();
+                },
+                child: const Text(
+                  'Undo',
+                  style: TextStyle(color: AppTheme.warningAmber),
+                ),
+              ),
+            ],
+          ),
+    );
+  }
+
+  void _performUndoFinalization() {
+    final reverted = TournamentCompletionService.undoFinalization(_tournament);
+
+    setState(() {
+      _tournament = reverted;
+    });
+
+    // Save locally
+    _storage.saveActiveTournament(_tournament);
+
+    // Notify parent for Firebase sync
+    widget.onTournamentUpdate?.call(_tournament);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tournament reverted to active status'),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 
@@ -217,8 +360,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               round: round,
               setsPerMatch: _tournament.setsPerMatch,
               gamesFormat: _tournament.gamesFormat,
-              canEdit:
-                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              canEdit: _canEdit,
               onRoundUpdated: (updatedRound) {
                 _updateRound(updatedRound);
               },
@@ -270,8 +412,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             return StageCardWidget(
               stage: stage,
               onTap: () => _openStageDetail(stage),
-              canEdit:
-                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              canEdit: _canEdit,
             );
           },
         ),
@@ -319,7 +460,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             children: [
               Expanded(
                 child: Divider(
-                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                  color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.5),
                   thickness: 2,
                 ),
               ),
@@ -337,7 +478,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               ),
               Expanded(
                 child: Divider(
-                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                  color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.5),
                   thickness: 2,
                 ),
               ),
@@ -352,7 +493,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           StageCardWidget(
             stage: stage,
             onTap: () => _openStageDetail(stage),
-            canEdit: widget.userRole == 'Admin' || widget.userRole == 'Editor',
+            canEdit: _canEdit,
           ),
         );
       }
@@ -427,7 +568,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryTeal.withOpacity(0.2),
+                  color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.2),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppTheme.primaryTeal),
                 ),
@@ -453,8 +594,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             .map(
               (match) => MatchCardWidget(
                 match: match,
-                canEdit:
-                    widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                canEdit: _canEdit,
                 onTap: () => _openMatchDetail(match),
               ),
             )
@@ -478,14 +618,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.2),
+                  color: AppTheme.withOpacity(AppTheme.statusPlayingNow, 0.2),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.orange),
+                  border: Border.all(color: AppTheme.statusPlayingNow),
                 ),
                 child: Text(
                   stage.stageName,
                   style: AppTheme.bodyText.copyWith(
-                    color: Colors.orange,
+                    color: AppTheme.statusPlayingNow,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -504,8 +644,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             .map(
               (match) => MatchCardWidget(
                 match: match,
-                canEdit:
-                    widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                canEdit: _canEdit,
                 onTap: () => _openMatchDetail(match),
               ),
             )
@@ -524,14 +663,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.purple.withOpacity(0.2),
+              color: AppTheme.withOpacity(AppTheme.infoBlue, 0.2),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.purple),
+              border: Border.all(color: AppTheme.infoBlue),
             ),
             child: Text(
               group.groupName,
               style: AppTheme.bodyText.copyWith(
-                color: Colors.purple,
+                color: AppTheme.infoBlue,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -543,8 +682,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               .map(
                 (match) => MatchCardWidget(
                   match: match,
-                  canEdit:
-                      widget.userRole == 'Admin' || widget.userRole == 'Editor',
+                  canEdit: _canEdit,
                   onTap: () => _openMatchDetail(match),
                 ),
               )
@@ -568,7 +706,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             Icon(
               Icons.sports_tennis,
               size: 64,
-              color: AppTheme.textSecondary.withOpacity(0.5),
+              color: AppTheme.withOpacity(AppTheme.textSecondary, 0.5),
             ),
             const SizedBox(height: 16),
             Text(
@@ -590,8 +728,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             (context) => TeamMatchDetailScreen(
               match: match,
               tournament: _tournament,
-              canEdit:
-                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              canEdit: _canEdit,
               onMatchUpdated: (updatedMatch, updatedTournament) {
                 setState(() {
                   _tournament = updatedTournament;
@@ -887,10 +1024,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: MaterialStateProperty.all(
-                  AppTheme.primaryTeal.withOpacity(0.2),
+                headingRowColor: WidgetStateProperty.all(
+                  AppTheme.withOpacity(AppTheme.primaryTeal, 0.2),
                 ),
-                dataRowColor: MaterialStateProperty.all(AppTheme.surfaceDark),
+                dataRowColor: WidgetStateProperty.all(AppTheme.surfaceDark),
                 columns: columns,
                 rows:
                     sortedStandings.map((standing) {
@@ -1129,10 +1266,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: MaterialStateProperty.all(
-                  AppTheme.primaryTeal.withOpacity(0.2),
+                headingRowColor: WidgetStateProperty.all(
+                  AppTheme.withOpacity(AppTheme.primaryTeal, 0.2),
                 ),
-                dataRowColor: MaterialStateProperty.all(AppTheme.surfaceDark),
+                dataRowColor: WidgetStateProperty.all(AppTheme.surfaceDark),
                 columns: columns,
                 rows:
                     standings.map((standing) {
@@ -1237,8 +1374,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               stage: stage,
               setsPerMatch: _tournament.setsPerMatch,
               gamesFormat: _tournament.gamesFormat,
-              canEdit:
-                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              canEdit: _canEdit,
               onStageUpdated: (updatedStage) {
                 _updateStage(updatedStage);
               },
@@ -1318,8 +1454,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               group: group,
               setsPerMatch: _tournament.setsPerMatch,
               gamesFormat: _tournament.gamesFormat,
-              canEdit:
-                  widget.userRole == 'Admin' || widget.userRole == 'Editor',
+              canEdit: _canEdit,
               onGroupUpdated: (updatedGroup) {
                 _updateGroup(updatedGroup);
               },
@@ -1493,19 +1628,28 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.1),
+                    color: AppTheme.withOpacity(AppTheme.warningAmber, 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                    border: Border.all(
+                      color: AppTheme.withOpacity(AppTheme.warningAmber, 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.orange, size: 20),
+                      Icon(
+                        Icons.info_outline,
+                        color: AppTheme.warningAmber,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Please add tie-breaker matches to resolve these ties before qualification.',
                           style: TextStyle(
-                            color: Colors.orange.shade200,
+                            color: AppTheme.withOpacity(
+                              AppTheme.warningAmber,
+                              0.8,
+                            ),
                             fontSize: 13,
                           ),
                         ),
@@ -1717,9 +1861,32 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       builder:
           (context) => _ShareTournamentDialog(
             tournamentCode: _tournament.tournamentCode!,
-            isAdminOrEditor:
-                widget.userRole == 'Admin' || widget.userRole == 'Editor',
+            isAdminOrEditor: _canEdit,
           ),
+    );
+  }
+
+  void _openSettings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => TournamentSettingsScreen(
+              tournament: _tournament,
+              isOnline: !widget.isOffline,
+              onSave: (updatedTournament) {
+                setState(() {
+                  _tournament = updatedTournament;
+                });
+
+                // Save locally
+                _storage.saveActiveTournament(_tournament);
+
+                // Notify parent for Firebase sync
+                widget.onTournamentUpdate?.call(_tournament);
+              },
+            ),
+      ),
     );
   }
 }

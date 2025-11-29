@@ -51,7 +51,12 @@ class StageCardWidget extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryTeal.withOpacity(0.2),
+                      color: Color.fromRGBO(
+                        AppTheme.primaryTeal.r.toInt(),
+                        AppTheme.primaryTeal.g.toInt(),
+                        AppTheme.primaryTeal.b.toInt(),
+                        0.2,
+                      ),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -138,17 +143,10 @@ class StageCardWidget extends StatelessWidget {
   /// Get overall stage status
   String _getStageStatus() {
     final allFinished = stage.matches.every(
-      (m) =>
-          m.status == MatchStatus.finished ||
-          m.status == MatchStatus.completed ||
-          m.status == MatchStatus.cancelled,
+      (m) => m.status.isDone || m.status == MatchStatus.cancelled,
     );
 
-    final anyPlaying = stage.matches.any(
-      (m) =>
-          m.status == MatchStatus.playingNow ||
-          m.status == MatchStatus.inProgress,
-    );
+    final anyPlaying = stage.matches.any((m) => m.status.isPlaying);
 
     final anyScheduled = stage.matches.any(
       (m) => m.status == MatchStatus.scheduled,
@@ -171,41 +169,11 @@ class StageCardWidget extends StatelessWidget {
     }
   }
 
-  /// Build status badge
+  /// Build status badge using AppTheme helper
   Widget _buildStatusBadge(String status) {
-    Color color;
-    switch (status) {
-      case 'Finished':
-        color = Colors.green;
-        break;
-      case 'Playing Now':
-        color = Colors.orange;
-        break;
-      case 'Scheduled':
-        color = Colors.blue;
-        break;
-      case 'Pending':
-        color = Colors.grey;
-        break;
-      default:
-        color = Colors.grey;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
+    return AppTheme.buildStatusBadge(
+      text: status,
+      color: AppTheme.getStatusColor(status),
     );
   }
 
@@ -215,9 +183,7 @@ class StageCardWidget extends StatelessWidget {
       final index = entry.key;
       final match = entry.value;
 
-      final isFinished =
-          match.status == MatchStatus.finished ||
-          match.status == MatchStatus.completed;
+      final isFinished = match.status.isDone;
 
       // Determine match label
       String matchLabel;
@@ -267,10 +233,8 @@ class StageCardWidget extends StatelessWidget {
               // Automatically Qualified badge
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryTeal.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.primaryTeal, width: 1),
+                decoration: AppTheme.statusBadgeDecoration(
+                  AppTheme.primaryTeal,
                 ),
                 child: const Text(
                   'Automatically Qualified',
@@ -355,21 +319,17 @@ class StageCardWidget extends StatelessWidget {
 
   /// Get team color based on match result (green for winner, red for loser)
   Color _getTeamColor(TeamMatch match, bool isHomeTeam) {
-    final isFinished =
-        match.status == MatchStatus.finished ||
-        match.status == MatchStatus.completed;
-
-    if (match.result == null || !isFinished) {
+    if (match.result == null || !match.status.isDone) {
       return AppTheme.textPrimary;
     }
 
     final winner = match.result!.winner;
     if (winner == 'draw') {
-      return AppTheme.textPrimary;
+      return AppTheme.drawColor;
     }
 
     final isWinner =
         (isHomeTeam && winner == 'home') || (!isHomeTeam && winner == 'away');
-    return isWinner ? Colors.green : Colors.red;
+    return isWinner ? AppTheme.winnerColor : AppTheme.loserColor;
   }
 }
