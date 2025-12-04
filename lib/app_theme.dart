@@ -72,7 +72,66 @@ class AppTheme {
   static const Color historyGradientEnd = Color(0xFFFF8F00);
 
   // ============================================
-  // COLOR UTILITIES
+  // LIGHT MODE COLOR PALETTE
+  // ============================================
+  static const Color backgroundLight = Color(0xFFF8FAFC); // Very light gray
+  static const Color surfaceLight = Color(0xFFFFFFFF); // White
+  static const Color cardLight = Color(0xFFF1F5F9); // Light gray
+  static const Color borderLight = Color(0xFFE2E8F0); // Light border
+  static const Color textPrimaryLight = Color(0xFF0F172A); // Dark text
+  static const Color textSecondaryLight = Color(0xFF64748B); // Gray text
+
+  // ============================================
+  // THEME-AWARE COLOR GETTERS
+  // ============================================
+  /// Get the appropriate background color based on brightness
+  static Color getBackground(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? backgroundDark
+        : backgroundLight;
+  }
+
+  /// Get the appropriate surface color based on brightness
+  static Color getSurface(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? surfaceDark
+        : surfaceLight;
+  }
+
+  /// Get the appropriate card color based on brightness
+  static Color getCard(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? cardDark
+        : cardLight;
+  }
+
+  /// Get the appropriate border color based on brightness
+  static Color getBorder(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? borderGray
+        : borderLight;
+  }
+
+  /// Get the appropriate primary text color based on brightness
+  static Color getTextPrimary(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? textPrimary
+        : textPrimaryLight;
+  }
+
+  /// Get the appropriate secondary text color based on brightness
+  static Color getTextSecondary(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? textSecondary
+        : textSecondaryLight;
+  }
+
+  /// Check if currently in dark mode
+  static bool isDark(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark;
+  }
+
+
   // ============================================
   /// Creates a color with the specified opacity (0.0 to 1.0)
   /// Use this instead of deprecated withOpacity()
@@ -152,6 +211,22 @@ class AppTheme {
     );
   }
 
+  // Theme-aware secondary button
+  static ButtonStyle secondaryButtonThemed(BuildContext context, {double? fontSize}) {
+    return ElevatedButton.styleFrom(
+      backgroundColor: getCard(context),
+      foregroundColor: getTextPrimary(context),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(borderRadiusSmall),
+      ),
+      textStyle: TextStyle(
+        fontSize: fontSize ?? fontSizeBody,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+
   static ButtonStyle successButton({double? fontSize}) {
     return ElevatedButton.styleFrom(
       backgroundColor: successGreen,
@@ -212,7 +287,42 @@ class AppTheme {
     );
   }
 
-  // Input Decoration
+  // Input Decoration - Theme-aware version
+  static InputDecoration inputDecorationThemed(BuildContext context, {String? label, String? hint}) {
+    final isDarkMode = isDark(context);
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: isDarkMode ? surfaceDark : cardLight,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(borderRadiusSmall),
+        borderSide: BorderSide(color: getBorder(context), width: borderWidthThin),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(borderRadiusSmall),
+        borderSide: BorderSide(color: getBorder(context), width: borderWidthThin),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(borderRadiusSmall),
+        borderSide: const BorderSide(
+          color: primaryTeal,
+          width: borderWidthMedium,
+        ),
+      ),
+      labelStyle: TextStyle(
+        color: getTextSecondary(context),
+        fontSize: fontSizeMedium,
+      ),
+      hintStyle: TextStyle(
+        color: getTextSecondary(context),
+        fontSize: fontSizeMedium,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    );
+  }
+
+  // Input Decoration - Legacy (for backward compatibility)
   static InputDecoration inputDecoration({String? label, String? hint}) {
     return InputDecoration(
       labelText: label,
@@ -321,6 +431,49 @@ class AppTheme {
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton()),
+    );
+  }
+
+  /// Light theme for the app
+  static ThemeData lightTheme() {
+    return ThemeData.light().copyWith(
+      scaffoldBackgroundColor: backgroundLight,
+      primaryColor: primaryTeal,
+      colorScheme: const ColorScheme.light(
+        primary: primaryTeal,
+        secondary: primaryTeal,
+        surface: surfaceLight,
+        error: errorRed,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: textPrimaryLight,
+      ),
+      cardTheme: CardTheme(
+        color: cardLight,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadiusLarge),
+        ),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: surfaceLight,
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: textPrimaryLight),
+        titleTextStyle: TextStyle(
+          fontSize: fontSizeLarge,
+          fontWeight: FontWeight.bold,
+          color: textPrimaryLight,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton()),
+      iconTheme: const IconThemeData(color: textPrimaryLight),
+      textTheme: const TextTheme(
+        bodyLarge: TextStyle(color: textPrimaryLight),
+        bodyMedium: TextStyle(color: textPrimaryLight),
+        bodySmall: TextStyle(color: textSecondaryLight),
+      ),
+      dividerTheme: const DividerThemeData(color: borderLight),
     );
   }
 

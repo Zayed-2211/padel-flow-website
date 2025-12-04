@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main.dart';
+import 'models/mixer_tournament_models.dart';
 import 'app_theme.dart';
 import 'player_stats_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/tournament_firebase_service.dart';
 import 'services/tournament_sorting_engine.dart';
+import 'services/mixer_match_generator.dart';
 import 'widgets/match_filter_dialog.dart';
 import 'widgets/add_set_dialog.dart';
 import 'tournament_settings_screen.dart';
@@ -345,493 +347,6 @@ class _TournamentScreenState extends State<TournamentScreen>
         }
       }
     }
-  }
-
-  /// Get 6-player group matchups (0, 1, or 2)
-  List<Map<String, dynamic>> _get6PlayerGroupMatchups(
-    List<String> playerNames,
-    int groupIndex,
-  ) {
-    final p = playerNames;
-
-    // Group 0: 15 sets
-    final group0 = [
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[2], p[3]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[1]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[4]],
-        'sitting': '${p[3]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[0]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[1]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[5]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[0]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[2]}, ${p[5]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[2], p[5]],
-        'sitting': '${p[1]}, ${p[3]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[5]],
-        'sitting': '${p[0]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[1], p[2]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[0]}, ${p[5]}',
-      },
-    ];
-
-    // Group 1: 15 sets
-    final group1 = [
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[3], p[2]],
-        'sitting': '${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[3]}, ${p[2]}',
-      },
-      {
-        'team1': [p[3], p[2]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[2], p[5]],
-        'sitting': '${p[1]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[4]],
-        'sitting': '${p[2]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[5]],
-        'sitting': '${p[0]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[1]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[0]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[3]}, ${p[5]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[1], p[2]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[0]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[2]}, ${p[4]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[1]}, ${p[3]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[0]}, ${p[5]}',
-      },
-    ];
-
-    // Group 2: 15 sets
-    final group2 = [
-      {
-        'team1': [p[1], p[2]],
-        'team2': [p[0], p[3]],
-        'sitting': '${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[2]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[1], p[0]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[2]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[0]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[3]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[1]}, ${p[0]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[5]],
-        'sitting': '${p[0]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[0], p[4]],
-        'sitting': '${p[2]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[0], p[4]],
-        'sitting': '${p[1]}, ${p[3]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[0]}, ${p[5]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[0], p[5]],
-        'sitting': '${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[2], p[3]],
-        'team2': [p[0], p[5]],
-        'sitting': '${p[1]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[5]],
-        'team2': [p[2], p[0]],
-        'sitting': '${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[2]}, ${p[0]}',
-      },
-      {
-        'team1': [p[2], p[0]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[1]}, ${p[5]}',
-      },
-    ];
-
-    // Return the requested group (cycle through 0, 1, 2)
-    final selectedGroupIndex = groupIndex % 3;
-    if (selectedGroupIndex == 1) return group1;
-    if (selectedGroupIndex == 2) return group2;
-    return group0;
-  }
-
-  /// Get 7-player group matchups (0, 1, or 2)
-  List<Map<String, dynamic>> _get7PlayerGroupMatchups(
-    List<String> playerNames,
-    int groupIndex,
-  ) {
-    final p = playerNames; // p[0..6] = Player1..Player7
-
-    // GROUP 1: Sets 1-14
-    final group0 = [
-      {
-        'team1': [p[3], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // GROUP 2: Sets 15-28
-    final group1 = [
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // GROUP 3: Sets 29-42
-    final group2 = [
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // Return the requested group (cycle through 0, 1, 2)
-    final selectedGroupIndex = groupIndex % 3;
-    if (selectedGroupIndex == 1) return group1;
-    if (selectedGroupIndex == 2) return group2;
-    return group0;
   }
 
   // Ensure there's always a current set (unless all are finished)
@@ -1271,7 +786,7 @@ class _TournamentScreenState extends State<TournamentScreen>
             (context) => StatefulBuilder(
               builder:
                   (context, setDialogState) => AlertDialog(
-                    backgroundColor: AppTheme.surfaceDark,
+                    backgroundColor: AppTheme.getSurface(context),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
                         AppTheme.borderRadiusMedium,
@@ -1284,9 +799,9 @@ class _TournamentScreenState extends State<TournamentScreen>
                     content: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'How many games were played in this set?',
-                          style: AppTheme.bodyText,
+                          style: TextStyle(color: AppTheme.getTextPrimary(context)),
                         ),
                         const SizedBox(height: AppTheme.spacingMedium),
                         Container(
@@ -1294,7 +809,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                             horizontal: AppTheme.spacingSmall,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.cardDark,
+                            color: AppTheme.getCard(context),
                             borderRadius: BorderRadius.circular(
                               AppTheme.borderRadiusSmall,
                             ),
@@ -1307,8 +822,8 @@ class _TournamentScreenState extends State<TournamentScreen>
                             value: selectedGames,
                             isExpanded: true,
                             underline: const SizedBox(),
-                            dropdownColor: AppTheme.cardDark,
-                            style: AppTheme.bodyText,
+                            dropdownColor: AppTheme.getCard(context),
+                            style: TextStyle(color: AppTheme.getTextPrimary(context)),
                             items:
                                 availableGameCounts
                                     .map(
@@ -1496,7 +1011,7 @@ class _TournamentScreenState extends State<TournamentScreen>
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -1532,7 +1047,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                         vertical: AppTheme.spacingSmall,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
+                        color: AppTheme.getCard(context),
                         borderRadius: BorderRadius.circular(
                           AppTheme.borderRadiusSmall,
                         ),
@@ -1568,7 +1083,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                                     Text(
                                       ' | ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                     Text(
@@ -1581,7 +1096,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                                     Text(
                                       ' (Serving: ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                     Text(
@@ -1594,7 +1109,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                                     Text(
                                       ')',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                   ],
@@ -1602,10 +1117,10 @@ class _TournamentScreenState extends State<TournamentScreen>
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_ios,
                             size: AppTheme.fontSizeBody,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                           ),
                         ],
                       ),
@@ -1639,7 +1154,7 @@ class _TournamentScreenState extends State<TournamentScreen>
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -1649,12 +1164,12 @@ class _TournamentScreenState extends State<TournamentScreen>
             ),
             content: Text(
               'This will add $originalSetCount more sets to the tournament with the same optimized order. Are you sure?',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                style: AppTheme.secondaryButton(),
+                style: AppTheme.secondaryButtonThemed(context,),
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: AppTheme.spacingSmall),
@@ -1687,11 +1202,11 @@ class _TournamentScreenState extends State<TournamentScreen>
           final playerNames = state!.players.map((p) => p.name).toList();
           final nextGroupSets =
               state!.players.length == 6
-                  ? _get6PlayerGroupMatchups(
+                  ? MixerMatchGenerator.get6PlayerGroupMatchups(
                     playerNames,
                     state!.currentRotationGroup,
                   )
-                  : _get7PlayerGroupMatchups(
+                  : MixerMatchGenerator.get7PlayerGroupMatchups(
                     playerNames,
                     state!.currentRotationGroup,
                   );
@@ -1769,7 +1284,7 @@ class _TournamentScreenState extends State<TournamentScreen>
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -1777,14 +1292,14 @@ class _TournamentScreenState extends State<TournamentScreen>
               'End Tournament?',
               style: AppTheme.titleText.copyWith(color: AppTheme.errorRed),
             ),
-            content: const Text(
+            content: Text(
               'This will finish the tournament and save it to your history. Are you sure?',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                style: AppTheme.secondaryButton(),
+                style: AppTheme.secondaryButtonThemed(context,),
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: AppTheme.spacingSmall),
@@ -2217,16 +1732,16 @@ class _TournamentScreenState extends State<TournamentScreen>
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.filter_alt_off,
                               size: 64, // Large icon for empty state
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.getTextSecondary(context),
                             ),
                             const SizedBox(height: AppTheme.spacingMedium),
                             Text(
                               'No sets match the current filter',
                               style: AppTheme.bodyText.copyWith(
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                             const SizedBox(height: AppTheme.spacingSmall),
@@ -2270,7 +1785,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                         Expanded(
                           child: ElevatedButton(
                             onPressed: _showRankings,
-                            style: AppTheme.secondaryButton(),
+                            style: AppTheme.secondaryButtonThemed(context,),
                             child: const FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text('Rankings'),
@@ -2353,7 +1868,7 @@ class _TournamentScreenState extends State<TournamentScreen>
     List<Widget> actionButtons = [];
 
     if (match.isEditing) {
-      cardColor = AppTheme.cardDark;
+      cardColor = AppTheme.getCard(context);
       borderColor = AppTheme.primaryTeal;
       statusWidget = _buildStatusChip('EDITING', AppTheme.primaryTeal);
 
@@ -2397,11 +1912,11 @@ class _TournamentScreenState extends State<TournamentScreen>
         const SizedBox(height: AppTheme.spacingSmall),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               flex: 2,
               child: Text(
                 'Games:',
-                style: AppTheme.bodyText,
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 textAlign: TextAlign.right,
               ),
             ),
@@ -2413,7 +1928,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                   horizontal: AppTheme.spacingSmall,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.cardDark,
+                  color: AppTheme.getCard(context),
                   borderRadius: BorderRadius.circular(
                     AppTheme.borderRadiusSmall,
                   ),
@@ -2426,8 +1941,8 @@ class _TournamentScreenState extends State<TournamentScreen>
                   value: match.gamesCount,
                   isExpanded: true,
                   underline: const SizedBox(),
-                  dropdownColor: AppTheme.cardDark,
-                  style: AppTheme.bodyText,
+                  dropdownColor: AppTheme.getCard(context),
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                   items:
                       getAvailableGameCounts(state!.gameFormat)
                           .map(
@@ -2465,7 +1980,7 @@ class _TournamentScreenState extends State<TournamentScreen>
             Expanded(
               child: TextButton(
                 onPressed: () => _handleMatchAction(index, 'cancel-edit'),
-                style: AppTheme.secondaryButton(
+                style: AppTheme.secondaryButtonThemed(context,
                   fontSize: AppTheme.fontSizeMedium,
                 ),
                 child: const Text('Cancel'),
@@ -2487,7 +2002,7 @@ class _TournamentScreenState extends State<TournamentScreen>
             const SizedBox(height: AppTheme.spacingMedium),
             TextButton(
               onPressed: () => _handleMatchAction(index, 'start-edit'),
-              style: AppTheme.secondaryButton(
+              style: AppTheme.secondaryButtonThemed(context,
                 fontSize: AppTheme.fontSizeMedium,
               ),
               child: const Text('Edit'),
@@ -2496,7 +2011,7 @@ class _TournamentScreenState extends State<TournamentScreen>
           break;
 
         case 'current':
-          cardColor = AppTheme.surfaceDark;
+          cardColor = AppTheme.getSurface(context);
           borderColor = AppTheme.warningAmber;
           statusWidget = _buildStatusChip('NOW PLAYING', AppTheme.warningAmber);
           actionButtons = [
@@ -2530,7 +2045,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                     flex: 2,
                     child: ElevatedButton(
                       onPressed: () => _handleMatchAction(index, 'skip'),
-                      style: AppTheme.secondaryButton(
+                      style: AppTheme.secondaryButtonThemed(context,
                         fontSize: AppTheme.fontSizeMedium,
                       ),
                       child: const FittedBox(
@@ -2567,7 +2082,7 @@ class _TournamentScreenState extends State<TournamentScreen>
           break;
 
         case 'skipped':
-          cardColor = AppTheme.surfaceDark.withOpacity(0.5);
+          cardColor = AppTheme.getSurface(context).withOpacity(0.5);
           borderColor = AppTheme.borderGray;
           statusWidget = _buildStatusChip('SKIPPED', AppTheme.textSecondary);
           actionButtons = [
@@ -2588,8 +2103,8 @@ class _TournamentScreenState extends State<TournamentScreen>
           break;
 
         default: // upcoming
-          cardColor = AppTheme.surfaceDark;
-          borderColor = AppTheme.borderGray;
+          cardColor = AppTheme.getSurface(context);
+          borderColor = AppTheme.getBorder(context);
           actionButtons = [
             const SizedBox(height: AppTheme.spacingMedium),
             Center(
@@ -2597,7 +2112,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                 width: AppTheme.buttonWidthNarrow,
                 child: ElevatedButton(
                   onPressed: () => _handleMatchAction(index, 'play'),
-                  style: AppTheme.secondaryButton(
+                  style: AppTheme.secondaryButtonThemed(context,
                     fontSize: AppTheme.fontSizeMedium,
                   ),
                   child: const Text('Play Now', textAlign: TextAlign.center),
@@ -2675,10 +2190,10 @@ class _TournamentScreenState extends State<TournamentScreen>
                       PopupMenuButton<String>(
                         icon: Icon(
                           Icons.more_vert,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           size: 20,
                         ),
-                        color: AppTheme.cardDark,
+                        color: AppTheme.getCard(context),
                         onSelected: (value) {
                           if (value == 'move_to_next') {
                             _moveSetToNextUp(index);
@@ -2697,7 +2212,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                                 const SizedBox(width: 8),
                                 Text(
                                   'Move to Next Up',
-                                  style: AppTheme.bodyText,
+                                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                                 ),
                               ],
                             ),
@@ -2717,13 +2232,13 @@ class _TournamentScreenState extends State<TournamentScreen>
                   vertical: AppTheme.spacingXSmall,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.cardDark,
+                  color: AppTheme.getCard(context),
                   borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
                 ),
                 child: Text(
                   'Sitting out: ${match.sittingOut}',
                   style: AppTheme.smallText.copyWith(
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                     fontStyle: FontStyle.italic,
                   ),
                   overflow: TextOverflow.visible,
@@ -2783,7 +2298,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                     'VS',
                     style: AppTheme.bodyText.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ),
@@ -2955,7 +2470,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
     final hasPassword = editorPassword != null && editorPassword.isNotEmpty;
 
     return AlertDialog(
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.getCard(context),
       title: const Row(
         children: [
           Icon(Icons.share, color: AppTheme.primaryTeal),
@@ -2966,9 +2481,9 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'Share this code with other players to let them join:',
-            style: AppTheme.bodyText,
+            style: TextStyle(color: AppTheme.getTextPrimary(context)),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppTheme.spacingLarge),
@@ -2977,7 +2492,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingLarge),
             decoration: BoxDecoration(
-              color: AppTheme.surfaceDark,
+              color: AppTheme.getSurface(context),
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
               border: Border.all(color: AppTheme.primaryTeal, width: 2),
             ),
@@ -2996,7 +2511,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingMedium),
             decoration: BoxDecoration(
-              color: AppTheme.surfaceDark,
+              color: AppTheme.getSurface(context),
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
               border: Border.all(color: AppTheme.borderGray),
             ),

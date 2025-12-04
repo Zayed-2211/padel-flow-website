@@ -71,7 +71,7 @@ class _AddSetDialogState extends State<AddSetDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
       ),
@@ -140,7 +140,7 @@ class _AddSetDialogState extends State<AddSetDialog> {
                     ),
                     child: Row(
                       children: [
-                        Expanded(child: Divider(color: AppTheme.borderGray)),
+                        Expanded(child: Divider(color: AppTheme.getBorder(context))),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppTheme.spacingMedium,
@@ -149,11 +149,11 @@ class _AddSetDialogState extends State<AddSetDialog> {
                             'VS',
                             style: AppTheme.bodyText.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.getTextSecondary(context),
                             ),
                           ),
                         ),
-                        Expanded(child: Divider(color: AppTheme.borderGray)),
+                        Expanded(child: Divider(color: AppTheme.getBorder(context))),
                       ],
                     ),
                   ),
@@ -180,7 +180,7 @@ class _AddSetDialogState extends State<AddSetDialog> {
                     Container(
                       padding: const EdgeInsets.all(AppTheme.spacingSmall),
                       decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
+                        color: AppTheme.getCard(context),
                         borderRadius: BorderRadius.circular(
                           AppTheme.borderRadiusSmall,
                         ),
@@ -190,14 +190,14 @@ class _AddSetDialogState extends State<AddSetDialog> {
                           Icon(
                             Icons.event_seat,
                             size: 16,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Sitting out: ${_sittingOut.join(', ')}',
                               style: AppTheme.smallText.copyWith(
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.getTextSecondary(context),
                                 fontStyle: FontStyle.italic,
                               ),
                             ),
@@ -308,7 +308,7 @@ class _AddSetDialogState extends State<AddSetDialog> {
                     style: AppTheme.bodyText.copyWith(
                       color:
                           selectedPlayers.isEmpty
-                              ? AppTheme.textSecondary
+                              ? AppTheme.getTextSecondary(context)
                               : teamColor,
                       fontWeight:
                           selectedPlayers.isEmpty
@@ -399,8 +399,8 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                         style: TextStyle(
                           color:
                               isAvailable
-                                  ? AppTheme.textPrimary
-                                  : AppTheme.textSecondary,
+                                  ? AppTheme.getTextPrimary(context)
+                                  : AppTheme.getTextSecondary(context),
                         ),
                       ),
                     ),
@@ -408,7 +408,7 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                       Text(
                         location,
                         style: AppTheme.smallText.copyWith(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           fontStyle: FontStyle.italic,
                         ),
                       ),

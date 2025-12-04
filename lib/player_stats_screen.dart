@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
+import 'models/mixer_tournament_models.dart';
 import 'app_theme.dart';
 
 class PlayerStatsScreen extends StatelessWidget {
@@ -119,7 +120,7 @@ class PlayerStatsScreen extends StatelessWidget {
     return serveCounts;
   }
 
-  Widget _buildMatchCard(Map<String, dynamic> matchInfo, bool isWin) {
+  Widget _buildMatchCard(BuildContext context, Map<String, dynamic> matchInfo, bool isWin) {
     final setNumber = matchInfo['setNumber'] as int;
     final teammate = matchInfo['teammate'] as String;
     final opponents = matchInfo['opponents'] as List<String>;
@@ -178,7 +179,7 @@ class PlayerStatsScreen extends StatelessWidget {
           const SizedBox(height: AppTheme.spacingSmall),
           Row(
             children: [
-              const Icon(Icons.people, size: 14, color: AppTheme.textSecondary),
+              Icon(Icons.people, size: 14, color: AppTheme.getTextSecondary(context)),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -191,7 +192,7 @@ class PlayerStatsScreen extends StatelessWidget {
           const SizedBox(height: AppTheme.spacingXSmall),
           Row(
             children: [
-              const Icon(Icons.sports, size: 14, color: AppTheme.textSecondary),
+              Icon(Icons.sports, size: 14, color: AppTheme.getTextSecondary(context)),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -234,7 +235,7 @@ class PlayerStatsScreen extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
+                    color: AppTheme.getCard(context),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: FittedBox(
@@ -350,7 +351,7 @@ class PlayerStatsScreen extends StatelessWidget {
                     Container(
                       width: 1,
                       height: 50,
-                      color: AppTheme.borderGray,
+                      color: AppTheme.getBorder(context),
                     ),
                     Column(
                       children: [
@@ -392,7 +393,7 @@ class PlayerStatsScreen extends StatelessWidget {
                         horizontal: AppTheme.spacingMedium,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
+                        color: AppTheme.getCard(context),
                         borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                       ),
                       child: Row(
@@ -443,7 +444,7 @@ class PlayerStatsScreen extends StatelessWidget {
                           horizontal: AppTheme.spacingMedium,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.surfaceDark,
+                          color: AppTheme.getSurface(context),
                           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
                         ),
                         child: Row(
@@ -498,7 +499,7 @@ class PlayerStatsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppTheme.spacingMedium),
-              ...wonMatches.map((match) => _buildMatchCard(match, true)).toList(),
+              ...wonMatches.map((match) => _buildMatchCard(context, match, true)).toList(),
               const SizedBox(height: AppTheme.spacingLarge),
             ],
 
@@ -515,7 +516,7 @@ class PlayerStatsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppTheme.spacingMedium),
-              ...lostMatches.map((match) => _buildMatchCard(match, false)).toList(),
+              ...lostMatches.map((match) => _buildMatchCard(context, match, false)).toList(),
             ],
           ],
         ),

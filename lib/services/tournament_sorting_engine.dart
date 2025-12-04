@@ -1,4 +1,5 @@
 import '../main.dart';
+import '../models/mixer_tournament_models.dart';
 
 /// Tournament Sorting Engine - Phase 1: Data Structures
 /// 

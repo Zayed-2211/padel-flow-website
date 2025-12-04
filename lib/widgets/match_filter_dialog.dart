@@ -83,7 +83,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
       ),
@@ -148,7 +148,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                     Container(
                       height: 3,
                       decoration: BoxDecoration(
-                        color: AppTheme.borderGray,
+                        color: AppTheme.getBorder(context),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -180,7 +180,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                     ),
                     child: Row(
                       children: [
-                        Expanded(child: Divider(color: AppTheme.borderGray)),
+                        Expanded(child: Divider(color: AppTheme.getBorder(context))),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppTheme.spacingMedium,
@@ -189,11 +189,11 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                             'VS',
                             style: AppTheme.bodyText.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.getTextSecondary(context),
                             ),
                           ),
                         ),
-                        Expanded(child: Divider(color: AppTheme.borderGray)),
+                        Expanded(child: Divider(color: AppTheme.getBorder(context))),
                       ],
                     ),
                   ),
@@ -266,7 +266,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                   ? teamBgColor.withOpacity(
                     selectedPlayers.isNotEmpty ? 0.2 : 0.1,
                   )
-                  : AppTheme.surfaceDark,
+                  : AppTheme.getSurface(context),
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
           border: Border.all(
             color:
@@ -276,7 +276,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                         : teamColor.withOpacity(0.5))
                     : (selectedPlayers.isNotEmpty
                         ? AppTheme.primaryTeal
-                        : AppTheme.borderGray),
+                        : AppTheme.getBorder(context)),
             width: selectedPlayers.isNotEmpty ? 2 : 1,
           ),
         ),
@@ -294,7 +294,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                               ? (selectedPlayers.isNotEmpty
                                   ? teamColor
                                   : teamColor.withOpacity(0.7))
-                              : AppTheme.textSecondary,
+                              : AppTheme.getTextSecondary(context),
                       fontSize: 12,
                       fontWeight:
                           hasTeamColor && selectedPlayers.isNotEmpty
@@ -310,10 +310,10 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                     style: AppTheme.bodyText.copyWith(
                       color:
                           selectedPlayers.isEmpty
-                              ? AppTheme.textSecondary
+                              ? AppTheme.getTextSecondary(context)
                               : (hasTeamColor
                                   ? teamColor
-                                  : AppTheme.textPrimary),
+                                  : AppTheme.getTextPrimary(context)),
                       fontWeight:
                           selectedPlayers.isEmpty
                               ? FontWeight.normal
@@ -328,7 +328,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
               color:
                   hasTeamColor && selectedPlayers.isNotEmpty
                       ? teamColor
-                      : AppTheme.textSecondary,
+                      : AppTheme.getTextSecondary(context),
             ),
           ],
         ),
@@ -409,8 +409,8 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                         style: TextStyle(
                           color:
                               isAvailable
-                                  ? AppTheme.textPrimary
-                                  : AppTheme.textSecondary,
+                                  ? AppTheme.getTextPrimary(context)
+                                  : AppTheme.getTextSecondary(context),
                         ),
                       ),
                     ),
@@ -418,7 +418,7 @@ class _PlayerSelectorDialogState extends State<_PlayerSelectorDialog> {
                       Text(
                         location,
                         style: AppTheme.smallText.copyWith(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           fontStyle: FontStyle.italic,
                         ),
                       ),

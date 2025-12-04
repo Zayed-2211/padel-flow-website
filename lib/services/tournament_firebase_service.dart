@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_service.dart';
 import '../main.dart';
+import '../models/mixer_tournament_models.dart';
 
 /// Service for managing tournament operations with Firestore
 class TournamentFirebaseService {

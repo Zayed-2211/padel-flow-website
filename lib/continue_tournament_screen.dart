@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'main.dart';
+import 'models/mixer_tournament_models.dart';
 import 'app_theme.dart';
 import 'live_tournament_screen.dart';
 import 'widgets/empty_state.dart';
@@ -13,122 +14,7 @@ import 'services/team_tournament_storage.dart';
 import 'models/team_tournament_models.dart';
 import 'screens/team_tournament_screen.dart';
 import 'screens/live_team_tournament_screen.dart';
-
-// Unified tournament wrapper to handle both mixer and team tournaments
-class UnifiedTournament {
-  final String type; // 'mixer' or 'team'
-  final dynamic tournament; // TournamentState or TeamTournamentState
-  final dynamic id; // int or String depending on type
-  final DateTime? createdAt;
-  final String? gameCode;
-  final String? userRole;
-  final bool isFinished;
-  final String displayName;
-  final int playerCount;
-  final int totalMatches;
-  final int completedMatches;
-  final String? winnerName; // Winner team/player name for completed tournaments
-  final DateTime? completedAt; // When tournament was completed
-
-  UnifiedTournament({
-    required this.type,
-    required this.tournament,
-    this.id,
-    this.createdAt,
-    this.gameCode,
-    this.userRole,
-    required this.isFinished,
-    required this.displayName,
-    required this.playerCount,
-    required this.totalMatches,
-    required this.completedMatches,
-    this.winnerName,
-    this.completedAt,
-  });
-
-  factory UnifiedTournament.fromMixer(TournamentState mixer) {
-    final completedMatches =
-        mixer.schedule
-            .where((m) => m.status == 'done' || m.status == 'skipped')
-            .length;
-
-    return UnifiedTournament(
-      type: 'mixer',
-      tournament: mixer,
-      id: mixer.id,
-      createdAt:
-          mixer.id != null
-              ? DateTime.fromMillisecondsSinceEpoch(mixer.id!)
-              : null,
-      gameCode: mixer.gameCode,
-      userRole: mixer.userRole,
-      isFinished: mixer.isFinished,
-      displayName: 'Mixer Tournament',
-      playerCount: mixer.players.length,
-      totalMatches: mixer.schedule.length,
-      completedMatches: completedMatches,
-    );
-  }
-
-  factory UnifiedTournament.fromTeam(TeamTournamentState team) {
-    // Count total and completed matches
-    int totalMatches = 0;
-    int completedMatches = 0;
-
-    // Count from rounds (round robin)
-    for (var round in team.rounds ?? <Round>[]) {
-      totalMatches = totalMatches + round.matches.length;
-      completedMatches =
-          completedMatches +
-          round.matches.where((m) => m.status == MatchStatus.completed).length;
-    }
-
-    // Count from stages (knockout)
-    for (var stage in team.stages ?? <Stage>[]) {
-      totalMatches = totalMatches + stage.matches.length;
-      completedMatches =
-          completedMatches +
-          stage.matches.where((m) => m.status == MatchStatus.completed).length;
-    }
-
-    // Count from groups (group stage)
-    for (var group in team.groups ?? <Group>[]) {
-      for (var round in group.rounds) {
-        totalMatches = totalMatches + round.matches.length;
-        completedMatches =
-            completedMatches +
-            round.matches
-                .where((m) => m.status == MatchStatus.completed)
-                .length;
-      }
-    }
-
-    // Use tournamentStatus enum for completion check
-    final isFinished = team.tournamentStatus.isCompleted;
-
-    // Get winner name if tournament is completed
-    String? winnerName;
-    if (isFinished && team.winner != null) {
-      winnerName = team.winner!.teamName;
-    }
-
-    return UnifiedTournament(
-      type: 'team',
-      tournament: team,
-      id: team.tournamentId,
-      createdAt: team.createdAt,
-      gameCode: team.tournamentCode,
-      userRole: team.userRole,
-      isFinished: isFinished,
-      displayName: team.tournamentName,
-      playerCount: team.teams.length * 2, // 2 players per team
-      totalMatches: totalMatches,
-      completedMatches: completedMatches,
-      winnerName: winnerName,
-      completedAt: team.completedAt,
-    );
-  }
-}
+import 'models/unified_tournament.dart';
 
 class ContinueTournamentScreen extends StatefulWidget {
   const ContinueTournamentScreen({super.key});
@@ -606,7 +492,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                   // Search and Filter Bar
                   Container(
                     padding: const EdgeInsets.all(AppTheme.spacingMedium),
-                    color: AppTheme.surfaceDark,
+                    color: AppTheme.getSurface(context),
                     child: Column(
                       children: [
                         // Search bar
@@ -631,7 +517,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                                     )
                                     : null,
                           ),
-                          style: AppTheme.bodyText,
+                          style: TextStyle(color: AppTheme.getTextPrimary(context)),
                           onChanged: (value) {
                             setState(() {
                               searchQuery = value;
@@ -663,14 +549,14 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                   Expanded(
                     child:
                         allTournaments.isEmpty
-                            ? const Center(
+                            ? Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
                                     Icons.sports_tennis,
                                     size: 64,
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.getTextSecondary(context),
                                   ),
                                   SizedBox(height: AppTheme.spacingMedium),
                                   Text(
@@ -680,7 +566,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                                   SizedBox(height: AppTheme.spacingSmall),
                                   Text(
                                     'Start a new tournament to get started!',
-                                    style: AppTheme.smallText,
+                                    style: TextStyle(color: AppTheme.getTextSecondary(context), fontSize: 12),
                                   ),
                                 ],
                               ),
@@ -892,7 +778,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                         Text(
                           formattedTime,
                           style: AppTheme.smallText.copyWith(
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -917,7 +803,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                                     ? Icons.edit
                                     : Icons.visibility,
                                 size: 12,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.getTextSecondary(context),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
@@ -930,7 +816,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                                       ? 'Open Edit Access'
                                       : 'View Only',
                                   style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.getTextSecondary(context),
                                     fontSize: 10,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -941,17 +827,17 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                         ] else ...[
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.cloud_off,
                                 size: 12,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.getTextSecondary(context),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   'Offline Tournament',
                                   style: AppTheme.smallText.copyWith(
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.getTextSecondary(context),
                                     fontSize: 10,
                                     fontStyle: FontStyle.italic,
                                   ),
@@ -994,7 +880,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.cardDark,
+                          color: AppTheme.getCard(context),
                           borderRadius: BorderRadius.circular(
                             AppTheme.borderRadiusSmall,
                           ),
@@ -1082,7 +968,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                     ),
                     child: LinearProgressIndicator(
                       value: progress / 100,
-                      backgroundColor: AppTheme.cardDark,
+                      backgroundColor: AppTheme.getCard(context),
                       valueColor: AlwaysStoppedAnimation<Color>(
                         progress == 100
                             ? AppTheme.successGreen
@@ -1147,7 +1033,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                               vertical: AppTheme.spacingXSmall,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.cardDark,
+                              color: AppTheme.getCard(context),
                               borderRadius: BorderRadius.circular(
                                 AppTheme.borderRadiusSmall,
                               ),
@@ -1228,7 +1114,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                                 vertical: AppTheme.spacingXSmall,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.cardDark,
+                                color: AppTheme.getCard(context),
                                 borderRadius: BorderRadius.circular(
                                   AppTheme.borderRadiusSmall,
                                 ),
@@ -1297,7 +1183,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
   Future<void> _showTournamentOptions(UnifiedTournament unified) async {
     final result = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppTheme.surfaceDark,
+      backgroundColor: AppTheme.getSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1311,7 +1197,7 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1366,14 +1252,14 @@ class _ContinueTournamentScreenState extends State<ContinueTournamentScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
             title: const Text('Delete Tournament?', style: AppTheme.titleText),
             content: Text(
               'Are you sure you want to delete this tournament? This action cannot be undone.',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(
@@ -1555,7 +1441,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
     final toDelete = filteredTournaments;
 
     return AlertDialog(
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
       ),
@@ -1577,9 +1463,9 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Select filters to delete tournaments:',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             const SizedBox(height: AppTheme.spacingMedium),
 
@@ -1621,9 +1507,9 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
               contentPadding: EdgeInsets.zero,
             ),
             CheckboxListTile(
-              title: const Text(
+              title: Text(
                 'Finished Tournaments',
-                style: AppTheme.bodyText,
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
               ),
               value: filterFinished,
               onChanged: (value) {
@@ -1650,9 +1536,9 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
               contentPadding: EdgeInsets.zero,
             ),
             CheckboxListTile(
-              title: const Text(
+              title: Text(
                 'Offline Tournaments',
-                style: AppTheme.bodyText,
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
               ),
               value: filterOffline,
               onChanged: (value) {
@@ -1671,9 +1557,9 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
             // Keep favorites toggle
             SwitchListTile(
               title: const Text('Keep Favorites', style: AppTheme.bodyText),
-              subtitle: const Text(
+              subtitle: Text(
                 'Protect starred tournaments from deletion',
-                style: AppTheme.smallText,
+                style: TextStyle(color: AppTheme.getTextSecondary(context), fontSize: 12),
               ),
               value: keepFavorites,
               onChanged: (value) {
@@ -1771,7 +1657,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -1781,7 +1667,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
             ),
             content: Text(
               'You are about to delete ${toDelete.length} tournament${toDelete.length == 1 ? '' : 's'}. This action cannot be undone!',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(
@@ -1805,7 +1691,7 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -1813,9 +1699,9 @@ class _DeleteFilterDialogState extends State<_DeleteFilterDialog> {
               'Final Confirmation',
               style: AppTheme.titleText.copyWith(color: AppTheme.errorRed),
             ),
-            content: const Text(
+            content: Text(
               'This is your last chance. Are you absolutely sure?',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(

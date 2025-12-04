@@ -59,7 +59,7 @@ class _UnifiedJoinTournamentScreenState
                     const SizedBox(height: AppTheme.spacingSmall),
                     Text(
                       '• 6-digit code: Mixer Tournament\n• 8-digit code: Team Tournament',
-                      style: AppTheme.bodyText,
+                      style: TextStyle(color: AppTheme.getTextPrimary(context)),
                     ),
                   ],
                 ),
@@ -350,7 +350,7 @@ class _UnifiedJoinTournamentScreenState
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: const Row(
               children: [
                 Icon(Icons.error_outline, color: AppTheme.errorRed),
@@ -358,9 +358,9 @@ class _UnifiedJoinTournamentScreenState
                 Text('Incorrect Password', style: AppTheme.titleText),
               ],
             ),
-            content: const Text(
+            content: Text(
               'The editor password you entered is incorrect.',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               if (allowViewers)
@@ -408,7 +408,7 @@ class _UnifiedJoinTournamentScreenState
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: const Row(
               children: [
                 Icon(Icons.error_outline, color: AppTheme.errorRed),
@@ -416,9 +416,9 @@ class _UnifiedJoinTournamentScreenState
                 Text('Incorrect Password', style: AppTheme.titleText),
               ],
             ),
-            content: const Text(
+            content: Text(
               'The editor password you entered is incorrect.',
-              style: AppTheme.bodyText,
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             actions: [
               TextButton(

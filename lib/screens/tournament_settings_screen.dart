@@ -53,15 +53,15 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.surfaceDark,
-        title: const Text(
+        backgroundColor: AppTheme.getSurface(context),
+        title: Text(
           'Tournament Settings',
-          style: TextStyle(color: AppTheme.textPrimary),
+          style: TextStyle(color: AppTheme.getTextPrimary(context)),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.close, color: AppTheme.textPrimary),
+          icon: Icon(Icons.close, color: AppTheme.getTextPrimary(context)),
           onPressed: () => _confirmExit(),
         ),
         actions: [
@@ -120,12 +120,12 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'Save Changes',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ),
@@ -145,10 +145,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: AppTheme.textPrimary,
+            color: AppTheme.getTextPrimary(context),
           ),
         ),
       ],
@@ -157,7 +157,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
 
   Widget _buildBasicInfoCard() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -165,19 +165,19 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Tournament Name
-            const Text(
+            Text(
               'Tournament Name',
-              style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _nameController,
-              style: const TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
               decoration: InputDecoration(
                 hintText: 'Enter tournament name',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
-                fillColor: AppTheme.surfaceDark,
+                fillColor: AppTheme.getSurface(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
@@ -193,20 +193,20 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             const SizedBox(height: 16),
 
             // Description
-            const Text(
+            Text(
               'Description (Optional)',
-              style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _descriptionController,
-              style: const TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'Enter description',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
-                fillColor: AppTheme.surfaceDark,
+                fillColor: AppTheme.getSurface(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
@@ -225,33 +225,33 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
     final tournament = widget.tournament;
 
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             _buildDetailRow('Teams', '${tournament.teams.length} teams'),
-            const Divider(height: 24, color: AppTheme.borderGray),
+            Divider(height: 24, color: AppTheme.getBorder(context)),
             _buildDetailRow(
               'Format',
               _getFormatName(tournament.tournamentType),
             ),
-            const Divider(height: 24, color: AppTheme.borderGray),
+            Divider(height: 24, color: AppTheme.getBorder(context)),
             _buildDetailRow('Sets per Match', '${tournament.setsPerMatch}'),
-            const Divider(height: 24, color: AppTheme.borderGray),
+            Divider(height: 24, color: AppTheme.getBorder(context)),
             _buildDetailRow(
               'Games Format',
               _getGamesFormatName(tournament.gamesFormat),
             ),
-            const Divider(height: 24, color: AppTheme.borderGray),
+            Divider(height: 24, color: AppTheme.getBorder(context)),
             _buildDetailRow(
               'Type',
               widget.isOnline ? 'Online' : 'Offline',
               valueColor:
                   widget.isOnline
                       ? AppTheme.successGreen
-                      : AppTheme.textSecondary,
+                      : AppTheme.getTextSecondary(context),
             ),
           ],
         ),
@@ -265,14 +265,14 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
         ),
         Text(
           value,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: valueColor ?? AppTheme.textPrimary,
+            color: valueColor ?? AppTheme.getTextPrimary(context),
           ),
         ),
       ],
@@ -288,7 +288,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
     final hasSchedule = _scheduledDate != null || _scheduledTime != null;
 
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: _openScheduleDialog,
@@ -321,24 +321,24 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                         fontWeight: FontWeight.bold,
                         color:
                             hasSchedule
-                                ? AppTheme.textPrimary
-                                : AppTheme.textSecondary,
+                                ? AppTheme.getTextPrimary(context)
+                                : AppTheme.getTextSecondary(context),
                       ),
                     ),
                     if (hasSchedule) ...[
                       const SizedBox(height: 4),
                       Text(
                         timeText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-              const Icon(Icons.edit, color: AppTheme.textSecondary, size: 20),
+              Icon(Icons.edit, color: AppTheme.getTextSecondary(context), size: 20),
             ],
           ),
         ),
@@ -382,14 +382,14 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
         context: context,
         builder:
             (context) => AlertDialog(
-              backgroundColor: AppTheme.cardDark,
-              title: const Text(
+              backgroundColor: AppTheme.getCard(context),
+              title: Text(
                 'Discard changes?',
-                style: TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
               ),
-              content: const Text(
+              content: Text(
                 'You have unsaved changes. Are you sure you want to discard them?',
-                style: TextStyle(color: AppTheme.textSecondary),
+                style: TextStyle(color: AppTheme.getTextSecondary(context)),
               ),
               actions: [
                 TextButton(
@@ -437,13 +437,13 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
-          children: const [
-            Icon(Icons.check_circle, color: Colors.white, size: 20),
+          children: [
+            Icon(Icons.check_circle, color: AppTheme.getTextPrimary(context), size: 20),
             SizedBox(width: 12),
             Text(
               'Settings saved',
               style: TextStyle(
-                color: Colors.white,
+                color: AppTheme.getTextPrimary(context),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -679,7 +679,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppTheme.cardDark,
+      backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -692,12 +692,12 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
               children: [
                 const Icon(Icons.event, color: AppTheme.primaryTeal),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Tournament Schedule',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ],
@@ -730,16 +730,16 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
             ),
 
             const SizedBox(height: 24),
-            const Divider(color: AppTheme.borderGray),
+            Divider(color: AppTheme.getBorder(context)),
             const SizedBox(height: 16),
 
             // Cascade Options
-            const Text(
+            Text(
               'Apply to:',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
               ),
             ),
             const SizedBox(height: 12),
@@ -774,9 +774,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(
+                  child: Text(
                     'Cancel',
-                    style: TextStyle(color: AppTheme.textSecondary),
+                    style: TextStyle(color: AppTheme.getTextSecondary(context)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -819,7 +819,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceDark,
+          color: AppTheme.getSurface(context),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -832,9 +832,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -844,7 +844,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color:
-                          isSet ? AppTheme.textPrimary : AppTheme.textSecondary,
+                          isSet ? AppTheme.getTextPrimary(context) : AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ],
@@ -853,9 +853,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
             if (onClear != null)
               GestureDetector(
                 onTap: onClear,
-                child: const Icon(
+                child: Icon(
                   Icons.close,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                   size: 18,
                 ),
               ),
@@ -897,15 +897,15 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                       fontSize: 14,
                       color:
                           enabled
-                              ? AppTheme.textPrimary
-                              : AppTheme.textSecondary,
+                              ? AppTheme.getTextPrimary(context)
+                              : AppTheme.getTextSecondary(context),
                     ),
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ],
@@ -926,9 +926,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
       builder: (context, child) {
         return Theme(
           data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
+            colorScheme: ColorScheme.dark(
               primary: AppTheme.primaryTeal,
-              surface: AppTheme.surfaceDark,
+              surface: AppTheme.getSurface(context),
             ),
           ),
           child: child!,
@@ -956,9 +956,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
       builder: (context, child) {
         return Theme(
           data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
+            colorScheme: ColorScheme.dark(
               primary: AppTheme.primaryTeal,
-              surface: AppTheme.surfaceDark,
+              surface: AppTheme.getSurface(context),
             ),
           ),
           child: child!,

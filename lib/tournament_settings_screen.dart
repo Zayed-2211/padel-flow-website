@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'main.dart';
+import 'models/mixer_tournament_models.dart';
 
 class TournamentSettingsScreen extends StatefulWidget {
   final TournamentState state;
@@ -88,10 +89,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
           const SizedBox(height: AppTheme.spacingSmall),
           
           Card(
-            color: AppTheme.surfaceDark,
+            color: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-              side: const BorderSide(color: AppTheme.borderGray, width: 1),
+              side: BorderSide(color: AppTheme.getBorder(context), width: 1),
             ),
             child: SwitchListTile(
               title: const Text(
@@ -140,10 +141,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
 
           // Game Format Setting
           Card(
-            color: AppTheme.surfaceDark,
+            color: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-              side: const BorderSide(color: AppTheme.borderGray, width: 1),
+              side: BorderSide(color: AppTheme.getBorder(context), width: 1),
             ),
             child: ListTile(
               leading: Container(
@@ -165,10 +166,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                 getGameFormatDisplayName(widget.state.gameFormat),
                 style: AppTheme.smallText,
               ),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.arrow_forward_ios,
                 size: 16,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
               ),
               onTap: () => _showGameFormatDialog(),
             ),
@@ -180,7 +181,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingMedium),
             decoration: BoxDecoration(
-              color: AppTheme.cardDark,
+              color: AppTheme.getCard(context),
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
               border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
             ),
@@ -228,7 +229,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(AppTheme.spacingMedium),
             decoration: BoxDecoration(
-              color: AppTheme.cardDark,
+              color: AppTheme.getCard(context),
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
               border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
             ),
@@ -338,10 +339,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
   }) {
     return Card(
       margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-      color: AppTheme.surfaceDark,
+      color: AppTheme.getSurface(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        side: const BorderSide(color: AppTheme.borderGray, width: 1),
+        side: BorderSide(color: AppTheme.getBorder(context), width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -350,12 +351,12 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             Container(
               padding: const EdgeInsets.all(AppTheme.spacingSmall),
               decoration: BoxDecoration(
-                color: AppTheme.cardDark,
+                color: AppTheme.getCard(context),
                 borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
               ),
               child: Icon(
                 icon,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
                 size: AppTheme.iconSizeMedium,
               ),
             ),
@@ -369,7 +370,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             Text(
               value,
               style: AppTheme.bodyText.copyWith(
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -389,7 +390,7 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceDark,
+        backgroundColor: AppTheme.getSurface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
         ),

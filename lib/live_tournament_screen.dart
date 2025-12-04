@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 import 'main.dart';
+import 'models/mixer_tournament_models.dart';
 import 'services/tournament_firebase_service.dart';
 import 'tournament_screen.dart';
 import 'player_stats_screen.dart';
@@ -88,14 +89,14 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
         if (!snapshot.hasData || !snapshot.data!.exists) {
           return Scaffold(
             appBar: AppBar(title: const Text('Tournament')),
-            body: const Center(
+            body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.search_off,
                     size: 64,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                   ),
                   SizedBox(height: AppTheme.spacingMedium),
                   Text('Tournament not found'),
@@ -321,7 +322,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: const Row(
               children: [
                 Icon(Icons.share, color: AppTheme.primaryTeal),
@@ -332,16 +333,16 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Share this code with other players to let them join:',
-                  style: AppTheme.bodyText,
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppTheme.spacingLarge),
                 Container(
                   padding: const EdgeInsets.all(AppTheme.spacingLarge),
                   decoration: BoxDecoration(
-                    color: AppTheme.surfaceDark,
+                    color: AppTheme.getSurface(context),
                     borderRadius: BorderRadius.circular(
                       AppTheme.borderRadiusMedium,
                     ),
@@ -398,7 +399,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -434,7 +435,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                         vertical: AppTheme.spacingSmall,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
+                        color: AppTheme.getCard(context),
                         borderRadius: BorderRadius.circular(
                           AppTheme.borderRadiusSmall,
                         ),
@@ -468,7 +469,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                                     Text(
                                       ' | ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                     Text(
@@ -481,7 +482,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                                     Text(
                                       ' (Serving: ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                     Text(
@@ -494,7 +495,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                                     Text(
                                       ')',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.textSecondary,
+                                        color: AppTheme.getTextSecondary(context),
                                       ),
                                     ),
                                   ],
@@ -502,10 +503,10 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_ios,
                             size: 16,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                           ),
                         ],
                       ),
@@ -676,13 +677,13 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                   vertical: AppTheme.spacingXSmall,
                 ),
                 decoration: BoxDecoration(
-                  color: AppTheme.cardDark,
+                  color: AppTheme.getCard(context),
                   borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
                 ),
                 child: Text(
                   'Sitting out: ${match.sittingOut}',
                   style: AppTheme.smallText.copyWith(
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -740,7 +741,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                     'VS',
                     style: AppTheme.bodyText.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ),
@@ -833,19 +834,19 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                       AppTheme.borderRadiusSmall,
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.visibility,
                         size: 16,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                       SizedBox(width: 4),
                       Text(
                         'View Only - Updates automatically',
                         style: TextStyle(
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           fontSize: 12,
                         ),
                       ),
