@@ -120,7 +120,8 @@ class TeamDetailScreen extends StatelessWidget {
 
   /// Build overall statistics card with compact tile design
   Widget _buildOverallStats(Map<String, dynamic> stats) {
-    final winRate = stats['winRate'] as int;
+    final winRateStr = stats['winRate'] as String;
+    final winRate = double.tryParse(winRateStr) ?? 0.0;
 
     return Card(
       margin: const EdgeInsets.all(16),
