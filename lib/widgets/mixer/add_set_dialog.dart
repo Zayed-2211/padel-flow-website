@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../app_theme.dart';
+import '../../app_theme.dart';
 
 class AddSetDialog extends StatefulWidget {
   final List<String> allPlayers;
@@ -74,36 +74,51 @@ class _AddSetDialogState extends State<AddSetDialog> {
       backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+        side: BorderSide(color: AppTheme.primaryTeal.withOpacity(0.3), width: 1.5),
       ),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(maxWidth: 360),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header
+            // Header with gradient and shadow
             Container(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMedium, vertical: 12),
               decoration: BoxDecoration(
-                color: AppTheme.primaryTeal,
+                gradient: LinearGradient(
+                  colors: [AppTheme.primaryTeal, AppTheme.primaryTeal.withOpacity(0.8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(AppTheme.borderRadiusMedium),
                   topRight: Radius.circular(AppTheme.borderRadiusMedium),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primaryTeal.withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Add New Set',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
+                        shadows: [
+                          Shadow(color: Colors.black26, blurRadius: 2, offset: Offset(0, 1)),
+                        ],
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
+                    icon: const Icon(Icons.close, color: Colors.white, size: 22),
                     onPressed: () => Navigator.pop(context),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -112,9 +127,9 @@ class _AddSetDialogState extends State<AddSetDialog> {
               ),
             ),
 
-            // Team selection
+            // Team selection - compact padding
             Padding(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              padding: const EdgeInsets.all(AppTheme.spacingSmall + 4),
               child: Column(
                 children: [
                   // Team 1

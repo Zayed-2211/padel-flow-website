@@ -15,7 +15,7 @@ class TeamTournamentJoinScreen extends StatefulWidget {
 class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _firebaseService = TeamTournamentFirebaseService();
+  final _firebaseService = TeamMixerFirebaseService();
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -163,7 +163,7 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                       width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textLight),
                       ),
                     )
                   : const Text(
@@ -171,7 +171,7 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppTheme.textLight,
                       ),
                     ),
             ),

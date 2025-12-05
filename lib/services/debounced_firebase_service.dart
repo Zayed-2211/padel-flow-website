@@ -10,7 +10,7 @@ import 'team_tournament_firebase_service.dart';
 /// 2. Call `immediateUpdate()` for critical updates (match results, etc.)
 /// 3. Call `flush()` before navigation or dispose to ensure pending writes complete
 class DebouncedFirebaseService {
-  final TeamTournamentFirebaseService _firebaseService;
+  final TeamMixerFirebaseService _firebaseService;
 
   /// Default debounce duration (2 seconds)
   static const Duration defaultDebounceDuration = Duration(seconds: 2);
@@ -32,10 +32,10 @@ class DebouncedFirebaseService {
   final Duration debounceDuration;
 
   DebouncedFirebaseService({
-    TeamTournamentFirebaseService? firebaseService,
+    TeamMixerFirebaseService? firebaseService,
     this.onSyncStatusChanged,
     this.debounceDuration = defaultDebounceDuration,
-  }) : _firebaseService = firebaseService ?? TeamTournamentFirebaseService();
+  }) : _firebaseService = firebaseService ?? TeamMixerFirebaseService();
 
   /// Whether there are pending changes that haven't been synced
   bool get hasUnsyncedChanges => _hasUnsyncedChanges;

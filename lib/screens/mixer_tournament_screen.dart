@@ -4,26 +4,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'main.dart';
-import 'models/mixer_tournament_models.dart';
-import 'app_theme.dart';
-import 'player_stats_screen.dart';
-import 'services/firebase_service.dart';
-import 'services/tournament_firebase_service.dart';
-import 'services/tournament_sorting_engine.dart';
-import 'services/mixer_match_generator.dart';
-import 'widgets/match_filter_dialog.dart';
-import 'widgets/add_set_dialog.dart';
-import 'tournament_settings_screen.dart';
+import '../main.dart';
+import '../models/mixer_tournament_models.dart';
+import '../app_theme.dart';
+import 'mixer_player_stats_screen.dart';
+import '../services/firebase_service.dart';
+import '../services/mixer_firebase_service.dart';
+import '../services/mixer_sorting_engine.dart';
+import '../services/mixer_match_generator.dart';
+import '../widgets/mixer/match_filter_dialog.dart';
+import '../widgets/mixer/add_set_dialog.dart';
+import '../widgets/mixer/match_card.dart';
+import '../widgets/mixer/rankings_dialog.dart';
+import '../widgets/mixer/share_dialog.dart';
+import 'mixer_settings_screen.dart';
 
-class TournamentScreen extends StatefulWidget {
-  const TournamentScreen({super.key});
+class MixerTournamentScreen extends StatefulWidget {
+  const MixerTournamentScreen({super.key});
 
   @override
-  State<TournamentScreen> createState() => _TournamentScreenState();
+  State<MixerTournamentScreen> createState() => _MixerTournamentScreenState();
 }
 
-class _TournamentScreenState extends State<TournamentScreen>
+class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     with SingleTickerProviderStateMixin {
   TournamentState? state;
   bool isLoading = true;
@@ -122,7 +125,7 @@ class _TournamentScreenState extends State<TournamentScreen>
     _firebaseListener?.cancel();
 
     // Listen to tournament changes
-    _firebaseListener = TournamentFirebaseService()
+    _firebaseListener = MixerFirebaseService()
         .listenToTournament(state!.gameCode!)
         .listen(
           (snapshot) {
@@ -213,7 +216,7 @@ class _TournamentScreenState extends State<TournamentScreen>
           });
         }
         try {
-          await TournamentFirebaseService().updateTournament(
+          await MixerFirebaseService().updateTournament(
             gameCode: state!.gameCode!,
             tournamentData: state!,
           );
@@ -260,7 +263,7 @@ class _TournamentScreenState extends State<TournamentScreen>
 
     try {
       // First, push local changes to Firebase
-      await TournamentFirebaseService().updateTournament(
+      await MixerFirebaseService().updateTournament(
         gameCode: state!.gameCode!,
         tournamentData: state!,
       );
@@ -397,7 +400,7 @@ class _TournamentScreenState extends State<TournamentScreen>
 
     // Run new sorting algorithm
     try {
-      final sortedSchedule = TournamentSortingEngine.sortSchedule(
+      final sortedSchedule = MixerSortingEngine.sortSchedule(
         allSets: state!.schedule,
         allPlayers: allPlayers,
         forcedCurrentSet: forcedCurrent,
@@ -432,7 +435,15 @@ class _TournamentScreenState extends State<TournamentScreen>
     }
 
     setState(() {
-      // Set priority to 1000 (high priority)
+      // CRITICAL FIX: Reset all other priorities to default (0)
+      // This ensures only ONE set is "next up"
+      for (var m in state!.schedule) {
+        if (m.status == 'upcoming') {
+          m.queuePriority = 0;
+        }
+      }
+      
+      // Set THIS match's priority to 1000 (high priority)
       match.queuePriority = 1000;
       
       // Re-sort schedule
@@ -982,7 +993,10 @@ class _TournamentScreenState extends State<TournamentScreen>
             match.gamesCount = match.gamesCount == 2 ? 3 : 2;
             break;
 
-          case 'mark-skipped':
+          case 'prioritize':
+        _moveSetToNextUp(index);
+        break;
+      case 'mark-skipped':
             match.status = 'skipped';
             match.winner = null;
             match.isEditing = false;
@@ -1010,132 +1024,11 @@ class _TournamentScreenState extends State<TournamentScreen>
     showDialog(
       context: context,
       builder:
-          (context) => AlertDialog(
-            backgroundColor: AppTheme.getSurface(context),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-            ),
-            title: const Text('Player Rankings', style: AppTheme.titleText),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: sortedPlayers.length,
-                itemBuilder: (context, index) {
-                  final player = sortedPlayers[index];
-                  return InkWell(
-                    onTap: () {
-                      Navigator.pop(context); // Close rankings dialog
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) => PlayerStatsScreen(
-                                playerName: player.name,
-                                allMatches: state!.schedule,
-                                allPlayers: state!.players,
-                              ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(
-                        bottom: AppTheme.spacingSmall,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppTheme.spacingMedium,
-                        vertical: AppTheme.spacingSmall,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.getCard(context),
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.borderRadiusSmall,
-                        ),
-                        border: Border.all(
-                          color: AppTheme.primaryTeal.withOpacity(0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${index + 1}. ${player.name}',
-                                  style: AppTheme.bodyText.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                ),
-                                const SizedBox(height: AppTheme.spacingXSmall),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${player.wins}',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.successGreen,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      ' | ',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${player.losses}',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.errorRed,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      ' (Serving: ',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${servingCounts[player.name] ?? 0}',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.warningAmber,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      ')',
-                                      style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward_ios,
-                            size: AppTheme.fontSizeBody,
-                            color: AppTheme.getTextSecondary(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: AppTheme.primaryButton(),
-                child: const Text('Close'),
-              ),
-            ],
+          (context) => MixerRankingsDialog(
+            sortedPlayers: sortedPlayers,
+            servingCounts: servingCounts,
+            allMatches: state!.schedule,
+            allPlayers: state!.players,
           ),
     );
   }
@@ -1361,7 +1254,7 @@ class _TournamentScreenState extends State<TournamentScreen>
     showDialog(
       context: context,
       builder:
-          (context) => _ShareTournamentDialog(
+          (context) => MixerShareDialog(
             gameCode: state!.gameCode!,
             accessSettings: accessSettings,
           ),
@@ -1429,7 +1322,7 @@ class _TournamentScreenState extends State<TournamentScreen>
 
   // Filter methods
   void _showFilterDialog() async {
-    final result = await showDialog<Map<String, List<String>>>(
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder:
           (context) => MatchFilterDialog(
@@ -1443,13 +1336,43 @@ class _TournamentScreenState extends State<TournamentScreen>
 
     if (result != null) {
       setState(() {
-        _filterTeam1 = result['team1'] ?? [];
-        _filterTeam2 = result['team2'] ?? [];
-        _filterSittingOut = result['sittingOut'] ?? [];
+        _filterTeam1 = List<String>.from(result['team1'] ?? []);
+        _filterTeam2 = List<String>.from(result['team2'] ?? []);
+        _filterSittingOut = List<String>.from(result['sittingOut'] ?? []);
         _isFilterActive =
             _filterTeam1.isNotEmpty ||
             _filterTeam2.isNotEmpty ||
             _filterSittingOut.isNotEmpty;
+        
+        // If user chose to skip non-matching sets
+        final skipOthers = result['skipOthers'] as bool? ?? false;
+        if (skipOthers && _isFilterActive) {
+          int skippedCount = 0;
+          for (int i = 0; i < state!.schedule.length; i++) {
+            final match = state!.schedule[i];
+            // Only skip upcoming sets that don't match the filter
+            if (match.status == 'upcoming' && !_matchesFilter(match)) {
+              match.status = 'skipped';
+              skippedCount++;
+            }
+          }
+          
+          // Show feedback
+          if (skippedCount > 0) {
+            _updatePlayerWins();
+            _updateCurrentSet();
+            _resortSchedule();
+            _saveState();
+            
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('$skippedCount sets skipped. Continue with filtered players only.'),
+                backgroundColor: AppTheme.warningAmber,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
+        }
       });
     }
   }
@@ -1538,9 +1461,19 @@ class _TournamentScreenState extends State<TournamentScreen>
     return true;
   }
 
+  /// Check if user has editing permissions (Admin or Editor)
+  bool get _canEdit {
+    // If no role set (offline tournament or owner), allow editing
+    // Also treat empty string as null
+    if (state?.userRole == null || state!.userRole!.isEmpty) return true;
+    // Only allow editing for Admin and Editor roles
+    return state!.userRole == 'Admin' || state!.userRole == 'Editor';
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    // Only block if we have NO data. If we have data, we just show it (maybe with a progress bar in app bar)
+    if (isLoading && state == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
@@ -1553,33 +1486,37 @@ class _TournamentScreenState extends State<TournamentScreen>
 
     return Scaffold(
       appBar: AppBar(
+        elevation: 2,
+        shadowColor: Colors.black.withOpacity(0.1),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isSyncing) ...[
-              const SizedBox(
+              SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryTeal),
                 ),
               ),
               const SizedBox(width: 8),
             ],
             if (_isFilterActive)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryTeal,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.5), width: 1),
                 ),
                 child: Text(
                   'FILTERED',
                   style: AppTheme.smallText.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppTheme.textLight,
-                    fontSize: 10,
+                    fontSize: 11,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -1587,13 +1524,13 @@ class _TournamentScreenState extends State<TournamentScreen>
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings),
+            icon: const Icon(Icons.settings_outlined, size: 24),
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder:
-                      (context) => TournamentSettingsScreen(
+                      (context) => MixerSettingsScreen(
                         state: state!,
                         onAutoSortChanged: (value) async {
                           setState(() {
@@ -1620,8 +1557,9 @@ class _TournamentScreenState extends State<TournamentScreen>
                 isSyncing
                     ? Icons.cloud_sync
                     : _syncError != null
-                    ? Icons.cloud_off
-                    : Icons.cloud_done,
+                    ? Icons.cloud_off_outlined
+                    : Icons.cloud_done_outlined,
+                size: 24,
                 color:
                     isSyncing
                         ? AppTheme.primaryTeal
@@ -1638,7 +1576,7 @@ class _TournamentScreenState extends State<TournamentScreen>
                       : 'Tap to sync/reload',
             ),
             IconButton(
-              icon: const Icon(Icons.share),
+              icon: const Icon(Icons.share_outlined, size: 24),
               onPressed: () => _showGameCodeDialog(context),
               tooltip: 'Share game code',
             ),
@@ -1649,8 +1587,25 @@ class _TournamentScreenState extends State<TournamentScreen>
         children: [
           Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              // Info Bar - Enhanced with gradient background
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                margin: const EdgeInsets.all(AppTheme.spacingMedium),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppTheme.primaryTeal.withOpacity(0.15),
+                      AppTheme.primaryTeal.withOpacity(0.05),
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppTheme.primaryTeal.withOpacity(0.3),
+                    width: 1,
+                  ),
+                ),
                 child: Builder(
                   builder: (context) {
                     // Calculate remaining sets
@@ -1671,12 +1626,33 @@ class _TournamentScreenState extends State<TournamentScreen>
                                 .length
                             : state!.schedule.length;
 
-                    return Text(
-                      _isFilterActive
-                          ? '$filteredCount Sets (filtered)'
-                          : '${state!.schedule.length} Total Sets ($remainingSets remaining)',
-                      style: AppTheme.bodyTextSecondary,
-                      textAlign: TextAlign.center,
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.sports_tennis,
+                          color: AppTheme.primaryTeal,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _isFilterActive
+                              ? '$filteredCount Sets (filtered)'
+                              : '${state!.schedule.length} Total • $remainingSets Remaining',
+                          style: const TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black26,
+                                blurRadius: 2,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -1768,7 +1744,19 @@ class _TournamentScreenState extends State<TournamentScreen>
                           itemBuilder: (context, displayIndex) {
                             final originalIndex =
                                 sortedMatches[displayIndex].key;
-                            return _buildMatchCard(originalIndex);
+                            return MixerMatchCard(
+                              match: state!.schedule[originalIndex],
+                              index: originalIndex,
+                              onAction: _handleMatchAction,
+                              currentSetIndex: state!.currentSetIndex,
+                              onGameCountChanged: (games) {
+                                setState(() {
+                                  state!.schedule[originalIndex].gamesCount = games;
+                                });
+                              },
+                              availableGameCounts: getAvailableGameCounts(state!.gameFormat),
+                              canEdit: _canEdit,
+                            );
                           },
                         );
                       },
@@ -1777,843 +1765,181 @@ class _TournamentScreenState extends State<TournamentScreen>
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(AppTheme.spacingMedium),
+                padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingSmall, vertical: AppTheme.spacingSmall),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return Row(
                       children: [
+                        // Rankings - Outlined secondary action
                         Expanded(
-                          child: ElevatedButton(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.emoji_events_outlined, size: 18),
+                            label: const Text(
+                              'RANKINGS',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
                             onPressed: _showRankings,
-                            style: AppTheme.secondaryButtonThemed(context,),
-                            child: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('Rankings'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.primaryTeal,
+                              side: const BorderSide(color: AppTheme.primaryTeal, width: 2),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppTheme.spacingSmall),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _confirmExtendTournament,
-                            style: AppTheme.primaryButton(),
-                            child: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('Extend'),
+                          // Only show Extend/End buttons for Admin/Editor
+                          if (_canEdit) ...[
+                            const SizedBox(width: AppTheme.spacingSmall),
+                            // Extend - Gradient primary action with outline
+                            Expanded(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: AppTheme.winGradient(AppTheme.primaryTeal),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.5), width: 1),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppTheme.primaryTeal.withOpacity(0.25),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                                  label: const Text(
+                                    'EXTEND',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                      shadows: [
+                                        Shadow(
+                                          color: Colors.black26,
+                                          blurRadius: 2,
+                                          offset: Offset(0, 1),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  onPressed: _confirmExtendTournament,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: AppTheme.spacingSmall),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _confirmEndTournament,
-                            style: AppTheme.dangerButton(),
-                            child: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('End'),
+                            const SizedBox(width: AppTheme.spacingSmall),
+                            // End - Outlined destructive action
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                                label: const Text(
+                                  'END',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                onPressed: _confirmEndTournament,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppTheme.errorRed,
+                                  side: const BorderSide(color: AppTheme.errorRed, width: 2),
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    );
+                          ],
+                        ],
+                      );
                   },
                 ),
               ),
             ],
           ),
           // Floating Action Buttons positioned above bottom bar on the right
-          Positioned(
-            right: 16,
-            bottom: 96, // Above the bottom button bar with more spacing
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Add Set button
-                FloatingActionButton(
-                  heroTag: 'addSet',
-                  onPressed: _showAddSetDialog,
-                  backgroundColor: AppTheme.primaryTeal,
-                  tooltip: 'Add new set',
-                  child: const Icon(Icons.add, color: AppTheme.textLight),
-                ),
-                const SizedBox(height: AppTheme.spacingMedium),
-                // Filter button
-                FloatingActionButton(
-                  heroTag: 'filter',
-                  onPressed: _isFilterActive ? _clearFilter : _showFilterDialog,
-                  backgroundColor:
-                      _isFilterActive
-                          ? AppTheme.errorRed
-                          : AppTheme.warningAmber,
-                  tooltip: _isFilterActive ? 'Clear filter' : 'Filter sets',
-                  child: Icon(
-                    _isFilterActive ? Icons.close : Icons.filter_alt,
-                    color: AppTheme.textLight,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMatchCard(int index) {
-    final match = state!.schedule[index];
-
-    Color cardColor;
-    Color? borderColor;
-    Widget? statusWidget;
-    List<Widget> actionButtons = [];
-
-    if (match.isEditing) {
-      cardColor = AppTheme.getCard(context);
-      borderColor = AppTheme.primaryTeal;
-      statusWidget = _buildStatusChip('EDITING', AppTheme.primaryTeal);
-
-      final otherTeam = match.winner == 1 ? match.team2 : match.team1;
-      actionButtons = [
-        const SizedBox(height: AppTheme.spacingMedium),
-        SizedBox(
-          height: AppTheme.buttonHeightStandard,
-          child: Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: ElevatedButton(
-                  onPressed: () => _handleMatchAction(index, 'change-winner'),
-                  style: AppTheme.primaryButton(
-                    fontSize: AppTheme.fontSizeSmall,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Winner: ${otherTeam[0]} & ${otherTeam[1]}'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppTheme.spacingSmall),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton(
-                  onPressed: () => _handleMatchAction(index, 'mark-skipped'),
-                  style: AppTheme.warningButton(
-                    fontSize: AppTheme.fontSizeMedium,
-                  ),
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Skip', textAlign: TextAlign.center),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTheme.spacingSmall),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: Text(
-                'Games:',
-                style: TextStyle(color: AppTheme.getTextPrimary(context)),
-                textAlign: TextAlign.right,
-              ),
-            ),
-            const SizedBox(width: AppTheme.spacingSmall),
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingSmall,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.getCard(context),
-                  borderRadius: BorderRadius.circular(
-                    AppTheme.borderRadiusSmall,
-                  ),
-                  border: Border.all(
-                    color: AppTheme.primaryTeal.withOpacity(0.3),
-                    width: AppTheme.borderWidthThin,
-                  ),
-                ),
-                child: DropdownButton<int>(
-                  value: match.gamesCount,
-                  isExpanded: true,
-                  underline: const SizedBox(),
-                  dropdownColor: AppTheme.getCard(context),
-                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
-                  items:
-                      getAvailableGameCounts(state!.gameFormat)
-                          .map(
-                            (games) => DropdownMenuItem(
-                              value: games,
-                              child: Text('$games Games'),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        match.gamesCount = value;
-                      });
-                    }
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppTheme.spacingMedium),
-        Row(
-          children: [
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () => _handleMatchAction(index, 'done-edit'),
-                style: AppTheme.primaryButton(
-                  fontSize: AppTheme.fontSizeMedium,
-                ),
-                child: const Text('Done'),
-              ),
-            ),
-            const SizedBox(width: AppTheme.spacingSmall),
-            Expanded(
-              child: TextButton(
-                onPressed: () => _handleMatchAction(index, 'cancel-edit'),
-                style: AppTheme.secondaryButtonThemed(context,
-                  fontSize: AppTheme.fontSizeMedium,
-                ),
-                child: const Text('Cancel'),
-              ),
-            ),
-          ],
-        ),
-      ];
-    } else {
-      switch (match.status) {
-        case 'done':
-          cardColor = AppTheme.successGreen.withOpacity(0.15);
-          borderColor = AppTheme.successGreen;
-          statusWidget = _buildStatusChip(
-            '${match.winner == 1 ? 'TEAM 1 WON' : 'TEAM 2 WON'} (${match.gamesCount} games)',
-            AppTheme.successGreen,
-          );
-          actionButtons = [
-            const SizedBox(height: AppTheme.spacingMedium),
-            TextButton(
-              onPressed: () => _handleMatchAction(index, 'start-edit'),
-              style: AppTheme.secondaryButtonThemed(context,
-                fontSize: AppTheme.fontSizeMedium,
-              ),
-              child: const Text('Edit'),
-            ),
-          ];
-          break;
-
-        case 'current':
-          cardColor = AppTheme.getSurface(context);
-          borderColor = AppTheme.warningAmber;
-          statusWidget = _buildStatusChip('NOW PLAYING', AppTheme.warningAmber);
-          actionButtons = [
-            const SizedBox(height: AppTheme.spacingMedium),
-            SizedBox(
-              height: AppTheme.buttonHeightStandard,
-              child: Row(
+          // Only show for Admin/Editor roles
+          if (_canEdit)
+            Positioned(
+              right: 16,
+              bottom: 96, // Above the bottom button bar with more spacing
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: ElevatedButton(
-                      onPressed:
-                          () => _handleMatchAction(index, 'win', team: 1),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.team1Bg,
-                        foregroundColor: AppTheme.textLight,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.borderRadiusSmall,
-                          ),
-                        ),
-                      ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Team 1 Won', textAlign: TextAlign.center),
-                      ),
+                  // Add Set button - with outline
+                  Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withOpacity(0.3), width: 2),
                     ),
-                  ),
-                  const SizedBox(width: AppTheme.spacingSmall),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: () => _handleMatchAction(index, 'skip'),
-                      style: AppTheme.secondaryButtonThemed(context,
-                        fontSize: AppTheme.fontSizeMedium,
-                      ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Skip', textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppTheme.spacingSmall),
-                  Expanded(
-                    flex: 3,
-                    child: ElevatedButton(
-                      onPressed:
-                          () => _handleMatchAction(index, 'win', team: 2),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.team2Bg,
-                        foregroundColor: AppTheme.textLight,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.borderRadiusSmall,
-                          ),
-                        ),
-                      ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Team 2 Won', textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ];
-          break;
-
-        case 'skipped':
-          cardColor = AppTheme.getSurface(context).withOpacity(0.5);
-          borderColor = AppTheme.borderGray;
-          statusWidget = _buildStatusChip('SKIPPED', AppTheme.textSecondary);
-          actionButtons = [
-            const SizedBox(height: AppTheme.spacingMedium),
-            Center(
-              child: SizedBox(
-                width: AppTheme.buttonWidthNarrow,
-                child: ElevatedButton(
-                  onPressed: () => _handleMatchAction(index, 'play'),
-                  style: AppTheme.primaryButton(
-                    fontSize: AppTheme.fontSizeMedium,
-                  ),
-                  child: const Text('Play Now', textAlign: TextAlign.center),
-                ),
-              ),
-            ),
-          ];
-          break;
-
-        default: // upcoming
-          cardColor = AppTheme.getSurface(context);
-          borderColor = AppTheme.getBorder(context);
-          actionButtons = [
-            const SizedBox(height: AppTheme.spacingMedium),
-            Center(
-              child: SizedBox(
-                width: AppTheme.buttonWidthNarrow,
-                child: ElevatedButton(
-                  onPressed: () => _handleMatchAction(index, 'play'),
-                  style: AppTheme.secondaryButtonThemed(context,
-                    fontSize: AppTheme.fontSizeMedium,
-                  ),
-                  child: const Text('Play Now', textAlign: TextAlign.center),
-                ),
-              ),
-            ),
-          ];
-      }
-    }
-
-    // Check if this is the new current set with visual effect
-    // Apply effect to current set (which is always at top after sorting)
-    final bool showEffect =
-        _showNewCurrentSetEffect && match.status == 'current';
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      margin: const EdgeInsets.only(bottom: AppTheme.spacingMedium),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        border: Border.all(
-          color: borderColor,
-          width: AppTheme.borderWidthMedium,
-        ),
-        // Add glowing shadow effect for new current set
-        boxShadow:
-            showEffect
-                ? [
-                  BoxShadow(
-                    color: AppTheme.primaryTeal.withOpacity(0.6),
-                    blurRadius: 20,
-                    spreadRadius: 5,
-                  ),
-                ]
-                : null,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Row(
-                    children: [
-                      // Priority indicator
-                      if (match.queuePriority > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Icon(
-                            Icons.star,
-                            size: 16,
-                            color: Colors.amber,
-                          ),
-                        ),
-                      Flexible(
-                        child: Text(
-                          match.setName ?? 'Set ${match.originalIndex + 1}',
-                          style: AppTheme.labelText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (statusWidget != null) statusWidget,
-                    // 3-dot menu for upcoming sets only
-                    if (match.status == 'upcoming') ...[
-                      const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        icon: Icon(
-                          Icons.more_vert,
-                          color: AppTheme.getTextSecondary(context),
-                          size: 20,
-                        ),
-                        color: AppTheme.getCard(context),
-                        onSelected: (value) {
-                          if (value == 'move_to_next') {
-                            _moveSetToNextUp(index);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'move_to_next',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.arrow_upward,
-                                  size: 18,
-                                  color: AppTheme.primaryTeal,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Move to Next Up',
-                                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
-                                ),
-                              ],
-                            ),
-                          ),
+                    child: FloatingActionButton(
+                      heroTag: 'addSet',
+                      onPressed: _showAddSetDialog,
+                      backgroundColor: AppTheme.primaryTeal,
+                      foregroundColor: Colors.white,
+                      elevation: 6,
+                      tooltip: 'Add new set',
+                      child: const Icon(
+                        Icons.add_rounded,
+                        size: 28,
+                        shadows: [
+                          Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
                         ],
                       ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-            if (match.sittingOut != null && match.sittingOut!.isNotEmpty) ...[
-              const SizedBox(height: AppTheme.spacingXSmall),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingSmall,
-                  vertical: AppTheme.spacingXSmall,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.getCard(context),
-                  borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
-                ),
-                child: Text(
-                  'Sitting out: ${match.sittingOut}',
-                  style: AppTheme.smallText.copyWith(
-                    color: AppTheme.getTextSecondary(context),
-                    fontStyle: FontStyle.italic,
+                    ),
                   ),
-                  overflow: TextOverflow.visible,
-                  softWrap: true,
-                ),
-              ),
-            ],
-            const SizedBox(height: AppTheme.spacingMedium),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(AppTheme.spacingSmall),
+                  const SizedBox(height: AppTheme.spacingMedium),
+                  // Filter button - with outline
+                  Container(
                     decoration: BoxDecoration(
-                      color: AppTheme.team1Bg.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(
-                        AppTheme.borderRadiusSmall,
-                      ),
-                      border:
-                          match.status == 'done' && match.winner == 1
-                              ? Border.all(
-                                color: AppTheme.successGreen,
-                                width: AppTheme.borderWidthThick,
-                              )
-                              : null,
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          match.team1[0],
-                          style: AppTheme.bodyText.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.team1Color,
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: AppTheme.spacingXSmall),
-                        Text(
-                          match.team1[1],
-                          style: AppTheme.bodyText.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.team1Color,
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spacingSmall,
-                  ),
-                  child: Text(
-                    'VS',
-                    style: AppTheme.bodyText.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.getTextSecondary(context),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(AppTheme.spacingSmall),
-                    decoration: BoxDecoration(
-                      color: AppTheme.team2Bg.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(
-                        AppTheme.borderRadiusSmall,
-                      ),
-                      border:
-                          match.status == 'done' && match.winner == 2
-                              ? Border.all(
-                                color: AppTheme.successGreen,
-                                width: AppTheme.borderWidthThick,
-                              )
-                              : null,
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          match.team2[0],
-                          style: AppTheme.bodyText.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.team2Color,
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: AppTheme.spacingXSmall),
-                        Text(
-                          match.team2[1],
-                          style: AppTheme.bodyText.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.team2Color,
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (match.servingOrder != null &&
-                match.servingOrder!.isNotEmpty) ...[
-              const SizedBox(height: AppTheme.spacingSmall),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingSmall,
-                  vertical: AppTheme.spacingXSmall,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryTeal.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
-                  border: Border.all(
-                    color: AppTheme.primaryTeal.withOpacity(0.3),
-                    width: AppTheme.borderWidthThin,
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.sports_tennis,
-                      size: AppTheme.fontSizeBody,
-                      color: AppTheme.primaryTeal,
-                    ),
-                    const SizedBox(width: AppTheme.spacingXSmall),
-                    Text(
-                      'Serving order: ${match.servingOrder!.take(2).join(' → ')}',
-                      style: AppTheme.smallText.copyWith(
-                        color: AppTheme.primaryTeal,
-                        fontWeight: FontWeight.w600,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _isFilterActive 
+                            ? AppTheme.primaryTeal.withOpacity(0.5)
+                            : Colors.white.withOpacity(0.3), 
+                        width: 2,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ],
-            ...actionButtons,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusChip(String text, Color color) {
-    return Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spacingSmall,
-          vertical: AppTheme.spacingXSmall,
-        ),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(AppTheme.spacingXSmall),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            text,
-            style: AppTheme.smallText.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Share Tournament Dialog with Access Settings Display
-class _ShareTournamentDialog extends StatefulWidget {
-  final String gameCode;
-  final Map<String, dynamic>? accessSettings;
-
-  const _ShareTournamentDialog({required this.gameCode, this.accessSettings});
-
-  @override
-  State<_ShareTournamentDialog> createState() => _ShareTournamentDialogState();
-}
-
-class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
-  bool _isPasswordVisible = false;
-
-  String _getAccessModeText() {
-    if (widget.accessSettings == null) return 'Loading...';
-
-    final allowViewers =
-        widget.accessSettings!['allowViewers'] as bool? ?? false;
-    final allowEditors =
-        widget.accessSettings!['allowEditors'] as bool? ?? false;
-
-    if (allowViewers && allowEditors) {
-      return 'Mix (Viewers & Editors)';
-    } else if (allowEditors) {
-      return 'Editors Only';
-    } else if (allowViewers) {
-      return 'Viewers Only';
-    }
-    return 'Unknown';
-  }
-
-  IconData _getAccessIcon() {
-    if (widget.accessSettings == null) return Icons.help_outline;
-
-    final allowViewers =
-        widget.accessSettings!['allowViewers'] as bool? ?? false;
-    final allowEditors =
-        widget.accessSettings!['allowEditors'] as bool? ?? false;
-
-    if (allowViewers && allowEditors) {
-      return Icons.people;
-    } else if (allowEditors) {
-      return Icons.edit;
-    } else if (allowViewers) {
-      return Icons.visibility;
-    }
-    return Icons.help_outline;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final editorPassword = widget.accessSettings?['editorPassword'] as String?;
-    final hasPassword = editorPassword != null && editorPassword.isNotEmpty;
-
-    return AlertDialog(
-      backgroundColor: AppTheme.getCard(context),
-      title: const Row(
-        children: [
-          Icon(Icons.share, color: AppTheme.primaryTeal),
-          SizedBox(width: 8),
-          Text('Share Tournament', style: AppTheme.titleText),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Share this code with other players to let them join:',
-            style: TextStyle(color: AppTheme.getTextPrimary(context)),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppTheme.spacingLarge),
-
-          // Game Code Display
-          Container(
-            padding: const EdgeInsets.all(AppTheme.spacingLarge),
-            decoration: BoxDecoration(
-              color: AppTheme.getSurface(context),
-              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-              border: Border.all(color: AppTheme.primaryTeal, width: 2),
-            ),
-            child: Text(
-              widget.gameCode,
-              style: AppTheme.heroText.copyWith(
-                color: AppTheme.primaryTeal,
-                letterSpacing: AppTheme.spacingSmall,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: AppTheme.spacingLarge),
-
-          // Access Mode Display
-          Container(
-            padding: const EdgeInsets.all(AppTheme.spacingMedium),
-            decoration: BoxDecoration(
-              color: AppTheme.getSurface(context),
-              borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-              border: Border.all(color: AppTheme.borderGray),
-            ),
-            child: Row(
-              children: [
-                Icon(_getAccessIcon(), color: AppTheme.primaryTeal, size: 20),
-                const SizedBox(width: AppTheme.spacingSmall),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Access Mode', style: AppTheme.labelText),
-                      Text(
-                        _getAccessModeText(),
-                        style: AppTheme.bodyText.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    child: FloatingActionButton(
+                      heroTag: 'filter',
+                      onPressed: _isFilterActive ? _clearFilter : _showFilterDialog,
+                      backgroundColor:
+                          _isFilterActive
+                              ? Colors.white
+                              : AppTheme.primaryTeal,
+                      foregroundColor:
+                          _isFilterActive
+                              ? AppTheme.primaryTeal
+                              : Colors.white,
+                      elevation: 6,
+                      tooltip: _isFilterActive ? 'Clear filter' : 'Filter sets',
+                      child: Icon(
+                        _isFilterActive ? Icons.filter_alt_off_rounded : Icons.filter_alt_rounded,
+                        shadows: const [
+                          Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Editor Password Display (if exists)
-          if (hasPassword) ...[
-            const SizedBox(height: AppTheme.spacingMedium),
-            Container(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
-              decoration: BoxDecoration(
-                color: AppTheme.warningAmber.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-                border: Border.all(color: AppTheme.warningAmber),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.lock,
-                    color: AppTheme.warningAmber,
-                    size: 20,
-                  ),
-                  const SizedBox(width: AppTheme.spacingSmall),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Editor Password',
-                          style: AppTheme.labelText,
-                        ),
-                        Text(
-                          _isPasswordVisible ? editorPassword : '••••••••',
-                          style: AppTheme.bodyText.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
                     ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      _isPasswordVisible
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: AppTheme.warningAmber,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isPasswordVisible = !_isPasswordVisible;
-                      });
-                    },
-                    tooltip:
-                        _isPasswordVisible ? 'Hide password' : 'Show password',
                   ),
                 ],
               ),
             ),
-          ],
-
-          const SizedBox(height: AppTheme.spacingLarge),
-
-          // Copy Button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: widget.gameCode));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Game code ${widget.gameCode} copied!'),
-                    backgroundColor: AppTheme.successGreen,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-                Navigator.pop(context);
-              },
-              icon: const Icon(Icons.copy),
-              label: const Text('Copy Code'),
-              style: AppTheme.primaryButton(),
-            ),
-          ),
         ],
       ),
     );

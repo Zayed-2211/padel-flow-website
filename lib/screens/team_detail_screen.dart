@@ -424,11 +424,11 @@ class TeamDetailScreen extends StatelessWidget {
 
     Color borderColor;
     if (result == 'W') {
-      borderColor = Colors.green;
+      borderColor = AppTheme.successGreen;
     } else if (result == 'L') {
-      borderColor = Colors.red;
+      borderColor = AppTheme.errorRed;
     } else if (result == 'C') {
-      borderColor = Colors.grey;
+      borderColor = AppTheme.textSecondary;
     } else {
       borderColor = AppTheme.borderGray;
     }
@@ -541,10 +541,10 @@ class TeamDetailScreen extends StatelessWidget {
     Color color;
     switch (status) {
       case MatchStatus.finished:
-        color = Colors.green;
+        color = AppTheme.successGreen;
         break;
       case MatchStatus.cancelled:
-        color = Colors.grey;
+        color = AppTheme.textSecondary;
         break;
       default:
         color = Colors.blue;
@@ -631,9 +631,9 @@ class TeamDetailScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color:
                   wins > losses
-                      ? Colors.green.withOpacity(0.2)
+                      ? AppTheme.successGreen.withOpacity(0.2)
                       : wins < losses
-                      ? Colors.red.withOpacity(0.2)
+                      ? AppTheme.errorRed.withOpacity(0.2)
                       : Colors.orange.withOpacity(0.2),
               borderRadius: BorderRadius.circular(8),
             ),
@@ -644,9 +644,9 @@ class TeamDetailScreen extends StatelessWidget {
                 fontWeight: FontWeight.bold,
                 color:
                     wins > losses
-                        ? Colors.green
+                        ? AppTheme.successGreen
                         : wins < losses
-                        ? Colors.red
+                        ? AppTheme.errorRed
                         : Colors.orange,
               ),
             ),
@@ -698,7 +698,7 @@ class TeamDetailScreen extends StatelessWidget {
             child: Text(
               '$playerNumber',
               style: const TextStyle(
-                color: Colors.white,
+                color: AppTheme.textLight,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -937,9 +937,9 @@ class TeamDetailScreen extends StatelessWidget {
 
             Color color;
             if (myScore > opponentScore) {
-              color = Colors.green;
+              color = AppTheme.successGreen;
             } else if (myScore < opponentScore) {
-              color = Colors.red;
+              color = AppTheme.errorRed;
             } else {
               color = Colors.orange;
             }

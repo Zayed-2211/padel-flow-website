@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'app_theme.dart';
-import 'live_tournament_screen.dart';
-import 'screens/live_team_tournament_screen.dart';
+import '../app_theme.dart';
+import 'live_mixer_screen.dart';
+import 'live_team_tournament_screen.dart';
 
 /// Join Tournament Screen - Join mixer (6-digit) or team (8-digit) tournaments
-class UnifiedJoinTournamentScreen extends StatefulWidget {
-  const UnifiedJoinTournamentScreen({super.key});
+class JoinTournamentScreen extends StatefulWidget {
+  const JoinTournamentScreen({super.key});
 
   @override
-  State<UnifiedJoinTournamentScreen> createState() =>
-      _UnifiedJoinTournamentScreenState();
+  State<JoinTournamentScreen> createState() =>
+      _JoinTournamentScreenState();
 }
 
-class _UnifiedJoinTournamentScreenState
-    extends State<UnifiedJoinTournamentScreen> {
+class _JoinTournamentScreenState
+    extends State<JoinTournamentScreen> {
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
@@ -261,7 +261,7 @@ class _UnifiedJoinTournamentScreenState
           MaterialPageRoute(
             builder:
                 (context) =>
-                    LiveTournamentScreen(gameCode: code, userRole: userRole),
+                    LiveMixerScreen(gameCode: code, userRole: userRole),
           ),
         );
       }
@@ -372,7 +372,7 @@ class _UnifiedJoinTournamentScreenState
                       context,
                       MaterialPageRoute(
                         builder:
-                            (context) => LiveTournamentScreen(
+                            (context) => LiveMixerScreen(
                               gameCode: code,
                               userRole: 'Viewer',
                             ),

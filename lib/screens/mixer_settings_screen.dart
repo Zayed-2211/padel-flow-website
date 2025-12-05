@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'app_theme.dart';
-import 'main.dart';
-import 'models/mixer_tournament_models.dart';
+import '../app_theme.dart';
+import '../main.dart';
+import '../models/mixer_tournament_models.dart';
 
-class TournamentSettingsScreen extends StatefulWidget {
+class MixerSettingsScreen extends StatefulWidget {
   final TournamentState state;
   final Function(bool) onAutoSortChanged;
   final Function(GameFormat)? onGameFormatChanged;
 
-  const TournamentSettingsScreen({
+  const MixerSettingsScreen({
     super.key,
     required this.state,
     required this.onAutoSortChanged,
@@ -16,10 +16,10 @@ class TournamentSettingsScreen extends StatefulWidget {
   });
 
   @override
-  State<TournamentSettingsScreen> createState() => _TournamentSettingsScreenState();
+  State<MixerSettingsScreen> createState() => _MixerSettingsScreenState();
 }
 
-class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
+class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
   late bool autoSort;
 
   @override

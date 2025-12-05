@@ -3,23 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app_theme.dart';
-import '../tournament_screen.dart';
+import 'mixer_tournament_screen.dart';
 import '../services/firebase_service.dart';
-import '../services/tournament_firebase_service.dart';
-import '../services/tournament_sorting_engine.dart';
+import '../services/mixer_firebase_service.dart';
+import '../services/mixer_sorting_engine.dart';
 import '../services/auth_service.dart';
 import '../models/mixer_tournament_models.dart';
+import 'package:provider/provider.dart';
+import '../providers/pro_provider.dart';
+import 'pro_offer_screen.dart';
 
-class SetupScreen extends StatefulWidget {
+class MixerSetupScreen extends StatefulWidget {
   final TournamentType tournamentType;
 
-  const SetupScreen({super.key, this.tournamentType = TournamentType.mixer});
+  const MixerSetupScreen({super.key, this.tournamentType = TournamentType.mixer});
 
   @override
-  State<SetupScreen> createState() => _SetupScreenState();
+  State<MixerSetupScreen> createState() => _MixerSetupScreenState();
 }
 
-class _SetupScreenState extends State<SetupScreen> {
+class _MixerSetupScreenState extends State<MixerSetupScreen> {
   int playerCount = 4;
   List<TextEditingController> controllers = [];
   bool autoSortSets = true; // Default: Automatically sort sets
@@ -204,7 +207,7 @@ class _SetupScreenState extends State<SetupScreen> {
         }
 
         try {
-          final tournamentService = TournamentFirebaseService();
+          final tournamentService = MixerFirebaseService();
 
           // New simplified logic:
           // - If password is empty: everyone joins as editor (allowViewers=false, allowEditors=true, no password)
@@ -260,7 +263,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   children: [
                     const Icon(
                       Icons.check_circle,
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       size: 20,
                     ),
                     const SizedBox(width: 12),
@@ -268,7 +271,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       child: Text(
                         'Tournament created! Code: $gameCode',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppTheme.textLight,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -296,13 +299,13 @@ class _SetupScreenState extends State<SetupScreen> {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(Icons.warning, color: Colors.white, size: 20),
+                    const Icon(Icons.warning, color: AppTheme.textLight, size: 20),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Failed to create online. Created offline instead.',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppTheme.textLight,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -329,12 +332,12 @@ class _SetupScreenState extends State<SetupScreen> {
             SnackBar(
               content: Row(
                 children: const [
-                  Icon(Icons.check_circle, color: Colors.white, size: 20),
+                  Icon(Icons.check_circle, color: AppTheme.textLight, size: 20),
                   SizedBox(width: 12),
                   Text(
                     'Tournament created!',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -356,7 +359,7 @@ class _SetupScreenState extends State<SetupScreen> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const TournamentScreen()),
+          MaterialPageRoute(builder: (context) => const MixerTournamentScreen()),
         );
       }
       print('✅ Navigation complete');
@@ -515,7 +518,7 @@ class _SetupScreenState extends State<SetupScreen> {
     }
 
     // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = TournamentSortingEngine.sortSchedule(
+    final sortedSchedule = MixerSortingEngine.sortSchedule(
       allSets: schedule,
       allPlayers: playerNames,
       forcedCurrentSet: null,
@@ -594,7 +597,7 @@ class _SetupScreenState extends State<SetupScreen> {
     }
 
     // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = TournamentSortingEngine.sortSchedule(
+    final sortedSchedule = MixerSortingEngine.sortSchedule(
       allSets: schedule,
       allPlayers: playerNames,
       forcedCurrentSet: null,
@@ -650,7 +653,7 @@ class _SetupScreenState extends State<SetupScreen> {
     }
 
     // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = TournamentSortingEngine.sortSchedule(
+    final sortedSchedule = MixerSortingEngine.sortSchedule(
       allSets: schedule,
       allPlayers: playerNames,
       forcedCurrentSet: null,
@@ -1309,7 +1312,7 @@ class _SetupScreenState extends State<SetupScreen> {
             .toList();
 
     // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = TournamentSortingEngine.sortSchedule(
+    final sortedSchedule = MixerSortingEngine.sortSchedule(
       allSets: schedule,
       allPlayers: playerNames,
       forcedCurrentSet: null,
@@ -1550,6 +1553,18 @@ class _SetupScreenState extends State<SetupScreen> {
                             ),
                             value: createOnline,
                             onChanged: (value) {
+                              if (value == true) {
+                                final isPro = context.read<ProProvider>().isPro;
+                                if (!isPro) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const ProOfferScreen(),
+                                    ),
+                                  );
+                                  return;
+                                }
+                              }
                               setState(() {
                                 createOnline = value ?? false;
                               });

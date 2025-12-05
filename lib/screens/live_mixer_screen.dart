@@ -5,21 +5,21 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'app_theme.dart';
-import 'main.dart';
-import 'models/mixer_tournament_models.dart';
-import 'services/tournament_firebase_service.dart';
-import 'tournament_screen.dart';
-import 'player_stats_screen.dart';
+import '../app_theme.dart';
+import '../main.dart';
+import '../models/mixer_tournament_models.dart';
+import '../services/mixer_firebase_service.dart';
+import 'mixer_tournament_screen.dart';
+import 'mixer_player_stats_screen.dart';
 
 /// Live tournament screen with real-time updates from Firestore
-class LiveTournamentScreen extends StatefulWidget {
+class LiveMixerScreen extends StatefulWidget {
   final String gameCode;
   final String?
   userRole; // 'Viewer', 'Editor', or null (will be determined from Firebase)
   final bool isRejoining; // Flag to indicate rejoining from history
 
-  const LiveTournamentScreen({
+  const LiveMixerScreen({
     super.key,
     required this.gameCode,
     this.userRole,
@@ -27,12 +27,12 @@ class LiveTournamentScreen extends StatefulWidget {
   });
 
   @override
-  State<LiveTournamentScreen> createState() => _LiveTournamentScreenState();
+  State<LiveMixerScreen> createState() => _LiveMixerScreenState();
 }
 
-class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
-  final TournamentFirebaseService _tournamentService =
-      TournamentFirebaseService();
+class _LiveMixerScreenState extends State<LiveMixerScreen> {
+  final MixerFirebaseService _tournamentService =
+      MixerFirebaseService();
 
   TournamentState? state;
   bool isLoading = true;
@@ -183,8 +183,8 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
           );
         }
 
-        // Use TournamentScreen for full editing experience
-        return TournamentScreen(key: ValueKey(widget.gameCode));
+        // Use MixerTournamentScreen for full editing experience
+        return MixerTournamentScreen(key: ValueKey(widget.gameCode));
       },
     );
   }
@@ -418,7 +418,7 @@ class _LiveTournamentScreenState extends State<LiveTournamentScreen> {
                         context,
                         MaterialPageRoute(
                           builder:
-                              (context) => PlayerStatsScreen(
+                              (context) => MixerPlayerStatsScreen(
                                 playerName: player.name,
                                 allMatches: state!.schedule,
                                 allPlayers: state!.players,

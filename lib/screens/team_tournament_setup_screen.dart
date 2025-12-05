@@ -9,6 +9,9 @@ import '../services/team_tournament_firebase_service.dart';
 import '../services/team_tournament_storage.dart';
 import 'team_tournament_screen.dart';
 import 'live_team_tournament_screen.dart';
+import 'package:provider/provider.dart';
+import '../providers/pro_provider.dart';
+import 'pro_offer_screen.dart';
 
 /// Screen for creating a new team tournament
 class TeamTournamentSetupScreen extends StatefulWidget {
@@ -133,7 +136,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
                 child: const Text(
                   'Discard',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: AppTheme.textLight),
                 ),
               ),
             ],
@@ -703,6 +706,18 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Checkbox(
                   value: _createOnline,
                   onChanged: (value) {
+                    if (value == true) {
+                      final isPro = context.read<ProProvider>().isPro;
+                      if (!isPro) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ProOfferScreen(),
+                          ),
+                        );
+                        return;
+                      }
+                    }
                     setState(() {
                       _createOnline = value ?? false;
                     });
@@ -807,7 +822,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             child: const Text(
               'Create Tournament',
               style: TextStyle(
-                color: Colors.white,
+                color: AppTheme.textLight,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -862,7 +877,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
                 child: const Text(
                   'Discard',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: AppTheme.textLight),
                 ),
               ),
             ],
@@ -1030,7 +1045,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       // If online tournament, save to Firebase
       String? tournamentCode;
       if (_createOnline) {
-        final firebaseService = TeamTournamentFirebaseService();
+        final firebaseService = TeamMixerFirebaseService();
         tournamentCode = await firebaseService.createTournament(
           tournamentData: generatedTournament,
           allowViewers: true,
@@ -1078,13 +1093,13 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle, color: AppTheme.textLight, size: 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     message,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

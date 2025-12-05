@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'app_theme.dart';
-import 'services/tournament_firebase_service.dart';
-import 'services/firebase_service.dart';
-import 'live_tournament_screen.dart';
+import '../app_theme.dart';
+import '../services/mixer_firebase_service.dart';
+import '../services/firebase_service.dart';
+import 'live_mixer_screen.dart';
 
-class JoinTournamentScreen extends StatefulWidget {
-  const JoinTournamentScreen({super.key});
+class JoinMixerScreen extends StatefulWidget {
+  const JoinMixerScreen({super.key});
 
   @override
-  State<JoinTournamentScreen> createState() => _JoinTournamentScreenState();
+  State<JoinMixerScreen> createState() => _JoinMixerScreenState();
 }
 
-class _JoinTournamentScreenState extends State<JoinTournamentScreen> {
+class _JoinMixerScreenState extends State<JoinMixerScreen> {
   final TextEditingController _codeController = TextEditingController();
-  final TournamentFirebaseService _tournamentService = TournamentFirebaseService();
+  final MixerFirebaseService _tournamentService = MixerFirebaseService();
   bool _isLoading = false;
   bool _checkingFirebase = true;
   String? _errorMessage;
@@ -91,7 +91,7 @@ class _JoinTournamentScreenState extends State<JoinTournamentScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => LiveTournamentScreen(gameCode: code),
+            builder: (context) => LiveMixerScreen(gameCode: code),
           ),
         );
       }

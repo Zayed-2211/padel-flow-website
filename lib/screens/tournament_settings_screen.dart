@@ -793,7 +793,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                   ),
                   child: const Text(
                     'Apply',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppTheme.textLight),
                   ),
                 ),
               ],
@@ -883,7 +883,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
               value: value,
               onChanged: enabled ? onChanged : null,
               activeColor: AppTheme.primaryTeal,
-              checkColor: Colors.white,
+              checkColor: AppTheme.textLight,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             const SizedBox(width: 8),

@@ -64,12 +64,12 @@ class TournamentCompletionDialog extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppTheme.withOpacity(Colors.white, 0.2),
+                      color: AppTheme.withOpacity(AppTheme.textLight, 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.emoji_events_rounded,
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       size: 40,
                     ),
                   ),
@@ -79,7 +79,7 @@ class TournamentCompletionDialog extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -90,14 +90,14 @@ class TournamentCompletionDialog extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppTheme.withOpacity(Colors.white, 0.2),
+                      color: AppTheme.withOpacity(AppTheme.textLight, 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       tournament.tournamentName,
                       style: const TextStyle(
                         fontSize: 13,
-                        color: Colors.white,
+                        color: AppTheme.textLight,
                         fontWeight: FontWeight.w500,
                       ),
                       textAlign: TextAlign.center,
@@ -267,14 +267,14 @@ class TournamentCompletionDialog extends StatelessWidget {
                         children: const [
                           Icon(
                             Icons.check_circle_rounded,
-                            color: Colors.white,
+                            color: AppTheme.textLight,
                             size: 20,
                           ),
                           SizedBox(width: 8),
                           Text(
                             'Finalize',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: AppTheme.textLight,
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
                             ),
@@ -308,7 +308,7 @@ class TournamentCompletionDialog extends StatelessWidget {
             standing: second,
             height: 70,
             medal: '🥈',
-            color: const Color(0xFFC0C0C0),
+            color: AppTheme.semiSilver,
           )
         else
           const SizedBox(width: 90),
@@ -320,7 +320,7 @@ class TournamentCompletionDialog extends StatelessWidget {
           standing: first,
           height: 95,
           medal: '🥇',
-          color: const Color(0xFFFFD700),
+          color: AppTheme.finalGold,
           isWinner: true,
         ),
 
@@ -332,7 +332,7 @@ class TournamentCompletionDialog extends StatelessWidget {
             standing: third,
             height: 55,
             medal: '🥉',
-            color: const Color(0xFFCD7F32),
+            color: AppTheme.thirdPlaceBronze,
           )
         else
           const SizedBox(width: 90),
@@ -505,7 +505,7 @@ class TournamentCompletedBanner extends StatelessWidget {
             children: [
               const Icon(
                 Icons.emoji_events,
-                color: Color(0xFFFFD700),
+                color: AppTheme.finalGold,
                 size: 28,
               ),
               const SizedBox(width: 12),
@@ -568,10 +568,10 @@ class FinalizeTournamentButton extends StatelessWidget {
       margin: const EdgeInsets.all(16),
       child: ElevatedButton.icon(
         onPressed: onPressed,
-        icon: const Icon(Icons.check_circle, color: Colors.white),
+        icon: const Icon(Icons.check_circle, color: AppTheme.textLight),
         label: const Text(
           'Finalize Tournament',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.successGreen,

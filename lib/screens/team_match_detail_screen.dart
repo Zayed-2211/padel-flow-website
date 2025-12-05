@@ -109,7 +109,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.event_busy, size: 80, color: Colors.grey),
+          const Icon(Icons.event_busy, size: 80, color: AppTheme.textSecondary),
           const SizedBox(height: 16),
           const Text(
             'BYE',
@@ -122,7 +122,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           const SizedBox(height: 8),
           Text(
             '${_match.teamHome.teamName} advances automatically',
-            style: const TextStyle(fontSize: 16, color: Colors.grey),
+            style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
@@ -148,7 +148,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           const SizedBox(height: 8),
           const Text(
             'Waiting for previous matches to complete',
-            style: TextStyle(fontSize: 16, color: Colors.grey),
+            style: TextStyle(fontSize: 16, color: AppTheme.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
@@ -209,7 +209,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
 
     switch (_match.status) {
       case MatchStatus.tbd:
-        badgeColor = Colors.grey;
+        badgeColor = AppTheme.textSecondary;
         statusText = 'TBD';
         break;
       case MatchStatus.scheduled:
@@ -221,15 +221,15 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         statusText = 'PLAYING NOW';
         break;
       case MatchStatus.finished:
-        badgeColor = Colors.green;
+        badgeColor = AppTheme.successGreen;
         statusText = 'FINISHED';
         break;
       case MatchStatus.cancelled:
-        badgeColor = Colors.red;
+        badgeColor = AppTheme.errorRed;
         statusText = 'CANCELLED';
         break;
       case MatchStatus.pending:
-        badgeColor = Colors.grey;
+        badgeColor = AppTheme.textSecondary;
         statusText = 'PENDING';
         break;
       case MatchStatus.inProgress:
@@ -237,7 +237,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         statusText = 'IN PROGRESS';
         break;
       case MatchStatus.completed:
-        badgeColor = Colors.green;
+        badgeColor = AppTheme.successGreen;
         statusText = 'COMPLETED';
         break;
     }
@@ -274,7 +274,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: Colors.grey,
+              color: AppTheme.textSecondary,
             ),
           ),
         ),
@@ -304,7 +304,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
               label,
               style: const TextStyle(
                 fontSize: 12,
-                color: Colors.grey,
+                color: AppTheme.textSecondary,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -327,12 +327,12 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             const SizedBox(height: 8),
             Text(
               team.player1,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
               textAlign: TextAlign.center,
             ),
             Text(
               team.player2,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],
@@ -404,7 +404,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                    color: AppTheme.textSecondary,
                   ),
                 ),
               ),
@@ -543,7 +543,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                 width: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textLight),
                 ),
               )
               : const Text(
@@ -551,7 +551,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: AppTheme.textLight,
                 ),
               ),
     );
@@ -886,7 +886,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.cardDark,
-            title: const Text('Error', style: TextStyle(color: Colors.red)),
+            title: const Text('Error', style: TextStyle(color: AppTheme.errorRed)),
             content: Text(
               message,
               style: const TextStyle(color: AppTheme.textLight),

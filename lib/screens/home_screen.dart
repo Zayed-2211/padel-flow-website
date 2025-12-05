@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app_theme.dart';
-import '../tournament_screen.dart';
-import '../unified_join_tournament_screen.dart';
-import '../continue_tournament_screen.dart';
-import '../settings_screen.dart';
+import 'mixer_tournament_screen.dart';
+import 'join_tournament_screen.dart';
+import 'tournament_history_screen.dart';
+import 'settings_screen.dart';
 import 'team_tournament_setup_screen.dart';
 import '../services/auth_service.dart';
 import '../models/mixer_tournament_models.dart';
-import 'setup_screen.dart';
+import 'mixer_setup_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               context,
                               MaterialPageRoute(
                                 builder:
-                                    (context) => const SetupScreen(
+                                    (context) => const MixerSetupScreen(
                                       tournamentType: TournamentType.mixer,
                                     ),
                               ),
@@ -147,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               MaterialPageRoute(
                                 builder:
                                     (context) =>
-                                        const UnifiedJoinTournamentScreen(),
+                                        const JoinTournamentScreen(),
                               ),
                             ),
                       ),
@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               MaterialPageRoute(
                                 builder:
                                     (context) =>
-                                        const ContinueTournamentScreen(),
+                                        const TournamentHistoryScreen(),
                               ),
                             ),
                       ),
@@ -344,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const TournamentScreen(),
+                      builder: (context) => const MixerTournamentScreen(),
                     ),
                   ),
             ),
@@ -404,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   'U')[0]
                               .toUpperCase(),
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppTheme.textLight,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -600,7 +600,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                   child: const Icon(
                     Icons.person,
                     size: 40,
-                    color: Colors.white,
+                    color: AppTheme.textLight,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -680,7 +680,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                     onPressed: _isLoading ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryTeal,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppTheme.textLight,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -693,7 +693,7 @@ class _LoginDialogState extends State<_LoginDialog> {
                               height: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: AppTheme.textLight,
                               ),
                             )
                             : Text(

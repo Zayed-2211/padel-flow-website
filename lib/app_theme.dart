@@ -22,11 +22,11 @@ class AppTheme {
   static const Color warningAmber = Color(0xFFFBBF24);
   static const Color infoBlue = Color(0xFF60A5FA); // Brighter blue
 
-  // Team Colors for Matches - Vibrant and Clear
-  static const Color team1Color = Color(0xFF60A5FA); // Bright blue
-  static const Color team2Color = Color(0xFFF472B6); // Bright pink
-  static const Color team1Bg = Color(0xFF3B82F6); // Vivid blue for bg
-  static const Color team2Bg = Color(0xFFEC4899); // Vivid pink for bg
+  // Team Colors for Matches - Cyanish theme (TEST)
+  static const Color team1Color = Color(0xFF00BCD4); // Cyan
+  static const Color team2Color = Color(0xFF26C6DA); // Light cyan
+  static const Color team1Bg = Color(0xFF00ACC1);    // Darker cyan for bg
+  static const Color team2Bg = Color(0xFF4DD0E1);    // Lighter cyan for bg
 
   // ============================================
   // STATUS COLORS - Match/Round/Stage Status
@@ -589,6 +589,49 @@ class AppTheme {
       border: Border.all(color: color, width: 1.5),
     );
   }
+
+  /// Glassmorphism decoration for team backgrounds
+  static BoxDecoration glassDecoration(BuildContext context, {Color? color, bool isWinner = false}) {
+    final baseColor = color ?? getSurface(context);
+    return BoxDecoration(
+      color: baseColor.withOpacity(0.35), // Increased opacity for better contrast
+      borderRadius: BorderRadius.circular(borderRadiusMedium),
+      border: Border.all(
+        color: isWinner ? successGreen : baseColor.withOpacity(0.4),
+        width: isWinner ? 2.0 : 1.0,
+      ),
+    );
+  }
+
+  /// Premium Gradient for Active Match Border
+  static LinearGradient activeBorderGradient = const LinearGradient(
+    colors: [primaryTeal, Color(0xFF22D3EE)], // Teal to Cyan
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  /// Premium Gradient for Win Buttons
+  static LinearGradient winGradient(Color baseColor) {
+    return LinearGradient(
+      colors: [baseColor, baseColor.withOpacity(0.8)],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    );
+  }
+
+  /// Glow Shadow for Active Match
+  static List<BoxShadow> activeGlow = [
+    BoxShadow(
+      color: primaryTeal.withOpacity(0.4),
+      blurRadius: 15,
+      spreadRadius: 2,
+    ),
+    BoxShadow(
+      color: primaryTeal.withOpacity(0.2),
+      blurRadius: 25,
+      spreadRadius: 5,
+    ),
+  ];
 
   /// Match card decoration with optional winner highlight
   static BoxDecoration matchCardDecoration({bool isWinner = false}) {

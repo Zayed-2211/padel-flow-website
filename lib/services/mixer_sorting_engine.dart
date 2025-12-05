@@ -368,7 +368,7 @@ class SetScorer {
 }
 
 /// Phase 5: Main Greedy Selection Algorithm
-class TournamentSortingEngine {
+class MixerSortingEngine {
   /// Main sorting function - returns optimally ordered list of sets
   static List<PadelMatch> sortSchedule({
     required List<PadelMatch> allSets,

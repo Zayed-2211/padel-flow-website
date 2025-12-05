@@ -37,90 +37,46 @@ extension AppThemeModeExtension on AppThemeMode {
 class ThemeProvider extends ChangeNotifier {
   static const String _themeKey = 'app_theme_mode';
   
-  AppThemeMode _themeMode = AppThemeMode.dark;
+  // Force dark mode
+  final AppThemeMode _themeMode = AppThemeMode.dark;
   bool _isInitialized = false;
 
-  /// Current theme mode
-  AppThemeMode get themeMode => _themeMode;
+  /// Current theme mode - always dark
+  AppThemeMode get themeMode => AppThemeMode.dark;
 
   /// Whether the provider has been initialized
   bool get isInitialized => _isInitialized;
 
-  /// Check if dark mode is currently active (considering system preference)
+  /// Check if dark mode is currently active - always true
   bool isDarkMode(BuildContext context) {
-    switch (_themeMode) {
-      case AppThemeMode.dark:
-        return true;
-      case AppThemeMode.light:
-        return false;
-      case AppThemeMode.system:
-        return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    }
+    return true;
   }
 
   /// Convert to Flutter's ThemeMode for MaterialApp
   ThemeMode get flutterThemeMode {
-    switch (_themeMode) {
-      case AppThemeMode.dark:
-        return ThemeMode.dark;
-      case AppThemeMode.light:
-        return ThemeMode.light;
-      case AppThemeMode.system:
-        return ThemeMode.system;
-    }
+    return ThemeMode.dark;
   }
 
-  /// Initialize the provider by loading saved preference
+  /// Initialize the provider
   Future<void> initialize() async {
-    if (_isInitialized) return;
-    
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedMode = prefs.getString(_themeKey);
-      
-      if (savedMode != null) {
-        _themeMode = AppThemeMode.values.firstWhere(
-          (mode) => mode.name == savedMode,
-          orElse: () => AppThemeMode.dark,
-        );
-      }
-    } catch (e) {
-      // Default to dark mode on error
-      _themeMode = AppThemeMode.dark;
-    }
-    
+    // No need to load preference anymore as we enforce dark mode
     _isInitialized = true;
     notifyListeners();
   }
 
-  /// Set the theme mode and persist to storage
+  /// Set the theme mode - disabled
   Future<void> setThemeMode(AppThemeMode mode) async {
-    if (_themeMode == mode) return;
-    
-    _themeMode = mode;
+    // Disabled - always dark
     notifyListeners();
-    
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_themeKey, mode.name);
-    } catch (e) {
-      // Ignore storage errors - theme still changes for current session
-    }
   }
 
-  /// Toggle between dark and light modes (skips system)
+  /// Toggle between dark and light modes - disabled
   Future<void> toggleTheme() async {
-    final newMode = _themeMode == AppThemeMode.dark 
-        ? AppThemeMode.light 
-        : AppThemeMode.dark;
-    await setThemeMode(newMode);
+    // Disabled
   }
 
-  /// Cycle through all theme modes: dark -> light -> system -> dark
+  /// Cycle through all theme modes - disabled
   Future<void> cycleThemeMode() async {
-    final modes = AppThemeMode.values;
-    final currentIndex = modes.indexOf(_themeMode);
-    final nextIndex = (currentIndex + 1) % modes.length;
-    await setThemeMode(modes[nextIndex]);
+    // Disabled
   }
 }

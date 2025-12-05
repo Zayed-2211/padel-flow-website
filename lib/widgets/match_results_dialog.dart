@@ -254,7 +254,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                   child: const Text(
                     'Save',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.textLight,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

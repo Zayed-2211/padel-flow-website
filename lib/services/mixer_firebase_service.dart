@@ -5,7 +5,7 @@ import '../main.dart';
 import '../models/mixer_tournament_models.dart';
 
 /// Service for managing tournament operations with Firestore
-class TournamentFirebaseService {
+class MixerFirebaseService {
   final FirebaseService _firebaseService = FirebaseService();
   
   /// Get Firestore instance (lazy access)

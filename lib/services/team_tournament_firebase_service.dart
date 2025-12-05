@@ -5,7 +5,7 @@ import 'team_tournament_code_generator.dart';
 
 /// Service for managing team tournament operations with Firestore
 /// Uses 8-digit codes (XXXX-XXXX format) instead of 6-digit codes
-class TeamTournamentFirebaseService {
+class TeamMixerFirebaseService {
   final FirebaseService _firebaseService = FirebaseService();
   final TeamTournamentCodeGenerator _codeGenerator = TeamTournamentCodeGenerator();
   

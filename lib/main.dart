@@ -4,6 +4,7 @@ import 'app_theme.dart';
 import 'screens/home_screen.dart';
 import 'services/firebase_service.dart';
 import 'providers/theme_provider.dart';
+import 'providers/pro_provider.dart';
 
 void main() async {
   // Ensure Flutter bindings are initialized
@@ -31,9 +32,16 @@ void main() async {
   final themeProvider = ThemeProvider();
   await themeProvider.initialize();
 
+  // Create and initialize ProProvider
+  final proProvider = ProProvider();
+  await proProvider.initialize();
+
   runApp(
-    ChangeNotifierProvider.value(
-      value: themeProvider,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: themeProvider),
+        ChangeNotifierProvider.value(value: proProvider),
+      ],
       child: const PadelManagerApp(),
     ),
   );

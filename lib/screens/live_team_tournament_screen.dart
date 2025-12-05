@@ -31,8 +31,8 @@ class LiveTeamTournamentScreen extends StatefulWidget {
 }
 
 class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
-  final TeamTournamentFirebaseService _firebaseService =
-      TeamTournamentFirebaseService();
+  final TeamMixerFirebaseService _firebaseService =
+      TeamMixerFirebaseService();
   late final DebouncedFirebaseService _debouncedService;
   final TeamTournamentStorage _storage = TeamTournamentStorage();
   TeamTournamentState? _currentTournament;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../app_theme.dart';
+import '../../app_theme.dart';
 
 class MatchFilterDialog extends StatefulWidget {
   final List<String> allPlayers;
@@ -25,6 +25,7 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
   late List<String> _team1;
   late List<String> _team2;
   late List<String> _sittingOut;
+  bool _skipOthers = false;
 
   @override
   void initState() {
@@ -82,40 +83,57 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasTeamsSelected = _team1.isNotEmpty || _team2.isNotEmpty;
+    
     return Dialog(
       backgroundColor: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+        side: BorderSide(color: AppTheme.primaryTeal.withOpacity(0.3), width: 1.5),
       ),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(maxWidth: 360),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header
+            // Header with shadow
             Container(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMedium, vertical: 12),
               decoration: BoxDecoration(
-                color: AppTheme.primaryTeal,
+                gradient: LinearGradient(
+                  colors: [AppTheme.primaryTeal, AppTheme.primaryTeal.withOpacity(0.8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(AppTheme.borderRadiusMedium),
                   topRight: Radius.circular(AppTheme.borderRadiusMedium),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primaryTeal.withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Filter Sets',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
+                        shadows: [
+                          Shadow(color: Colors.black26, blurRadius: 2, offset: Offset(0, 1)),
+                        ],
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
+                    icon: const Icon(Icons.close, color: Colors.white, size: 22),
                     onPressed: () => Navigator.pop(context),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -124,37 +142,11 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
               ),
             ),
 
-            // Filter options
+            // Filter options - compact padding
             Padding(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              padding: const EdgeInsets.all(AppTheme.spacingSmall + 4),
               child: Column(
                 children: [
-                  // Sitting Out (only if more than 4 players)
-                  if (_maxSittingOut > 0) ...[
-                    _buildFilterField(
-                      label: 'Sitting out',
-                      selectedPlayers: _sittingOut,
-                      maxSelection: _maxSittingOut,
-                      onTap:
-                          () => _showPlayerSelector(
-                            title: 'Select Sitting Out Players',
-                            currentSelection: _sittingOut,
-                            maxSelection: _maxSittingOut,
-                            onDone: (selected) => _sittingOut = selected,
-                          ),
-                    ),
-                    const SizedBox(height: AppTheme.spacingLarge),
-                    // Thick separator line
-                    Container(
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: AppTheme.getBorder(context),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spacingLarge),
-                  ],
-
                   // Team 1
                   _buildFilterField(
                     label: 'Team 1',
@@ -175,16 +167,12 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
 
                   // VS Divider
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTheme.spacingSmall,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
                         Expanded(child: Divider(color: AppTheme.getBorder(context))),
                         Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.spacingMedium,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingMedium),
                           child: Text(
                             'VS',
                             style: AppTheme.bodyText.copyWith(
@@ -216,9 +204,73 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                         ),
                   ),
 
-                  const SizedBox(height: AppTheme.spacingLarge),
+                  // Sitting Out - show from beginning if >4 players
+                  if (_maxSittingOut > 0) ...[
+                    const SizedBox(height: AppTheme.spacingMedium),
+                    Container(
+                      padding: const EdgeInsets.all(AppTheme.spacingSmall),
+                      decoration: BoxDecoration(
+                        color: AppTheme.getBackground(context).withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                        border: Border.all(color: AppTheme.borderGray.withOpacity(0.3)),
+                      ),
+                      child: _buildFilterField(
+                        label: 'Sitting out (optional)',
+                        selectedPlayers: _sittingOut,
+                        maxSelection: _maxSittingOut,
+                        onTap:
+                            () => _showPlayerSelector(
+                              title: 'Select Sitting Out Players',
+                              currentSelection: _sittingOut,
+                              maxSelection: _maxSittingOut,
+                              onDone: (selected) => _sittingOut = selected,
+                            ),
+                      ),
+                    ),
+                  ],
 
-                  // Done button
+                  const SizedBox(height: AppTheme.spacingMedium),
+                  
+                  // Skip Others toggle
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingSmall, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: _skipOthers ? AppTheme.warningAmber.withOpacity(0.1) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                      border: Border.all(
+                        color: _skipOthers ? AppTheme.warningAmber.withOpacity(0.5) : AppTheme.borderGray.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.skip_next_rounded, 
+                          size: 20, 
+                          color: _skipOthers ? AppTheme.warningAmber : AppTheme.getTextSecondary(context),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Skip non-matching sets',
+                            style: TextStyle(
+                              color: _skipOthers ? AppTheme.warningAmber : AppTheme.getTextPrimary(context),
+                              fontWeight: _skipOthers ? FontWeight.w600 : FontWeight.normal,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: _skipOthers,
+                          onChanged: _hasAnyFilter ? (v) => setState(() => _skipOthers = v) : null,
+                          activeColor: AppTheme.warningAmber,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: AppTheme.spacingMedium),
+
+                  // Apply Filter button
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -229,11 +281,12 @@ class _MatchFilterDialogState extends State<MatchFilterDialog> {
                                   'team1': _team1,
                                   'team2': _team2,
                                   'sittingOut': _sittingOut,
+                                  'skipOthers': _skipOthers,
                                 });
                               }
                               : null,
                       style: AppTheme.primaryButton(),
-                      child: const Text('Apply Filter'),
+                      child: Text(_skipOthers ? 'Apply & Skip Others' : 'Apply Filter'),
                     ),
                   ),
                 ],

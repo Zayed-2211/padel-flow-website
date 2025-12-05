@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'main.dart';
-import 'models/mixer_tournament_models.dart';
-import 'app_theme.dart';
+import '../main.dart';
+import '../models/mixer_tournament_models.dart';
+import '../app_theme.dart';
 
-class PlayerStatsScreen extends StatelessWidget {
+class MixerPlayerStatsScreen extends StatelessWidget {
   final String playerName;
   final List<PadelMatch> allMatches;
   final List<Player> allPlayers;
 
-  const PlayerStatsScreen({
+  const MixerPlayerStatsScreen({
     super.key,
     required this.playerName,
     required this.allMatches,
@@ -168,7 +168,7 @@ class PlayerStatsScreen extends StatelessWidget {
                 child: Text(
                   '$gamesCount games',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppTheme.textLight,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
