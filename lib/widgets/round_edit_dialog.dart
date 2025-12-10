@@ -322,7 +322,16 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
         _selectedTime != null ? _formatTimeOfDay(_selectedTime!) : null;
     final updatedMatches =
         widget.round.matches.map((match) {
-          // Auto-update match status based on date/time
+          // PROTECT finished/completed matches - never change their status
+          if (match.status.isDone) {
+            // Only update date/time, not status
+            return match.copyWith(
+              scheduledDate: _selectedDate,
+              scheduledTime: timeString,
+            );
+          }
+          
+          // Auto-update match status based on date/time for non-finished matches
           MatchStatus matchStatus = match.status;
 
           // If date AND time are set, change TBD to Scheduled

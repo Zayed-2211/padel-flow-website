@@ -7,8 +7,10 @@ import '../services/knockout_generator.dart';
 import '../services/group_knockout_generator.dart';
 import '../services/team_tournament_firebase_service.dart';
 import '../services/team_tournament_storage.dart';
+import '../services/group_distribution_service.dart';
 import 'team_tournament_screen.dart';
 import 'live_team_tournament_screen.dart';
+import 'tournament_preview_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/pro_provider.dart';
 import 'pro_offer_screen.dart';
@@ -29,18 +31,25 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   final _editorPasswordController = TextEditingController();
 
   // Tournament configuration
-  TeamTournamentType _tournamentType = TeamTournamentType.roundRobin;
+  TeamTournamentType _tournamentType = TeamTournamentType.groupKnockout;
   int _setsPerMatch = 3;
   GamesFormat _gamesFormat = GamesFormat.firstTo6;
   int _matchesPerPairing = 1; // For round robin
   int _numberOfTeams = 8; // Default to 8 teams
   bool _createOnline = false;
   String _editorPassword = '';
+  
+  // Group configuration (for Group+Knockout)
+  String _groupSizePreference = 'prefer4';
+  int _teamsAdvancePerGroup = 2;
 
   // Mixed format configuration
   Map<int, GamesFormat> _mixedFormatConfig = {};
 
-  // Teams data
+  // Team naming option: true = "P1 & P2", false = "Team N"
+  bool _usePlayerNamesAsTeamName = true;
+
+  // Teams data (only player1 and player2 now)
   List<Map<String, String>> _teams = [];
 
   @override
@@ -100,7 +109,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
@@ -153,7 +162,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         backgroundColor: AppTheme.backgroundDark,
         appBar: AppBar(
           title: const Text('Create Team Tournament'),
-          backgroundColor: AppTheme.surfaceDark,
+          backgroundColor: AppTheme.getSurface(context),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () async {
@@ -189,9 +198,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
 
   Widget _buildBasicInformationSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -199,16 +208,19 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               children: [
                 Text(
                   'Basic Information',
-                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                  style: AppTheme.titleText.copyWith(
+                    color: AppTheme.textLight,
+                    fontSize: 16,
+                  ),
                 ),
                 const Spacer(),
                 IconButton(
                   icon: const Icon(
                     Icons.info_outline,
                     color: AppTheme.primaryTeal,
-                    size: 20,
+                    size: 18,
                   ),
-                  padding: const EdgeInsets.all(4),
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed:
                       () => _showInfoDialog(
@@ -219,14 +231,18 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _tournamentNameController,
-              style: const TextStyle(color: AppTheme.textLight),
-              decoration: const InputDecoration(
+              style: const TextStyle(color: AppTheme.textLight, fontSize: 14),
+              decoration: InputDecoration(
                 labelText: 'Tournament Name *',
+                labelStyle: const TextStyle(fontSize: 13),
                 hintText: 'e.g., Summer Championship 2025',
-                border: OutlineInputBorder(),
+                hintStyle: TextStyle(fontSize: 13, color: AppTheme.textSecondary.withOpacity(0.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                counterText: '',
               ),
               maxLength: 100,
               validator: (value) {
@@ -236,16 +252,20 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
+            const SizedBox(height: 10),
             TextFormField(
               controller: _descriptionController,
-              style: const TextStyle(color: AppTheme.textLight),
-              decoration: const InputDecoration(
+              style: const TextStyle(color: AppTheme.textLight, fontSize: 14),
+              decoration: InputDecoration(
                 labelText: 'Description (Optional)',
-                hintText: 'Describe your tournament\nاكتب وصف البطولة',
-                border: OutlineInputBorder(),
+                labelStyle: const TextStyle(fontSize: 13),
+                hintText: 'Describe your tournament',
+                hintStyle: TextStyle(fontSize: 13, color: AppTheme.textSecondary.withOpacity(0.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                counterText: '',
               ),
-              maxLines: 4,
+              maxLines: 2,
               maxLength: 500,
             ),
           ],
@@ -256,9 +276,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
 
   Widget _buildTournamentFormatSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -266,35 +286,38 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               children: [
                 Text(
                   'Tournament Format',
-                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                  style: AppTheme.titleText.copyWith(
+                    color: AppTheme.textLight,
+                    fontSize: 16,
+                  ),
                 ),
                 const Spacer(),
                 IconButton(
                   icon: const Icon(
                     Icons.info_outline,
                     color: AppTheme.primaryTeal,
-                    size: 20,
+                    size: 18,
                   ),
-                  padding: const EdgeInsets.all(4),
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed:
                       () => _showInfoDialog(
                         'Tournament Formats',
                         'ROUND ROBIN\n'
-                            'Every team plays against every other team. Best for ensuring all teams get equal play time.\n\n'
+                            'Every team plays against every other team.\n\n'
                             'KNOCKOUT\n'
-                            'Single elimination bracket. Lose once and you\'re out. Fast and exciting!\n\n'
-                            'GROUP STAGE + KNOCKOUT\n'
-                            'Teams divided into groups, play round robin within groups, then top teams advance to knockout bracket. Best of both worlds!',
+                            'Single elimination bracket.\n\n'
+                            'GROUP + KNOCKOUT\n'
+                            'Groups then knockout bracket.',
                       ),
                 ),
               ],
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
+            const SizedBox(height: 12),
             DropdownButtonFormField<TeamTournamentType>(
               value: _tournamentType,
               style: const TextStyle(color: AppTheme.textLight),
-              dropdownColor: AppTheme.surfaceDark,
+              dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Tournament Type *',
                 border: OutlineInputBorder(),
@@ -317,23 +340,180 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 if (value != null) {
                   setState(() {
                     _tournamentType = value;
-                    // Improvement 3: Reset to 8 teams when format changes
-                    _updateTeamCount(8);
+                    // Improvement 3: Reset to minimum valid team count when format changes
+                    if (value == TeamTournamentType.groupKnockout) {
+                      _numberOfTeams = GroupDistributionService.getMinTeamCount(_groupSizePreference);
+                    } else {
+                      _numberOfTeams = 8;
+                    }
+                    _initializeTeams();
                   });
                 }
               },
             ),
+            
+            // Group Stage Configuration (only for Group+Knockout)
+            if (_tournamentType == TeamTournamentType.groupKnockout) ...[
+              const SizedBox(height: AppTheme.spacingLarge),
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingMedium),
+                decoration: BoxDecoration(
+                  color: AppTheme.getSurface(context),
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header with info icon
+                    Row(
+                      children: [
+                        Text(
+                          'Group Stage Settings',
+                          style: AppTheme.bodyText.copyWith(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.info_outline,
+                            color: AppTheme.primaryTeal,
+                            size: 20,
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          constraints: const BoxConstraints(),
+                          onPressed: () => _showInfoDialog(
+                            'Group Stage Settings',
+                            'TEAMS PER GROUP\n'
+                            '• 4 teams: Groups of 4 (min 8, step by 4)\n'
+                            '• 3 teams: Groups of 3 (min 6, step by 3)\n'
+                            '• Mix: Auto-optimize groups of 4 and 3 (step by 1)\n\n'
+                            'TEAMS ADVANCING\n'
+                            '• 1 team: Only group winners advance\n'
+                            '• 2 teams: Top 2 from each group advance',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTheme.spacingMedium),
+                    
+                    // Group Size Preference
+                    Text(
+                      'Teams per Group',
+                      style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'prefer4', label: Text('4')),
+                          ButtonSegment(value: 'prefer3', label: Text('3')),
+                          ButtonSegment(value: 'mix', label: Text('Mix')),
+                        ],
+                        selected: {_groupSizePreference},
+                        onSelectionChanged: (selection) {
+                          setState(() {
+                            _groupSizePreference = selection.first;
+                            // Adjust team count to nearest valid value
+                            _numberOfTeams = GroupDistributionService.getNearestValidTeamCount(
+                              _numberOfTeams,
+                              _groupSizePreference,
+                            );
+                            _initializeTeams();
+                          });
+                        },
+                        style: ButtonStyle(
+                          shape: WidgetStateProperty.all(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    // Group distribution preview
+                    Text(
+                      _getGroupDistributionPreview(),
+                      style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                    ),
+                    
+                    const SizedBox(height: AppTheme.spacingMedium),
+                    
+                    // Teams Advancing
+                    Text(
+                      'Teams Advancing per Group',
+                      style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<int>(
+                        segments: const [
+                          ButtonSegment(value: 1, label: Text('1 team')),
+                          ButtonSegment(value: 2, label: Text('2 teams')),
+                        ],
+                        selected: {_teamsAdvancePerGroup},
+                        onSelectionChanged: (selection) {
+                          setState(() => _teamsAdvancePerGroup = selection.first);
+                        },
+                        style: ButtonStyle(
+                          shape: WidgetStateProperty.all(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    // Total qualifying teams info
+                    Text(
+                      _getKnockoutQualifyingInfo(),
+                      style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+  
+  String _getGroupDistributionPreview() {
+    final sizes = GroupDistributionService.calculateGroupSizes(
+      _numberOfTeams,
+      _groupSizePreference,
+    );
+    final groupCount = sizes.length;
+    
+    if (sizes.toSet().length == 1) {
+      return '$groupCount groups of ${sizes.first} teams';
+    } else {
+      return '$groupCount groups: ${sizes.join(", ")} teams';
+    }
+  }
+  
+  String _getKnockoutQualifyingInfo() {
+    final sizes = GroupDistributionService.calculateGroupSizes(
+      _numberOfTeams,
+      _groupSizePreference,
+    );
+    final groupCount = sizes.length;
+    final totalQualifying = groupCount * _teamsAdvancePerGroup;
+    return '$groupCount groups × $_teamsAdvancePerGroup = $totalQualifying teams in knockout';
+  }
 
   Widget _buildMatchConfigurationSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -341,40 +521,37 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               children: [
                 Text(
                   'Match Configuration',
-                  style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
+                  style: AppTheme.titleText.copyWith(
+                    color: AppTheme.textLight,
+                    fontSize: 16,
+                  ),
                 ),
                 const Spacer(),
                 IconButton(
                   icon: const Icon(
                     Icons.info_outline,
                     color: AppTheme.primaryTeal,
-                    size: 20,
+                    size: 18,
                   ),
-                  padding: const EdgeInsets.all(4),
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed:
                       () => _showInfoDialog(
                         'Match Configuration',
-                        'SETS PER MATCH:\n'
-                            '• Single Set: Quick matches\n'
-                            '• Best of 3: Standard format\n'
-                            '• Best of 5: Championship format\n\n'
-                            'GAMES FORMAT:\n'
-                            '• First to 4/6: Race to target score\n'
-                            '• Best of 3/5: Win majority of games\n'
-                            '• Mixed: Different format per set',
+                        'SETS: Single, Best of 3, Best of 5\n\n'
+                            'GAMES: First to 4/6, or Mixed per set',
                       ),
                 ),
               ],
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
+            const SizedBox(height: 12),
 
             // Matches per pairing (only for round robin) - Change 3: Dropdown instead of radio
             if (_tournamentType == TeamTournamentType.roundRobin) ...[
               DropdownButtonFormField<int>(
                 value: _matchesPerPairing,
                 style: const TextStyle(color: AppTheme.textLight),
-                dropdownColor: AppTheme.surfaceDark,
+                dropdownColor: AppTheme.getSurface(context),
                 decoration: const InputDecoration(
                   labelText: 'Matches Per Team Pairing *',
                   border: OutlineInputBorder(),
@@ -402,7 +579,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             DropdownButtonFormField<int>(
               value: _setsPerMatch,
               style: const TextStyle(color: AppTheme.textLight),
-              dropdownColor: AppTheme.surfaceDark,
+              dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Sets Per Match *',
                 border: OutlineInputBorder(),
@@ -430,7 +607,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             DropdownButtonFormField<GamesFormat>(
               value: _gamesFormat,
               style: const TextStyle(color: AppTheme.textLight),
-              dropdownColor: AppTheme.surfaceDark,
+              dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Games Per Set Format *',
                 border: OutlineInputBorder(),
@@ -480,7 +657,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               Container(
                 padding: const EdgeInsets.all(AppTheme.spacingMedium),
                 decoration: BoxDecoration(
-                  color: AppTheme.surfaceDark,
+                  color: AppTheme.getSurface(context),
                   borderRadius: BorderRadius.circular(
                     AppTheme.borderRadiusSmall,
                   ),
@@ -504,7 +681,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                         child: DropdownButtonFormField<GamesFormat>(
                           value: _mixedFormatConfig[setNumber],
                           style: const TextStyle(color: AppTheme.textLight),
-                          dropdownColor: AppTheme.surfaceDark,
+                          dropdownColor: AppTheme.getSurface(context),
                           decoration: InputDecoration(
                             labelText: 'Set $setNumber Format',
                             border: const OutlineInputBorder(),
@@ -549,83 +726,120 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
 
   Widget _buildTeamsSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Teams & Players',
-              style: AppTheme.titleText.copyWith(color: AppTheme.textLight),
-            ),
-            const SizedBox(height: AppTheme.spacingMedium),
-
-            // Number of teams selector
+            // Header row
             Row(
               children: [
                 Text(
-                  'Number of Teams:',
-                  style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                  'Teams & Players',
+                  style: AppTheme.titleText.copyWith(
+                    color: AppTheme.textLight,
+                    fontSize: 16,
+                  ),
                 ),
-                const SizedBox(width: AppTheme.spacingMedium),
+                const Spacer(),
+                // Team count controls
                 IconButton(
-                  icon: const Icon(Icons.remove_circle_outline),
+                  icon: const Icon(Icons.remove_circle_outline, size: 22),
                   color: AppTheme.primaryTeal,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
                   onPressed: () {
-                    // Decrement by 4 for Group+Knockout, by 2 for others (always even)
-                    final decrement =
-                        _tournamentType == TeamTournamentType.groupKnockout
-                            ? 4
-                            : 2;
-                    final minTeams =
-                        _tournamentType == TeamTournamentType.groupKnockout
-                            ? 8
-                            : 4;
-                    if (_numberOfTeams - decrement >= minTeams) {
-                      _updateTeamCount(_numberOfTeams - decrement);
+                    final step = _tournamentType == TeamTournamentType.groupKnockout
+                        ? GroupDistributionService.getTeamCountStep(_groupSizePreference)
+                        : 1;
+                    final minTeams = _tournamentType == TeamTournamentType.groupKnockout
+                        ? GroupDistributionService.getMinTeamCount(_groupSizePreference)
+                        : 3;
+                    if (_numberOfTeams - step >= minTeams) {
+                      _updateTeamCount(_numberOfTeams - step);
                     }
                   },
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spacingMedium,
-                    vertical: AppTheme.spacingSmall,
-                  ),
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppTheme.surfaceDark,
-                    borderRadius: BorderRadius.circular(
-                      AppTheme.borderRadiusSmall,
-                    ),
+                    color: AppTheme.primaryTeal.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
                   ),
                   child: Text(
                     '$_numberOfTeams',
-                    style: AppTheme.titleText.copyWith(
+                    style: const TextStyle(
                       color: AppTheme.primaryTeal,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline),
+                  icon: const Icon(Icons.add_circle_outline, size: 22),
                   color: AppTheme.primaryTeal,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
                   onPressed: () {
-                    // Increment by 4 for Group+Knockout, by 2 for others (always even)
-                    final increment =
-                        _tournamentType == TeamTournamentType.groupKnockout
-                            ? 4
-                            : 2;
-                    if (_numberOfTeams + increment <= 32) {
-                      _updateTeamCount(_numberOfTeams + increment);
+                    final step = _tournamentType == TeamTournamentType.groupKnockout
+                        ? GroupDistributionService.getTeamCountStep(_groupSizePreference)
+                        : 1;
+                    if (_numberOfTeams + step <= 32) {
+                      _updateTeamCount(_numberOfTeams + step);
                     }
                   },
                 ),
               ],
             ),
+            
+            const SizedBox(height: 8),
+            
+            // Team naming option toggle
+            InkWell(
+              onTap: () => setState(() => _usePlayerNamesAsTeamName = !_usePlayerNamesAsTeamName),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.getSurface(context),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _usePlayerNamesAsTeamName ? Icons.check_box : Icons.check_box_outline_blank,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Use "P1 & P2" as team names',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _usePlayerNamesAsTeamName ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        color: _usePlayerNamesAsTeamName ? AppTheme.successGreen : AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
-            // Validation message
-            const SizedBox(height: AppTheme.spacingMedium),
+            const SizedBox(height: 12),
 
-            // Team input cards
+            // Team input cards - compact layout
             ...List.generate(_numberOfTeams, (index) {
               return _buildTeamInputCard(index);
             }),
@@ -636,66 +850,130 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   }
 
   Widget _buildTeamInputCard(int index) {
-    return Card(
-      color: AppTheme.surfaceDark,
-      margin: const EdgeInsets.only(bottom: AppTheme.spacingMedium),
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Team ${index + 1}',
-              style: AppTheme.bodyText.copyWith(color: AppTheme.primaryTeal),
-            ),
-            const SizedBox(height: AppTheme.spacingSmall),
-            TextFormField(
-              initialValue: _teams[index]['teamName'],
-              style: const TextStyle(color: AppTheme.textLight),
-              decoration: InputDecoration(
-                labelText: 'Team Name',
-                hintText: 'Team ${index + 1}',
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                _teams[index]['teamName'] = value;
-              },
-            ),
-            const SizedBox(height: AppTheme.spacingSmall),
-            TextFormField(
-              initialValue: _teams[index]['player1'],
-              style: const TextStyle(color: AppTheme.textLight),
-              decoration: const InputDecoration(
-                labelText: 'Player 1',
-                hintText: 'Player 1',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                _teams[index]['player1'] = value;
-              },
-            ),
-            const SizedBox(height: AppTheme.spacingSmall),
-            TextFormField(
-              initialValue: _teams[index]['player2'],
-              style: const TextStyle(color: AppTheme.textLight),
-              decoration: const InputDecoration(
-                labelText: 'Player 2',
-                hintText: 'Player 2',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                _teams[index]['player2'] = value;
-              },
-            ),
-          ],
+    const maxPlayerNameLength = 15;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppTheme.getSurface(context),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppTheme.primaryTeal.withOpacity(0.2),
+          width: 1,
         ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Team badge (index)
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppTheme.primaryTeal.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Center(
+              child: Text(
+                '${index + 1}',
+                style: const TextStyle(
+                  color: AppTheme.primaryTeal,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          
+          // Player 1 field
+          Expanded(
+            child: SizedBox(
+              height: 40,
+              child: TextFormField(
+                initialValue: _teams[index]['player1'],
+                style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
+                maxLength: maxPlayerNameLength,
+                decoration: InputDecoration(
+                  hintText: 'P1',
+                  hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
+                  counterText: '', // Hide counter
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: const BorderSide(color: AppTheme.primaryTeal),
+                  ),
+                  isDense: true,
+                ),
+                onChanged: (value) {
+                  _teams[index]['player1'] = value;
+                },
+              ),
+            ),
+          ),
+          
+          // Separator
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              '&',
+              style: TextStyle(
+                color: AppTheme.textSecondary.withOpacity(0.6),
+                fontSize: 12,
+              ),
+            ),
+          ),
+          
+          // Player 2 field
+          Expanded(
+            child: SizedBox(
+              height: 40,
+              child: TextFormField(
+                initialValue: _teams[index]['player2'],
+                style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
+                maxLength: maxPlayerNameLength,
+                decoration: InputDecoration(
+                  hintText: 'P2',
+                  hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
+                  counterText: '', // Hide counter
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: const BorderSide(color: AppTheme.primaryTeal),
+                  ),
+                  isDense: true,
+                ),
+                onChanged: (value) {
+                  _teams[index]['player2'] = value;
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildOnlineTournamentSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
         child: Column(
@@ -838,7 +1116,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
@@ -895,21 +1173,47 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     final teams = <Team>[];
     for (int i = 0; i < _teams.length; i++) {
       final teamData = _teams[i];
+      
+      // Get raw player names (empty string if not provided)
+      final p1Raw = teamData['player1']!.trim();
+      final p2Raw = teamData['player2']!.trim();
+      
+      // Truncate player names to prevent overflow (max 15 chars)
+      final p1Display = p1Raw.isEmpty ? '' : (p1Raw.length > 15 ? p1Raw.substring(0, 15) : p1Raw);
+      final p2Display = p2Raw.isEmpty ? '' : (p2Raw.length > 15 ? p2Raw.substring(0, 15) : p2Raw);
+      
+      // Generate team name based on toggle and what's filled
+      String teamName;
+      final hasP1 = p1Display.isNotEmpty;
+      final hasP2 = p2Display.isNotEmpty;
+      
+      if (_usePlayerNamesAsTeamName && (hasP1 || hasP2)) {
+        if (hasP1 && hasP2) {
+          // Both players: "P1 & P2"
+          final combined = '$p1Display & $p2Display';
+          teamName = combined.length > 35 ? combined.substring(0, 35) : combined;
+        } else if (hasP1) {
+          // Only P1: "Name +1"
+          teamName = '$p1Display +1';
+        } else {
+          // Only P2: "Name +1"
+          teamName = '$p2Display +1';
+        }
+      } else {
+        // No players or toggle off: use "Team N" format
+        teamName = 'Team ${i + 1}';
+      }
+      
+      // For player fields, use display name or default
+      final p1Final = p1Display.isEmpty ? 'P1' : p1Display;
+      final p2Final = p2Display.isEmpty ? 'P2' : p2Display;
+      
       teams.add(
         Team(
           teamId: i + 1,
-          teamName:
-              teamData['teamName']!.trim().isEmpty
-                  ? 'Team ${i + 1}'
-                  : teamData['teamName']!,
-          player1:
-              teamData['player1']!.trim().isEmpty
-                  ? 'Player 1'
-                  : teamData['player1']!,
-          player2:
-              teamData['player2']!.trim().isEmpty
-                  ? 'Player 2'
-                  : teamData['player2']!,
+          teamName: teamName,
+          player1: p1Final,
+          player2: p2Final,
           seedRank: i + 1, // Sequential seeding
         ),
       );
@@ -934,6 +1238,8 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           _gamesFormat == GamesFormat.mixed ? _mixedFormatConfig : null,
       matchesPerPairing: _matchesPerPairing,
       createdAt: DateTime.now(),
+      groupSizePreference: _groupSizePreference,
+      teamsAdvancePerGroup: _teamsAdvancePerGroup,
     );
 
     // Validate tournament
@@ -945,7 +1251,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         context: context,
         builder:
             (context) => AlertDialog(
-              backgroundColor: AppTheme.cardDark,
+              backgroundColor: AppTheme.getCard(context),
               title: const Text(
                 'Validation Errors',
                 style: TextStyle(color: AppTheme.textLight),
@@ -1013,7 +1319,8 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           );
           generatedTournament = tournament.copyWith(
             rounds: rounds,
-            status: 'active',
+            status: 'draft',
+            tournamentStatus: TournamentStatus.draft,
           );
           break;
 
@@ -1024,20 +1331,27 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           );
           generatedTournament = tournament.copyWith(
             stages: stages,
-            status: 'active',
+            status: 'draft',
+            tournamentStatus: TournamentStatus.draft,
           );
           break;
 
         case TeamTournamentType.groupKnockout:
-          final result = GroupKnockoutGenerator.generateGroupKnockout(
+          // Calculate group sizes based on preference
+          final groupSizes = GroupDistributionService.calculateGroupSizes(
+            teams.length,
+            _groupSizePreference,
+          );
+          final result = GroupKnockoutGenerator.generateGroupKnockoutWithSizes(
             teams,
-            teamsPerGroup: 4,
-            teamsAdvancePerGroup: 2,
+            groupSizes: groupSizes,
+            teamsAdvancePerGroup: _teamsAdvancePerGroup,
           );
           generatedTournament = tournament.copyWith(
             groups: result['groups'] as List<Group>,
             stages: result['knockout_stages'] as List<Stage>,
-            status: 'active',
+            status: 'draft',
+            tournamentStatus: TournamentStatus.draft,
           );
           break;
       }
@@ -1116,32 +1430,23 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           ),
         );
 
-        // Navigate immediately
-        if (_createOnline && tournamentCode != null) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder:
-                  (context) => LiveTeamTournamentScreen(
-                    tournamentCode: tournamentCode!,
+        // Navigate to tournament screen (now handles DRAFT mode internally)
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => _createOnline && tournamentCode != null
+                ? LiveTeamTournamentScreen(
+                    tournamentCode: tournamentCode,
                     userRole: 'Admin',
                     isCreator: true,
-                  ),
-            ),
-          );
-        } else {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder:
-                  (context) => TeamTournamentScreen(
+                  )
+                : TeamTournamentScreen(
                     tournament: generatedTournament,
                     isOffline: true,
                     userRole: 'Admin',
                   ),
-            ),
-          );
-        }
+          ),
+        );
       }
     } catch (e) {
       // Close loading dialog
@@ -1168,7 +1473,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: Text(
               title,
               style: const TextStyle(
@@ -1186,7 +1491,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppTheme.surfaceDark,
+                          color: AppTheme.getSurface(context),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: AppTheme.primaryTeal.withOpacity(0.3),

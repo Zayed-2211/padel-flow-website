@@ -1,0 +1,516 @@
+import 'package:flutter/material.dart';
+import '../app_theme.dart';
+import '../models/team_tournament_models.dart';
+import '../services/tournament_edit_service.dart';
+import '../services/team_tournament_storage.dart';
+import '../services/round_robin_generator.dart';
+import '../services/knockout_generator.dart';
+import '../services/group_knockout_generator.dart';
+import '../services/group_distribution_service.dart';
+import '../widgets/preview/rounds_preview_widget.dart';
+import '../widgets/preview/bracket_preview_widget.dart';
+import '../widgets/preview/groups_preview_widget.dart';
+import '../widgets/preview/reorderable_team_list.dart';
+import 'team_tournament_screen.dart';
+import 'live_team_tournament_screen.dart';
+
+/// Preview screen for tournaments in DRAFT mode
+/// Shows bracket/rounds preview and allows starting the tournament
+class TournamentPreviewScreen extends StatefulWidget {
+  final TeamTournamentState tournament;
+  final bool isOnline;
+  final String? tournamentCode;
+
+  const TournamentPreviewScreen({
+    super.key,
+    required this.tournament,
+    this.isOnline = false,
+    this.tournamentCode,
+  });
+
+  @override
+  State<TournamentPreviewScreen> createState() => _TournamentPreviewScreenState();
+}
+
+class _TournamentPreviewScreenState extends State<TournamentPreviewScreen> 
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late TeamTournamentState _tournament;
+  bool _isStarting = false;
+  bool _isRegenerating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tournament = widget.tournament;
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _showBackConfirmation();
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.getBackground(context),
+        appBar: _buildAppBar(),
+        body: Column(
+          children: [
+            // Tab bar
+            _buildTabBar(),
+            // Tab content
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildMatchesTab(),
+                  _buildTeamsTab(),
+                ],
+              ),
+            ),
+            // Start button
+            _buildStartButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBackConfirmation() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.getCard(ctx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber, color: AppTheme.warningAmber),
+            SizedBox(width: 12),
+            Text(
+              'Discard Draft?',
+              style: TextStyle(color: AppTheme.textLight, fontSize: 18),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Going back will discard this tournament draft. You can always create a new one.',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Stay'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              Navigator.pop(context); // Go back to setup
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorRed,
+              foregroundColor: AppTheme.textLight,
+            ),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: AppTheme.getCard(context),
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back, color: AppTheme.textLight),
+        onPressed: _showBackConfirmation,
+      ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _tournament.tournamentName,
+            style: const TextStyle(
+              color: AppTheme.textLight,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            margin: const EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(
+              color: AppTheme.warningAmber.withAlpha(50),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Text(
+              'DRAFT',
+              style: TextStyle(
+                color: AppTheme.warningAmber,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        // Settings button (future: open settings tab)
+        IconButton(
+          icon: const Icon(Icons.settings, color: AppTheme.textSecondary, size: 20),
+          onPressed: () {
+            // TODO: Open settings sheet
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabBar() {
+    return Container(
+      color: AppTheme.getCard(context),
+      child: TabBar(
+        controller: _tabController,
+        indicatorColor: AppTheme.primaryTeal,
+        indicatorWeight: 3,
+        labelColor: AppTheme.primaryTeal,
+        unselectedLabelColor: AppTheme.textSecondary,
+        tabs: [
+          Tab(
+            icon: Icon(_getMatchesIcon()),
+            text: _getMatchesTabLabel(),
+          ),
+          const Tab(
+            icon: Icon(Icons.people),
+            text: 'Teams',
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _getMatchesIcon() {
+    switch (_tournament.tournamentType) {
+      case TeamTournamentType.roundRobin:
+        return Icons.sports_score;
+      case TeamTournamentType.knockout:
+        return Icons.account_tree;
+      case TeamTournamentType.groupKnockout:
+        return Icons.group_work;
+    }
+  }
+
+  String _getMatchesTabLabel() {
+    switch (_tournament.tournamentType) {
+      case TeamTournamentType.roundRobin:
+        return 'Rounds';
+      case TeamTournamentType.knockout:
+        return 'Bracket';
+      case TeamTournamentType.groupKnockout:
+        return 'Groups';
+    }
+  }
+
+  Widget _buildMatchesTab() {
+    switch (_tournament.tournamentType) {
+      case TeamTournamentType.roundRobin:
+        return RoundsPreviewWidget(
+          rounds: _tournament.rounds ?? [],
+        );
+      case TeamTournamentType.knockout:
+        return BracketPreviewWidget(
+          stages: _tournament.stages ?? [],
+        );
+      case TeamTournamentType.groupKnockout:
+        return GroupsPreviewWidget(
+          groups: _tournament.groups ?? [],
+          teamsAdvancePerGroup: _tournament.teamsAdvancePerGroup,
+        );
+    }
+  }
+
+  Widget _buildTeamsTab() {
+    return Stack(
+      children: [
+        ReorderableTeamList(
+          teams: _tournament.teams,
+          enabled: _tournament.tournamentStatus.isDraft && !_isRegenerating,
+          onReorder: _onTeamsReordered,
+        ),
+        // Loading overlay when regenerating
+        if (_isRegenerating)
+          Container(
+            color: Colors.black.withAlpha(100),
+            child: const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: AppTheme.primaryTeal),
+                  SizedBox(height: 16),
+                  Text(
+                    'Regenerating matches...',
+                    style: TextStyle(color: AppTheme.textLight),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _onTeamsReordered(int oldIndex, int newIndex) {
+    // Adjust newIndex for ReorderableListView behavior
+    if (newIndex > oldIndex) newIndex--;
+    
+    setState(() {
+      // Reorder teams list
+      final team = _tournament.teams[oldIndex];
+      final newTeams = List<Team>.from(_tournament.teams);
+      newTeams.removeAt(oldIndex);
+      newTeams.insert(newIndex, team);
+      
+      // Update seed ranks
+      for (int i = 0; i < newTeams.length; i++) {
+        newTeams[i] = newTeams[i].copyWith(seedRank: i + 1);
+      }
+      
+      _tournament = _tournament.copyWith(teams: newTeams);
+    });
+    
+    // Regenerate matches with new team order
+    _regenerateMatches();
+  }
+
+  Future<void> _regenerateMatches() async {
+    setState(() => _isRegenerating = true);
+
+    try {
+      TeamTournamentState regenerated;
+
+      switch (_tournament.tournamentType) {
+        case TeamTournamentType.roundRobin:
+          final rounds = RoundRobinGenerator.generateRoundRobin(
+            _tournament.teams,
+            doubleRound: _tournament.matchesPerPairing == 2,
+          );
+          regenerated = _tournament.copyWith(rounds: rounds);
+          break;
+
+        case TeamTournamentType.knockout:
+          final stages = KnockoutGenerator.generateKnockoutBracket(
+            _tournament.teams,
+            seeded: true,
+          );
+          regenerated = _tournament.copyWith(stages: stages);
+          break;
+
+        case TeamTournamentType.groupKnockout:
+          final groupSizes = GroupDistributionService.calculateGroupSizes(
+            _tournament.teams.length,
+            _tournament.groupSizePreference,
+          );
+          final result = GroupKnockoutGenerator.generateGroupKnockoutWithSizes(
+            _tournament.teams,
+            groupSizes: groupSizes,
+            teamsAdvancePerGroup: _tournament.teamsAdvancePerGroup,
+          );
+          regenerated = _tournament.copyWith(
+            groups: result['groups'] as List<Group>,
+            stages: result['knockout_stages'] as List<Stage>,
+          );
+          break;
+      }
+
+      // Save updated tournament
+      await TeamTournamentStorage().saveActiveTournament(regenerated);
+      await TeamTournamentStorage().saveToHistory(regenerated);
+
+      if (mounted) {
+        setState(() {
+          _tournament = regenerated;
+          _isRegenerating = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isRegenerating = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error regenerating matches: $e'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildStartButton() {
+    final canStart = TournamentEditService.canStartTournament(_tournament);
+    final error = TournamentEditService.getStartTournamentError(_tournament);
+
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.spacingMedium),
+      decoration: BoxDecoration(
+        color: AppTheme.getCard(context),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(30),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!canStart && error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  error,
+                  style: const TextStyle(
+                    color: AppTheme.errorRed,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: canStart && !_isStarting ? _showStartConfirmation : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.successGreen,
+                  foregroundColor: AppTheme.textLight,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  disabledBackgroundColor: AppTheme.textSecondary.withAlpha(50),
+                ),
+                icon: _isStarting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.textLight,
+                        ),
+                      )
+                    : const Icon(Icons.play_arrow, size: 22),
+                label: Text(
+                  _isStarting ? 'Starting...' : 'Start Tournament',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showStartConfirmation() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.getCard(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.play_circle_outline, color: AppTheme.successGreen),
+            SizedBox(width: 12),
+            Text(
+              'Start Tournament?',
+              style: TextStyle(color: AppTheme.textLight, fontSize: 18),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Once started, you cannot add or remove teams. You can still swap teams that haven\'t played yet.',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _startTournament();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.successGreen,
+              foregroundColor: AppTheme.textLight,
+            ),
+            child: const Text('Start'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _startTournament() async {
+    setState(() => _isStarting = true);
+
+    try {
+      // Update tournament status
+      final startedTournament = TournamentEditService.startTournament(_tournament);
+
+      // Save updated tournament
+      await TeamTournamentStorage().saveActiveTournament(startedTournament);
+      await TeamTournamentStorage().saveToHistory(startedTournament);
+
+      if (!mounted) return;
+
+      // Navigate to tournament screen
+      if (widget.isOnline && widget.tournamentCode != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => LiveTeamTournamentScreen(
+              tournamentCode: widget.tournamentCode!,
+              userRole: 'Admin',
+              isCreator: true,
+            ),
+          ),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TeamTournamentScreen(
+              tournament: startedTournament,
+              isOffline: true,
+              userRole: 'Admin',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() => _isStarting = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error starting tournament: $e'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
+    }
+  }
+}

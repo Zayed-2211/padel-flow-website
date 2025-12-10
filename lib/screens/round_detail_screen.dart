@@ -52,9 +52,9 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.surfaceDark,
+        backgroundColor: AppTheme.getSurface(context),
         title: Text(
           _round.roundName,
           style: const TextStyle(color: AppTheme.textPrimary),
@@ -103,8 +103,8 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   Widget _buildRoundHeader() {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: const BoxDecoration(
-        color: AppTheme.surfaceDark,
+      decoration: BoxDecoration(
+        color: AppTheme.getSurface(context),
         border: Border(
           bottom: BorderSide(color: AppTheme.borderGray, width: 1),
         ),
@@ -206,7 +206,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
+            backgroundColor: AppTheme.getSurface(context),
             title: const Text(
               'Change Round Status',
               style: TextStyle(color: AppTheme.textPrimary),
@@ -260,7 +260,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
       color:
           isFinished
               ? AppTheme.withOpacity(AppTheme.successGreen, 0.1)
-              : AppTheme.cardDark,
+              : AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(

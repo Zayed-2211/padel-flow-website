@@ -4,6 +4,7 @@ import '../app_theme.dart';
 import '../widgets/match_edit_dialog.dart';
 import '../widgets/match_results_dialog.dart';
 import '../widgets/stage_edit_dialog.dart';
+import '../services/status_calculation_service.dart';
 
 /// Screen to display all matches in a knockout stage
 class StageDetailScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
-        backgroundColor: AppTheme.surfaceDark,
+        backgroundColor: AppTheme.getSurface(context),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -117,7 +118,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     final progress = totalMatches > 0 ? completedMatches / totalMatches : 0;
 
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Padding(
@@ -191,110 +192,30 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
   /// Build match card
   Widget _buildMatchCard(TeamMatch match, int index) {
-    // Determine match label
+    // Short match label (Match 1, Match 2, etc.)
     String matchLabel;
     if (match.isThirdPlaceMatch) {
-      matchLabel = '3rd Place Match';
-    } else if (_stage.stageName.toLowerCase().contains('final') &&
-        !match.isThirdPlaceMatch) {
-      matchLabel = '1st Place Match';
+      matchLabel = '3rd Place';
+    } else if (_stage.stageName == 'Final') {
+      matchLabel = 'Final';
     } else {
       matchLabel = 'Match ${index + 1}';
     }
 
+    // Get pairing info from matchLabel if available (A1 vs B2 format)
+    String? pairingInfo;
+    if (match.matchLabel != null && match.matchLabel!.contains(' vs ')) {
+      pairingInfo = match.matchLabel;
+    }
+
+    // Check if teams are placeholders
+    final isHomePlaceholder = match.teamHome.teamId < 0;
+    final isAwayPlaceholder = match.teamAway == null || match.teamAway!.teamId < 0;
+    final bothPlaceholders = isHomePlaceholder && isAwayPlaceholder;
+
     // Special handling for BYE matches
     if (match.isBye) {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 16),
-        color: AppTheme.cardDark,
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Match header with BYE status
-              Row(
-                children: [
-                  // Match label
-                  Expanded(
-                    child: Text(
-                      match.matchLabel ?? 'Match ${match.matchId}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
-
-                  // BYE status badge (lighter green)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.withOpacity(AppTheme.statusFinished, 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppTheme.statusFinished,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: const Text(
-                      'BYE',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.statusFinished,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Centered team info
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      match.teamHome.teamName,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      match.teamHome.player1,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: AppTheme.textSecondary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      match.teamHome.player2,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: AppTheme.textSecondary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return _buildByeCard(match, matchLabel);
     }
 
     // Regular match display
@@ -302,215 +223,170 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: AppTheme.cardDark,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      color: AppTheme.getCard(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: () => _showMatchDetails(match),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Match header
+              // Match header: Label + Pairing + Status
               Row(
                 children: [
-                  // Match label
-                  Expanded(
+                  // Match number
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryTeal.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Text(
                       matchLabel,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.primaryTeal,
                       ),
                     ),
                   ),
-
+                  
+                  // Pairing info (A1 vs B2)
+                  if (pairingInfo != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      pairingInfo,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                  
+                  const Spacer(),
+                  
                   // Status badge
                   _buildMatchStatusBadge(match.status),
                 ],
               ),
 
-              // Date and time
+              // Date and time (compact)
               if (match.scheduledDate != null || match.scheduledTime != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Row(
                     children: [
-                      if (match.scheduledDate != null) ...[
-                        const Icon(
-                          Icons.calendar_today,
-                          size: 12,
-                          color: AppTheme.textSecondary,
+                      Icon(
+                        Icons.schedule,
+                        size: 14,
+                        color: AppTheme.textSecondary.withOpacity(0.7),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        [
+                          if (match.scheduledDate != null) _formatDate(match.scheduledDate!),
+                          if (match.scheduledTime != null) match.scheduledTime!,
+                        ].join(' • '),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary.withOpacity(0.7),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _formatDate(match.scheduledDate!),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                      ],
-                      if (match.scheduledDate != null &&
-                          match.scheduledTime != null)
-                        const SizedBox(width: 12),
-                      if (match.scheduledTime != null) ...[
-                        const Icon(
-                          Icons.access_time,
-                          size: 12,
-                          color: AppTheme.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          match.scheduledTime!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
 
               const SizedBox(height: 16),
-              const Divider(color: AppTheme.borderGray),
 
-              // Action buttons
-              if (widget.canEdit)
-                Row(
+              // Teams display
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.withOpacity(AppTheme.borderGray, 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
                   children: [
+                    // Team 1
                     Expanded(
-                      child: TextButton(
-                        onPressed: () => _editMatch(match),
-                        child: const Text(
-                          'EDIT',
-                          style: TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      child: _buildTeamColumn(
+                        match.teamHome,
+                        isPlaceholder: isHomePlaceholder,
+                        isWinner: isFinished && match.result?.winner == 'home',
+                        isLoser: isFinished && match.result?.winner == 'away',
+                        dependsOnMatch: _getDependsOnMatchNumber(match, 0),
                       ),
                     ),
-                    Container(width: 1, height: 24, color: AppTheme.borderGray),
+
+                    // VS or Score
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: isFinished && match.result != null
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryTeal.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.primaryTeal,
+                                ),
+                              ),
+                            )
+                          : const Text(
+                              'vs',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                    ),
+
+                    // Team 2
                     Expanded(
-                      child: TextButton(
-                        onPressed: () => _addResults(match),
-                        child: const Text(
-                          'Add Results',
-                          style: TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      child: _buildTeamColumn(
+                        match.teamAway,
+                        isPlaceholder: isAwayPlaceholder,
+                        isWinner: isFinished && match.result?.winner == 'away',
+                        isLoser: isFinished && match.result?.winner == 'home',
+                        dependsOnMatch: _getDependsOnMatchNumber(match, 1),
+                        alignRight: true,
                       ),
                     ),
                   ],
                 ),
-
-              // Teams (with color coding for winners/losers)
-              Row(
-                children: [
-                  // Team 1
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          match.teamHome.teamName,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: _getTeamColor(match, true),
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          match.teamHome.player1,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        Text(
-                          match.teamHome.player2,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // VS or Score
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        if (isFinished && match.result != null)
-                          Text(
-                            '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primaryTeal,
-                            ),
-                          )
-                        else
-                          const Text(
-                            'V.S',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  // Team 2
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          match.teamAway?.teamName ?? 'TBD',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: _getTeamColor(match, false),
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          match.teamAway?.player1 ?? '',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        Text(
-                          match.teamAway?.player2 ?? '',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ),
+
+              // Dependency info for placeholder matches
+              if (bothPlaceholders && match.dependsOn != null && match.dependsOn!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.arrow_upward,
+                        size: 14,
+                        color: AppTheme.textSecondary.withOpacity(0.6),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Winners from matches ${match.dependsOn!.join(", ")}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          color: AppTheme.textSecondary.withOpacity(0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
 
               // Set scores
               if (isFinished &&
@@ -530,7 +406,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.surfaceDark,
+                                color: AppTheme.getSurface(context),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -570,6 +446,41 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                     ],
                   ),
                 ),
+
+              // Action buttons - only show when real teams are assigned
+              if (widget.canEdit && !isHomePlaceholder && !isAwayPlaceholder) ...[
+                const SizedBox(height: 12),
+                const Divider(color: AppTheme.borderGray),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => _editMatch(match),
+                        child: const Text(
+                          'EDIT',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Container(width: 1, height: 24, color: AppTheme.borderGray),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => _addResults(match),
+                        child: const Text(
+                          'Add Results',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -668,7 +579,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: Row(
               children: [
                 const Icon(Icons.sports_tennis, color: AppTheme.primaryTeal),
@@ -736,7 +647,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.surfaceDark,
+                                color: AppTheme.getSurface(context),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -817,7 +728,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceDark,
+          color: AppTheme.getSurface(context),
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Center(
@@ -829,7 +740,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark,
+        color: AppTheme.getSurface(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -861,10 +772,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           return m.matchId == updatedMatch.matchId ? updatedMatch : m;
         }).toList();
 
-    // Auto-calculate stage status based on matches
+    // Use centralized service for status calculation
     final updatedStage = _stage.copyWith(matches: updatedMatches);
-    final calculatedStatus = _calculateStageStatus(updatedStage);
-    final finalStage = updatedStage.copyWith(status: calculatedStatus);
+    final finalStage = StatusCalculationService.updateStageWithStatus(updatedStage);
 
     setState(() {
       _stage = finalStage;
@@ -873,43 +783,142 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     widget.onStageUpdated(finalStage);
   }
 
-  /// Calculate stage status based on match statuses
-  /// Logic: If matches are mixed (scheduled, playing, finished), stage is Playing Now
-  RoundStatus _calculateStageStatus(Stage stage) {
-    if (stage.matches.isEmpty) return RoundStatus.tbd;
 
-    // Count matches by status
-    int scheduledCount = 0;
-    int playingCount = 0;
-    int finishedCount = 0;
 
-    for (var match in stage.matches) {
-      if (match.status.isPlaying) {
-        playingCount++;
-      } else if (match.status.isDone || match.status == MatchStatus.cancelled) {
-        finishedCount++;
-      } else if (match.status == MatchStatus.scheduled) {
-        scheduledCount++;
-      }
+  /// Build a column for team display
+  Widget _buildTeamColumn(
+    Team? team, {
+    required bool isPlaceholder,
+    required bool isWinner,
+    required bool isLoser,
+    int? dependsOnMatch,
+    bool alignRight = false,
+  }) {
+    if (team == null || isPlaceholder) {
+      // Placeholder team
+      return Column(
+        crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Text(
+            dependsOnMatch != null ? 'Winner M$dependsOnMatch' : 'Waiting',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textSecondary,
+            ),
+            textAlign: alignRight ? TextAlign.right : TextAlign.left,
+          ),
+        ],
+      );
     }
 
-    // If any match is playing now, stage is Playing Now
-    if (playingCount > 0) return RoundStatus.playingNow;
+    // Real team
+    Color teamColor = AppTheme.textPrimary;
+    if (isWinner) teamColor = AppTheme.winnerColor;
+    if (isLoser) teamColor = AppTheme.loserColor;
 
-    // If all matches are finished, stage is Finished
-    if (finishedCount == stage.matches.length) return RoundStatus.finished;
-
-    // If matches are mixed (some scheduled, some finished), stage is Playing Now
-    if (scheduledCount > 0 && finishedCount > 0) return RoundStatus.playingNow;
-
-    // If all matches are scheduled, stage is Scheduled
-    if (scheduledCount == stage.matches.length) return RoundStatus.scheduled;
-
-    // If any match is scheduled (rest are TBD), stage is Scheduled
-    if (scheduledCount > 0) return RoundStatus.scheduled;
-
-    return RoundStatus.tbd;
+    return Column(
+      crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(
+          team.teamName,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: teamColor,
+          ),
+          textAlign: alignRight ? TextAlign.right : TextAlign.left,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          team.player1,
+          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+          textAlign: alignRight ? TextAlign.right : TextAlign.left,
+        ),
+        Text(
+          team.player2,
+          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+          textAlign: alignRight ? TextAlign.right : TextAlign.left,
+        ),
+      ],
+    );
   }
+
+  /// Build BYE card
+  Widget _buildByeCard(TeamMatch match, String matchLabel) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: AppTheme.getCard(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.successGreen.withOpacity(0.3),
+          ),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // Match label
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.successGreen.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                matchLabel,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.successGreen,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Team name
+            Expanded(
+              child: Text(
+                match.teamHome.teamName,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+            // Advances badge
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.successGreen,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                'Advances',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Get match number from dependsOn array
+  int? _getDependsOnMatchNumber(TeamMatch match, int index) {
+    if (match.dependsOn == null || match.dependsOn!.length <= index) {
+      return null;
+    }
+    return match.dependsOn![index];
+  }
+
 
   /// Get team color based on match result (green for winner, red for loser)
   Color _getTeamColor(TeamMatch match, bool isHomeTeam) {

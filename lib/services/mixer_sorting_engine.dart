@@ -396,9 +396,16 @@ class MixerSortingEngine {
     
     // Step 4: Main greedy loop
     while (remainingSets.isNotEmpty) {
-      // 🔥 NEW: Separate high-priority sets (queuePriority > 0)
+      // 🔥 Separate high-priority sets (queuePriority > 0)
       final highPrioritySets = remainingSets.where((s) => s.queuePriority > 0).toList();
-      final normalPrioritySets = remainingSets.where((s) => s.queuePriority == 0).toList();
+      // Filter out on-hold sets from normal priority candidates
+      final normalPrioritySets = remainingSets
+          .where((s) => s.queuePriority == 0 && !s.isOnHoldForPlayer)
+          .toList();
+      // Track on-hold sets separately
+      final onHoldSets = remainingSets
+          .where((s) => s.isOnHoldForPlayer && s.queuePriority == 0)
+          .toList();
       
       // If there are high-priority sets, pick the highest priority one
       if (highPrioritySets.isNotEmpty) {
@@ -418,7 +425,16 @@ class MixerSortingEngine {
         continue; // Skip to next iteration
       }
       
-      // Normal constraint-based selection for non-prioritized sets
+      // If only on-hold sets remain (no normal candidates), add first on-hold set
+      if (normalPrioritySets.isEmpty && onHoldSets.isNotEmpty) {
+        final chosenSet = onHoldSets.first;
+        sortedOrder.add(chosenSet);
+        remainingSets.remove(chosenSet);
+        _updateVirtualState(virtualState, chosenSet, allPlayers);
+        continue;
+      }
+      
+      // Normal constraint-based selection for non-prioritized, non-held sets
       // Filter valid candidates
       var validCandidates = ConstraintValidator.filterValidSets(
         normalPrioritySets,
@@ -434,7 +450,7 @@ class MixerSortingEngine {
         );
       }
       
-      // Last resort: take any remaining set
+      // Last resort: take any remaining set (including on-hold if that's all that's left)
       if (validCandidates.isEmpty) {
         print('⚠️ No valid sets even with relaxed constraints, taking first remaining...');
         validCandidates = [remainingSets.first];

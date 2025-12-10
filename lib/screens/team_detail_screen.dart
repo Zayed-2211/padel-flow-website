@@ -26,7 +26,7 @@ class TeamDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
-        backgroundColor: AppTheme.surfaceDark,
+        backgroundColor: AppTheme.getSurface(context),
         title: Text(
           team.teamName,
           style: const TextStyle(color: AppTheme.textPrimary),
@@ -49,19 +49,19 @@ class TeamDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Team Header
-            _buildTeamHeader(),
+            _buildTeamHeader(context),
 
             // Overall Statistics
-            _buildOverallStats(teamStats),
+            _buildOverallStats(context, teamStats),
 
             // Head-to-Head Records
-            _buildHeadToHead(headToHead),
+            _buildHeadToHead(context, headToHead),
 
             // Match History
-            _buildMatchHistory(teamStats['matches'] as List<TeamMatch>),
+            _buildMatchHistory(context, teamStats['matches'] as List<TeamMatch>),
 
             // Player Stats
-            _buildPlayerStats(teamStats),
+            _buildPlayerStats(context, teamStats),
           ],
         ),
       ),
@@ -69,11 +69,11 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build team header with players
-  Widget _buildTeamHeader() {
+  Widget _buildTeamHeader(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark,
+        color: AppTheme.getSurface(context),
         border: Border(
           bottom: BorderSide(color: AppTheme.borderGray, width: 1),
         ),
@@ -119,13 +119,13 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build overall statistics card with compact tile design
-  Widget _buildOverallStats(Map<String, dynamic> stats) {
+  Widget _buildOverallStats(BuildContext context, Map<String, dynamic> stats) {
     final winRateStr = stats['winRate'] as String;
     final winRate = double.tryParse(winRateStr) ?? 0.0;
 
     return Card(
       margin: const EdgeInsets.all(16),
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,7 +367,7 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build all matches section (includes past and upcoming)
-  Widget _buildMatchHistory(List<TeamMatch> matches) {
+  Widget _buildMatchHistory(BuildContext context, List<TeamMatch> matches) {
     if (matches.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -385,7 +385,7 @@ class TeamDetailScreen extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -410,14 +410,14 @@ class TeamDetailScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            ...sortedMatches.map((match) => _buildMatchHistoryItem(match)),
+            ...sortedMatches.map((match) => _buildMatchHistoryItem(context, match)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMatchHistoryItem(TeamMatch match) {
+  Widget _buildMatchHistoryItem(BuildContext context, TeamMatch match) {
     final isHome = match.teamHome.teamId == team.teamId;
     final opponent = isHome ? match.teamAway : match.teamHome;
     final result = _getMatchResult(match, isHome);
@@ -437,14 +437,14 @@ class TeamDetailScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark,
+        color: AppTheme.getSurface(context),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: borderColor, width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Round, Date, Time row
+          // Round/Stage, Date, Time row
           Row(
             children: [
               Container(
@@ -454,7 +454,12 @@ class TeamDetailScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'Round ${match.roundNumber ?? "?"}',
+                  // Use stage name for knockout, round number otherwise
+                  match.stage != null && match.stage!.isNotEmpty
+                      ? match.stage!
+                      : match.roundNumber != null 
+                          ? 'Round ${match.roundNumber}'
+                          : 'Match',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -463,23 +468,26 @@ class TeamDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                match.scheduledDate != null
-                    ? DateFormat('d MMM').format(match.scheduledDate!)
-                    : 'TBD',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
+              // Only show date if available
+              if (match.scheduledDate != null) ...[
+                Text(
+                  DateFormat('d MMM').format(match.scheduledDate!),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                match.scheduledTime ?? 'TBD',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
+                const SizedBox(width: 8),
+              ],
+              // Only show time if available
+              if (match.scheduledTime != null)
+                Text(
+                  match.scheduledTime!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
-              ),
               const Spacer(),
               _buildMatchStatusBadge(match.status),
             ],
@@ -547,7 +555,7 @@ class TeamDetailScreen extends StatelessWidget {
         color = AppTheme.textSecondary;
         break;
       default:
-        color = Colors.blue;
+        color = AppTheme.infoBlue;
     }
 
     return Container(
@@ -569,14 +577,14 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build head-to-head records
-  Widget _buildHeadToHead(Map<String, Map<String, dynamic>> headToHead) {
+  Widget _buildHeadToHead(BuildContext context, Map<String, Map<String, dynamic>> headToHead) {
     if (headToHead.isEmpty) {
       return const SizedBox.shrink();
     }
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -592,7 +600,7 @@ class TeamDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ...headToHead.entries.map(
-              (entry) => _buildHeadToHeadItem(entry.key, entry.value),
+              (entry) => _buildHeadToHeadItem(context, entry.key, entry.value),
             ),
           ],
         ),
@@ -601,6 +609,7 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   Widget _buildHeadToHeadItem(
+    BuildContext context,
     String opponentName,
     Map<String, dynamic> record,
   ) {
@@ -611,7 +620,7 @@ class TeamDetailScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark,
+        color: AppTheme.getSurface(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -634,7 +643,7 @@ class TeamDetailScreen extends StatelessWidget {
                       ? AppTheme.successGreen.withOpacity(0.2)
                       : wins < losses
                       ? AppTheme.errorRed.withOpacity(0.2)
-                      : Colors.orange.withOpacity(0.2),
+                      : AppTheme.warningAmber.withOpacity(0.2),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -647,7 +656,7 @@ class TeamDetailScreen extends StatelessWidget {
                         ? AppTheme.successGreen
                         : wins < losses
                         ? AppTheme.errorRed
-                        : Colors.orange,
+                        : AppTheme.warningAmber,
               ),
             ),
           ),
@@ -657,10 +666,10 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build player stats section
-  Widget _buildPlayerStats(Map<String, dynamic> stats) {
+  Widget _buildPlayerStats(BuildContext context, Map<String, dynamic> stats) {
     return Card(
       margin: const EdgeInsets.all(16),
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -675,20 +684,20 @@ class TeamDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _buildPlayerInfo(team.player1, 1),
+            _buildPlayerInfo(context, team.player1, 1),
             const SizedBox(height: 12),
-            _buildPlayerInfo(team.player2, 2),
+            _buildPlayerInfo(context, team.player2, 2),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPlayerInfo(String playerName, int playerNumber) {
+  Widget _buildPlayerInfo(BuildContext context, String playerName, int playerNumber) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark,
+        color: AppTheme.getSurface(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -723,10 +732,38 @@ class TeamDetailScreen extends StatelessWidget {
   Map<String, dynamic> _calculateTeamStats() {
     final allMatches = <TeamMatch>[];
 
-    // Collect all matches for this team
+    // Collect all matches for this team from ALL tournament sources
+    
+    // 1. Regular rounds (Round Robin)
     if (tournament.rounds != null) {
       for (final round in tournament.rounds!) {
         for (final match in round.matches) {
+          if (match.teamHome.teamId == team.teamId ||
+              match.teamAway?.teamId == team.teamId) {
+            allMatches.add(match);
+          }
+        }
+      }
+    }
+    
+    // 2. Group matches (Group+Knockout stage - groups)
+    if (tournament.groups != null) {
+      for (final group in tournament.groups!) {
+        for (final round in group.rounds) {
+          for (final match in round.matches) {
+            if (match.teamHome.teamId == team.teamId ||
+                match.teamAway?.teamId == team.teamId) {
+              allMatches.add(match);
+            }
+          }
+        }
+      }
+    }
+    
+    // 3. Knockout stages (Knockout and Group+Knockout)
+    if (tournament.stages != null) {
+      for (final stage in tournament.stages!) {
+        for (final match in stage.matches) {
           if (match.teamHome.teamId == team.teamId ||
               match.teamAway?.teamId == team.teamId) {
             allMatches.add(match);
@@ -872,36 +909,55 @@ class TeamDetailScreen extends StatelessWidget {
   /// Calculate head-to-head records
   Map<String, Map<String, dynamic>> _calculateHeadToHead() {
     final headToHead = <String, Map<String, dynamic>>{};
+    final allMatches = <TeamMatch>[];
 
-    if (tournament.rounds == null) return headToHead;
-
-    for (final round in tournament.rounds!) {
-      for (final match in round.matches) {
-        if (match.result == null || match.status == MatchStatus.cancelled)
-          continue;
-
-        final isHome = match.teamHome.teamId == team.teamId;
-        final opponent = isHome ? match.teamAway : match.teamHome;
-
-        if (opponent == null) continue;
-        if (!isHome && match.teamAway?.teamId != team.teamId) continue;
-
-        final opponentName = opponent.teamName;
-
-        if (!headToHead.containsKey(opponentName)) {
-          headToHead[opponentName] = {'wins': 0, 'losses': 0};
+    // Collect matches from all sources
+    if (tournament.rounds != null) {
+      for (final round in tournament.rounds!) {
+        allMatches.addAll(round.matches);
+      }
+    }
+    if (tournament.groups != null) {
+      for (final group in tournament.groups!) {
+        for (final round in group.rounds) {
+          allMatches.addAll(round.matches);
         }
+      }
+    }
+    if (tournament.stages != null) {
+      for (final stage in tournament.stages!) {
+        allMatches.addAll(stage.matches);
+      }
+    }
 
-        final result = match.result!;
-        final won =
-            (isHome && result.winner == 'home') ||
-            (!isHome && result.winner == 'away');
+    for (final match in allMatches) {
+      if (match.result == null || match.status == MatchStatus.cancelled) {
+        continue;
+      }
 
-        if (won) {
-          headToHead[opponentName]!['wins']++;
-        } else if (result.winner != 'draw') {
-          headToHead[opponentName]!['losses']++;
-        }
+      final isHome = match.teamHome.teamId == team.teamId;
+      final isAway = match.teamAway?.teamId == team.teamId;
+      
+      if (!isHome && !isAway) continue;
+      
+      final opponent = isHome ? match.teamAway : match.teamHome;
+      if (opponent == null) continue;
+
+      final opponentName = opponent.teamName;
+
+      if (!headToHead.containsKey(opponentName)) {
+        headToHead[opponentName] = {'wins': 0, 'losses': 0};
+      }
+
+      final result = match.result!;
+      final won =
+          (isHome && result.winner == 'home') ||
+          (isAway && result.winner == 'away');
+
+      if (won) {
+        headToHead[opponentName]!['wins']++;
+      } else if (result.winner != 'draw') {
+        headToHead[opponentName]!['losses']++;
       }
     }
 
@@ -941,7 +997,7 @@ class TeamDetailScreen extends StatelessWidget {
             } else if (myScore < opponentScore) {
               color = AppTheme.errorRed;
             } else {
-              color = Colors.orange;
+              color = AppTheme.warningAmber;
             }
 
             return Container(

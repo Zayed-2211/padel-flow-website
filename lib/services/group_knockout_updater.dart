@@ -1,5 +1,6 @@
 import '../models/team_tournament_models.dart';
 import 'standings_calculator.dart';
+import 'group_knockout_generator.dart';
 
 /// Service for updating knockout stages with qualified teams from groups
 class GroupKnockoutUpdater {
@@ -79,7 +80,7 @@ class GroupKnockoutUpdater {
 
     // Standard seeding patterns
     final numGroups = groups.length;
-    List<List<String>> matchups = _getMatchupPattern(numGroups);
+    List<List<String>> matchups = GroupKnockoutGenerator.generateMatchupPattern(numGroups);
 
     for (int i = 0; i < firstStage.matches.length && i < matchups.length; i++) {
       final match = firstStage.matches[i];
@@ -108,55 +109,7 @@ class GroupKnockoutUpdater {
     return [updatedFirstStage, ...knockoutStages.sublist(1)];
   }
 
-  /// Get matchup pattern based on number of groups
-  static List<List<String>> _getMatchupPattern(int numGroups) {
-    if (numGroups == 2) {
-      // Simple: A1 vs B2, A2 vs B1
-      return [
-        ['A', '1', 'B', '2'],
-        ['B', '1', 'A', '2'],
-      ];
-    } else if (numGroups == 4) {
-      // 8 teams: A1 vs D2, D1 vs A2, B1 vs C2, C1 vs B2
-      return [
-        ['A', '1', 'D', '2'],
-        ['D', '1', 'A', '2'],
-        ['B', '1', 'C', '2'],
-        ['C', '1', 'B', '2'],
-      ];
-    } else if (numGroups == 6) {
-      // 12 teams advancing (2 from each group)
-      return [
-        ['A', '1', 'F', '2'],
-        ['F', '1', 'A', '2'],
-        ['B', '1', 'E', '2'],
-        ['E', '1', 'B', '2'],
-        ['C', '1', 'D', '2'],
-        ['D', '1', 'C', '2'],
-      ];
-    } else if (numGroups == 8) {
-      // 16 teams advancing
-      return [
-        ['A', '1', 'H', '2'],
-        ['H', '1', 'A', '2'],
-        ['B', '1', 'G', '2'],
-        ['G', '1', 'B', '2'],
-        ['C', '1', 'F', '2'],
-        ['F', '1', 'C', '2'],
-        ['D', '1', 'E', '2'],
-        ['E', '1', 'D', '2'],
-      ];
-    } else {
-      // Generic pattern
-      final matchups = <List<String>>[];
-      for (int i = 0; i < numGroups; i++) {
-        final g1 = String.fromCharCode(65 + i);
-        final g2 = String.fromCharCode(65 + (numGroups - 1 - i));
-        matchups.add([g1, '1', g2, '2']);
-      }
-      return matchups;
-    }
-  }
+
 
   /// Check if all groups are completed (all matches finished)
   static bool areAllGroupsCompleted(List<Group> groups) {

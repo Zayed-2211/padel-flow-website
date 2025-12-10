@@ -99,9 +99,21 @@ class StandingsCalculator {
       standing.goalDifference = standing.gamesWon - standing.gamesLost;
     }
 
+    // Build a map of team ID to DQ status for sorting
+    final teamDqStatus = <int, bool>{};
+    for (final team in teams) {
+      teamDqStatus[team.teamId] = team.isDisqualified;
+    }
+
     // Sort standings
     final sortedStandings = standingsMap.values.toList();
     sortedStandings.sort((a, b) {
+      // 0. Disqualified teams ALWAYS rank last
+      final aDq = teamDqStatus[a.teamId] ?? false;
+      final bDq = teamDqStatus[b.teamId] ?? false;
+      if (aDq && !bDq) return 1;  // a is DQ, goes to bottom
+      if (!aDq && bDq) return -1; // b is DQ, goes to bottom
+      
       // 1. Higher points first
       if (a.points != b.points) {
         return b.points.compareTo(a.points);

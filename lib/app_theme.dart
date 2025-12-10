@@ -71,6 +71,10 @@ class AppTheme {
   static const Color historyGradientStart = Color(0xFFFF6F00);
   static const Color historyGradientEnd = Color(0xFFFF8F00);
 
+  // Resume Tournament - Green gradient
+  static const Color resumeGradientStart = Color(0xFF059669);  // Emerald-600
+  static const Color resumeGradientEnd = Color(0xFF10B981);    // Emerald-500
+
   // ============================================
   // LIGHT MODE COLOR PALETTE
   // ============================================
@@ -496,6 +500,8 @@ class AppTheme {
         return statusFinished;
       case MatchStatus.cancelled:
         return statusCancelled;
+      case MatchStatus.walkover:
+        return warningAmber; // Walkover matches shown in amber
       case MatchStatus.pending:
         return statusPending;
     }
@@ -555,6 +561,8 @@ class AppTheme {
         return Icons.check_circle_outline;
       case MatchStatus.cancelled:
         return Icons.cancel_outlined;
+      case MatchStatus.walkover:
+        return Icons.block; // Walkover icon
     }
   }
 

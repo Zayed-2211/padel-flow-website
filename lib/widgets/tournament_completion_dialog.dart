@@ -30,10 +30,11 @@ class TournamentCompletionDialog extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 380),
         decoration: BoxDecoration(
           color: AppTheme.cardDark,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.successGreen.withOpacity(0.3)),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.withOpacity(Colors.black, 0.3),
+              color: Colors.black.withOpacity(0.4),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
@@ -42,66 +43,56 @@ class TournamentCompletionDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header with gradient
+            // Header - dark with subtle accent
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-              decoration: BoxDecoration(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    AppTheme.primaryTeal,
-                    AppTheme.withOpacity(AppTheme.primaryTeal, 0.8),
-                  ],
+                  colors: [Color(0xFF1A3A2A), Color(0xFF0D1F15)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(16),
                 ),
               ),
-              child: Column(
+              child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.withOpacity(AppTheme.textLight, 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.emoji_events_rounded,
-                      color: AppTheme.textLight,
-                      size: 40,
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    color: AppTheme.finalGold,
+                    size: 32,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Finalize Tournament',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          tournament.tournamentName,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary.withOpacity(0.8),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Finalize Tournament',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textLight,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.withOpacity(AppTheme.textLight, 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      tournament.tournamentName,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textLight,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: AppTheme.textSecondary, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
                   ),
                 ],
               ),
@@ -466,7 +457,7 @@ class TournamentCompletionDialog extends StatelessWidget {
   }
 }
 
-/// Widget showing tournament completion banner
+/// Compact button showing tournament is completed - click to view standings
 class TournamentCompletedBanner extends StatelessWidget {
   final TeamTournamentState tournament;
   final VoidCallback? onUndo;
@@ -484,78 +475,351 @@ class TournamentCompletedBanner extends StatelessWidget {
     final winner = tournament.winner;
 
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppTheme.withOpacity(AppTheme.primaryTeal, 0.2),
-            AppTheme.withOpacity(AppTheme.primaryTeal, 0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.primaryTeal, width: 2),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.emoji_events,
-                color: AppTheme.finalGold,
-                size: 28,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showResultsDialog(context),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A3A2A), // Dark green tint
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppTheme.successGreen.withOpacity(0.5), 
+                width: 1.5,
               ),
-              const SizedBox(width: 12),
-              const Text(
-                'TOURNAMENT COMPLETED',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryTeal,
-                  letterSpacing: 1,
+            ),
+            child: Row(
+              children: [
+                // Trophy icon
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.successGreen.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.emoji_events,
+                    color: AppTheme.finalGold,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                
+                // Winner info
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'TOURNAMENT COMPLETED',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.successGreen,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      if (winner != null)
+                        Text(
+                          '🏆 ${winner.teamName}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+                
+                // Arrow to indicate clickable
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.successGreen.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Icon(
+                    Icons.leaderboard,
+                    color: AppTheme.successGreen,
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showResultsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => TournamentResultsDialog(
+        tournament: tournament,
+        canUndo: canUndo,
+        onUndo: onUndo,
+      ),
+    );
+  }
+}
+
+/// Dialog showing full tournament results (opened from completed banner)
+class TournamentResultsDialog extends StatelessWidget {
+  final TeamTournamentState tournament;
+  final VoidCallback? onUndo;
+  final bool canUndo;
+
+  const TournamentResultsDialog({
+    Key? key,
+    required this.tournament,
+    this.canUndo = false,
+    this.onUndo,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final standings = TournamentCompletionService.calculateFinalStandings(tournament);
+    final winner = standings.isNotEmpty ? standings.first : null;
+    final runnerUp = standings.length > 1 ? standings[1] : null;
+    final thirdPlace = standings.length > 2 ? standings[2] : null;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 380, maxHeight: 550),
+        decoration: BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.successGreen.withOpacity(0.4)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.4),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF1A3A2A), Color(0xFF0D1F15)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.emoji_events, color: AppTheme.finalGold, size: 32),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Final Standings',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          tournament.tournamentName,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary.withOpacity(0.8),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+
+            // Podium for top 3
+            if (winner != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: _buildCompactPodium(winner, runnerUp, thirdPlace),
+              ),
+
+            // Full standings list
+            if (standings.length > 3)
+              Flexible(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: standings.length - 3,
+                    itemBuilder: (context, index) {
+                      final standing = standings[index + 3];
+                      return _buildStandingRow(standing);
+                    },
+                  ),
                 ),
               ),
-            ],
+
+            // Undo button (for admin)
+            if (canUndo && onUndo != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onUndo?.call();
+                  },
+                  icon: const Icon(Icons.undo, size: 16),
+                  label: const Text('Undo Finalization'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.warningAmber,
+                    side: BorderSide(color: AppTheme.warningAmber.withOpacity(0.5)),
+                  ),
+                ),
+              )
+            else
+              const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactPodium(
+    FinalStanding first,
+    FinalStanding? second,
+    FinalStanding? third,
+  ) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (second != null)
+          _buildPodiumItem(second, '🥈', 55, AppTheme.semiSilver),
+        const SizedBox(width: 6),
+        _buildPodiumItem(first, '🥇', 75, AppTheme.finalGold, isWinner: true),
+        const SizedBox(width: 6),
+        if (third != null)
+          _buildPodiumItem(third, '🥉', 45, AppTheme.thirdPlaceBronze),
+      ],
+    );
+  }
+
+  Widget _buildPodiumItem(
+    FinalStanding standing, 
+    String medal, 
+    double height,
+    Color color, 
+    {bool isWinner = false}
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(medal, style: TextStyle(fontSize: isWinner ? 24 : 18)),
+        const SizedBox(height: 4),
+        SizedBox(
+          width: 80,
+          child: Text(
+            standing.team.teamName,
+            style: TextStyle(
+              fontSize: isWinner ? 12 : 10,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            maxLines: 2,
           ),
-          if (winner != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              '🏆 ${winner.teamName}',
-              style: const TextStyle(
-                fontSize: 18,
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: 75,
+          height: height,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.2),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+            border: Border.all(color: color.withOpacity(0.5)),
+          ),
+          child: Center(
+            child: Text(
+              '${standing.position}',
+              style: TextStyle(
+                fontSize: isWinner ? 24 : 18,
                 fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStandingRow(FinalStanding standing) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A2F3A),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: AppTheme.borderGray.withOpacity(0.3),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Center(
+              child: Text(
+                '${standing.position}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              standing.team.teamName,
+              style: const TextStyle(
+                fontSize: 14,
                 color: AppTheme.textPrimary,
               ),
+              overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              '${winner.player1} & ${winner.player2}',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-          ],
-          if (canUndo && onUndo != null) ...[
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: onUndo,
-              icon: const Icon(Icons.undo, size: 16),
-              label: const Text('Undo Finalization'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.textSecondary,
-              ),
-            ),
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
-/// Button to finalize tournament (shown when all matches complete)
+/// Compact button to finalize tournament (shown when all matches complete)
 class FinalizeTournamentButton extends StatelessWidget {
   final VoidCallback onPressed;
 
@@ -564,20 +828,20 @@ class FinalizeTournamentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      child: ElevatedButton.icon(
-        onPressed: onPressed,
-        icon: const Icon(Icons.check_circle, color: AppTheme.textLight),
-        label: const Text(
-          'Finalize Tournament',
-          style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.bold),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppTheme.successGreen,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.emoji_events, size: 18),
+          label: const Text('Finalize Tournament'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.successGreen,
+            side: BorderSide(color: AppTheme.successGreen.withOpacity(0.6)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         ),
       ),

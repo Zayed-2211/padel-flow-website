@@ -20,7 +20,8 @@ class MixerMatchCard extends StatefulWidget {
   final Function(int games) onGameCountChanged;
   final List<int> availableGameCounts;
   final bool canEdit;
-  final int currentSetIndex; 
+  final bool isNextUp;       // Calculated by parent based on display position
+  final bool isPrioritized;  // Show indicator for manual priority
 
   const MixerMatchCard({
     Key? key,
@@ -30,7 +31,8 @@ class MixerMatchCard extends StatefulWidget {
     required this.onGameCountChanged,
     required this.availableGameCounts,
     this.canEdit = true,
-    required this.currentSetIndex,
+    required this.isNextUp,
+    this.isPrioritized = false,
   }) : super(key: key);
 
   @override
@@ -80,7 +82,7 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final bool isCurrent = widget.match.status == 'current' || widget.match.status == 'active';
-    final bool isNextUp = widget.index == widget.currentSetIndex + 1 && widget.match.status == 'upcoming';
+    final bool isNextUp = widget.isNextUp;  // Use parent-calculated value
     final bool isDone = widget.match.status == 'done';
     final bool isSkipped = widget.match.status == 'skipped';
     
@@ -101,6 +103,8 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
       default:
         if (isNextUp) {
            statusBadge = _buildPremiumBadge('UP NEXT', AppTheme.infoBlue);
+        } else if (widget.isPrioritized) {
+           statusBadge = _buildPremiumBadge('⭐ PRIORITIZED', AppTheme.warningAmber);
         }
         break;
     }
@@ -181,8 +185,8 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                 ),
                 if (statusBadge != null) statusBadge,
                 
-                // 3-Dot Menu for Prioritizing
-                if (widget.canEdit && widget.match.status == 'upcoming' && !widget.match.isEditing && !isNextUp && widget.index > widget.currentSetIndex) ...[
+                // 3-Dot Menu for Prioritizing (hide for already prioritized or next-up sets)
+                if (widget.canEdit && widget.match.status == 'upcoming' && !widget.match.isEditing && !isNextUp && !widget.isPrioritized) ...[
                    const SizedBox(width: 8),
                    SizedBox(
                      height: 24,

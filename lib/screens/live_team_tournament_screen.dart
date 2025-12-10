@@ -39,6 +39,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   String? _determinedRole;
   bool _hasSavedToHistory = false;
   bool _hasStoredRole = false; // Prevent repeated role storage calls
+  bool _isStoringRole = false; // Prevent concurrent role storage calls
   bool _isSyncing = false; // Track sync status
   String? _lastDataHash; // Track last data hash to prevent duplicate rebuilds
   bool _isLocalUpdate =
@@ -54,6 +55,25 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
           setState(() {
             _isSyncing = isSyncing;
           });
+        }
+      },
+      onWriteFailure: (message) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor: AppTheme.errorRed,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 5),
+              action: SnackBarAction(
+                label: 'Retry',
+                textColor: AppTheme.textLight,
+                onPressed: () {
+                  _debouncedService.flush();
+                },
+              ),
+            ),
+          );
         }
       },
     );
@@ -182,11 +202,15 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   }
 
   Future<void> _storeUserRole(String role) async {
-    // Prevent repeated calls
-    if (_hasStoredRole) return;
+    // Prevent repeated and concurrent calls
+    if (_hasStoredRole || _isStoringRole) return;
+    _isStoringRole = true; // Set immediately to prevent race condition
 
     final currentUserId = FirebaseAuth.instance.currentUser?.uid;
-    if (currentUserId == null) return;
+    if (currentUserId == null) {
+      _isStoringRole = false;
+      return;
+    }
 
     try {
       // Update userRoles in Firebase
@@ -196,14 +220,14 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
           .update({'userRoles.$currentUserId': role});
       _hasStoredRole = true;
       if (kDebugMode) {
-        print(
-          '💾 Stored role in Firebase userRoles map for user $currentUserId',
-        );
+        print('💾 Stored role in Firebase userRoles map');
       }
     } catch (e) {
       if (kDebugMode) {
         print('⚠️ Failed to store role in Firebase: $e');
       }
+    } finally {
+      _isStoringRole = false;
     }
   }
 
@@ -240,15 +264,17 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
           final newDataHash = tournamentWithCode.dataHash;
           final dataChanged = _lastDataHash != newDataHash;
 
-          // Skip update if this is a bounce-back from our own local update
-          if (_isLocalUpdate && !dataChanged) {
+          // Skip ONLY if this is our own change bouncing back (same hash)
+          if (_isLocalUpdate && newDataHash == _lastDataHash) {
             _isLocalUpdate = false;
-            // Return existing widget without rebuilding
+            // This is our own change bouncing back - skip rebuild
             if (_currentTournament != null) {
               final userRole = _determinedRole ?? 'Viewer';
               return _buildTournamentScreen(_currentTournament!, userRole);
             }
           }
+          // Reset flag - any other case means external change or different data
+          _isLocalUpdate = false;
 
           // Update tracking
           _lastDataHash = newDataHash;
@@ -259,6 +285,9 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
           // Determine user role
           final userRole = _determineUserRole(data, tournamentWithCode);
           _determinedRole = userRole;
+
+          // Pass role to debounced service for timing optimization
+          _debouncedService.setUserRole(userRole);
 
           // Store role in Firebase if not already stored (uses _hasStoredRole flag internally)
           _storeUserRole(userRole);
@@ -321,7 +350,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
   Widget _buildLoadingScreen() {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -332,7 +361,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
             const SizedBox(height: 16),
             Text(
               'Loading tournament...',
-              style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
           ],
         ),
@@ -342,10 +371,10 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
   Widget _buildErrorScreen(String message) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
         title: const Text('Error'),
-        backgroundColor: AppTheme.backgroundDark,
+        backgroundColor: AppTheme.getBackground(context),
       ),
       body: Center(
         child: Padding(
@@ -361,7 +390,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
               const SizedBox(height: 16),
               Text(
                 message,
-                style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),

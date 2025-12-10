@@ -5,6 +5,7 @@ import '../app_theme.dart';
 import '../widgets/round_card_widget.dart';
 import '../widgets/group_edit_dialog.dart';
 import '../services/standings_calculator.dart';
+import '../services/status_calculation_service.dart';
 import 'round_detail_screen.dart';
 
 /// Screen to display all rounds in a group
@@ -51,9 +52,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.backgroundDark,
+        backgroundColor: AppTheme.getBackground(context),
         elevation: 0,
         title: Text(
           _group.groupName,
@@ -109,7 +110,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.cardDark,
+        color: AppTheme.getCard(context),
         border: Border(
           bottom: BorderSide(
             color: AppTheme.withOpacity(AppTheme.borderGray, 0.3),
@@ -233,25 +234,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       allMatches.addAll(round.matches);
     }
 
+    // StandingsCalculator returns standings already sorted by:
+    // 1. Points (higher first)
+    // 2. Games Won (higher first)
+    // 3. Goal Difference (higher first)
+    // 4. Team Name (alphabetical)
     final standings = StandingsCalculator.calculateStandings(
       _group.teams,
       allMatches,
     );
 
-    // Sort standings
-    standings.sort((a, b) {
-      if (a.points != b.points) return b.points.compareTo(a.points);
-      if (a.goalDifference != b.goalDifference) {
-        return b.goalDifference.compareTo(a.goalDifference);
-      }
-      return b.gamesWon.compareTo(a.gamesWon);
-    });
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Card(
-          color: AppTheme.cardDark,
+          color: AppTheme.getCard(context),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -517,11 +514,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           (context) => GroupEditDialog(
             group: _group,
             onSave: (updatedGroup) {
-              // Auto-calculate status based on rounds
-              final calculatedStatus = _calculateGroupStatus(updatedGroup);
-              final finalGroup = updatedGroup.copyWith(
-                status: calculatedStatus,
-              );
+              // Use centralized service for status calculation
+              final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
 
               setState(() {
                 _group = finalGroup;
@@ -537,7 +531,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          backgroundColor: AppTheme.backgroundDark,
+          backgroundColor: AppTheme.getSurface(context),
           title: const Text(
             'Change Group Status',
             style: TextStyle(color: AppTheme.textPrimary),
@@ -605,27 +599,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     widget.onGroupUpdated(updatedGroup);
   }
 
-  RoundStatus _calculateGroupStatus(Group group) {
-    if (group.rounds.isEmpty) return RoundStatus.tbd;
-
-    // If any round is playing now, group is playing now
-    if (group.rounds.any((r) => r.status == RoundStatus.playingNow)) {
-      return RoundStatus.playingNow;
-    }
-
-    // If all rounds are finished, group is finished
-    if (group.rounds.every((r) => r.status == RoundStatus.finished)) {
-      return RoundStatus.finished;
-    }
-
-    // If any round is scheduled, group is scheduled
-    if (group.rounds.any((r) => r.status == RoundStatus.scheduled)) {
-      return RoundStatus.scheduled;
-    }
-
-    return RoundStatus.tbd;
-  }
-
   void _openRoundDetail(Round round) {
     Navigator.push(
       context,
@@ -650,10 +623,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           return r.roundNumber == updatedRound.roundNumber ? updatedRound : r;
         }).toList();
 
-    // Auto-calculate group status
+    // Use centralized service for status calculation
     final updatedGroup = _group.copyWith(rounds: updatedRounds);
-    final calculatedStatus = _calculateGroupStatus(updatedGroup);
-    final finalGroup = updatedGroup.copyWith(status: calculatedStatus);
+    final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
 
     setState(() {
       _group = finalGroup;

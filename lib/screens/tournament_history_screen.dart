@@ -34,6 +34,10 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
   bool isLoading = true;
   String searchQuery = '';
   String filterStatus = 'all'; // all, active, finished, mixer, team
+  
+  // Track active tournament IDs for proper badge display
+  int? _activeMixerTournamentId;
+  int? _activeTeamTournamentId;
 
   @override
   void initState() {
@@ -87,6 +91,9 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
         final activeTournament = TournamentState.fromJson(
           jsonDecode(activeStateStr),
         );
+        
+        // Store active ID for badge display
+        _activeMixerTournamentId = activeTournament.id;
 
         // Save active tournament to history if it has an ID (to preserve role)
         if (activeTournament.id != null) {
@@ -162,6 +169,9 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
       }
 
       if (activeTeam != null) {
+        // Store active ID for badge display
+        _activeTeamTournamentId = activeTeam.tournamentId;
+        
         // Save active team tournament to history (to ensure it appears in list)
         await teamStorage.saveToHistory(activeTeam);
         if (kDebugMode) {
@@ -328,6 +338,15 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
         return Icons.visibility;
       default:
         return Icons.person;
+    }
+  }
+  
+  /// Check if a tournament is the currently active one
+  bool _isActiveTournament(UnifiedTournament unified) {
+    if (unified.type == 'mixer') {
+      return unified.id != null && unified.id == _activeMixerTournamentId;
+    } else {
+      return unified.id != null && unified.id == _activeTeamTournamentId;
     }
   }
 
@@ -599,7 +618,7 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
                                     favoriteTournamentIds.contains(unified.id);
                                 return TournamentHistoryCard(
                                   unified: unified,
-                                  isActive: false, // Not tracking active from this screen
+                                  isActive: _isActiveTournament(unified),
                                   isFavorite: isFavorite,
                                   onToggleFavorite: unified.id != null
                                       ? () => _toggleFavorite(unified.id as int)

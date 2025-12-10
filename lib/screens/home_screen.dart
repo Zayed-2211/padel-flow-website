@@ -95,9 +95,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Quick Resume Button (if active tournament exists)
-                      _buildQuickResumeButton(),
-
                       // Mixer Tournament Button
                       _buildActionTile(
                         icon: Icons.shuffle,
@@ -169,6 +166,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                       ),
+
+                      // Quick Resume Button (if active tournament exists)
+                      _buildQuickResumeButton(),
                     ],
                   ),
                 ),
@@ -335,11 +335,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return Column(
           children: [
+            const SizedBox(height: AppTheme.spacingMedium),
             _buildActionTile(
               icon: Icons.play_arrow,
               label: 'Continue Tournament',
-              gradientStart: AppTheme.mixerGradientStart,
-              gradientEnd: AppTheme.mixerGradientEnd,
+              gradientStart: AppTheme.resumeGradientStart,
+              gradientEnd: AppTheme.resumeGradientEnd,
               onTap:
                   () => Navigator.push(
                     context,
@@ -348,7 +349,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
             ),
-            const SizedBox(height: AppTheme.spacingMedium),
           ],
         );
       },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/team_tournament_models.dart';
 import '../services/standings_calculator.dart';
+import '../services/tournament_edit_service.dart';
 import '../app_theme.dart';
 
 /// Screen for viewing and editing match details
@@ -71,7 +72,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           if (widget.canEdit &&
               !_match.isBye &&
               _match.teamAway != null &&
-              _match.status != MatchStatus.completed)
+              _match.status != MatchStatus.completed) ...[
             IconButton(
               icon: Icon(_isEditing ? Icons.close : Icons.edit),
               onPressed: () {
@@ -82,6 +83,27 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
               },
               tooltip: _isEditing ? 'Cancel' : 'Edit Score',
             ),
+            if (!_isEditing)
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'walkover') _showWalkoverDialog();
+                },
+                itemBuilder:
+                    (context) => [
+                      const PopupMenuItem(
+                        value: 'walkover',
+                        child: Row(
+                          children: [
+                            Icon(Icons.flag, color: AppTheme.warningAmber),
+                            SizedBox(width: 8),
+                            Text('Set Walkover'),
+                          ],
+                        ),
+                      ),
+                    ],
+              ),
+          ],
         ],
       ),
       body:
@@ -135,7 +157,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.hourglass_empty, size: 80, color: Colors.orange),
+          const Icon(Icons.hourglass_empty, size: 80, color: AppTheme.warningAmber),
           const SizedBox(height: 16),
           const Text(
             'Match Pending',
@@ -181,7 +203,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
 
   Widget _buildMatchHeader() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
@@ -213,11 +235,11 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         statusText = 'TBD';
         break;
       case MatchStatus.scheduled:
-        badgeColor = Colors.blue;
+        badgeColor = AppTheme.infoBlue;
         statusText = 'SCHEDULED';
         break;
       case MatchStatus.playingNow:
-        badgeColor = Colors.orange;
+        badgeColor = AppTheme.warningAmber;
         statusText = 'PLAYING NOW';
         break;
       case MatchStatus.finished:
@@ -233,12 +255,16 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         statusText = 'PENDING';
         break;
       case MatchStatus.inProgress:
-        badgeColor = Colors.orange;
+        badgeColor = AppTheme.warningAmber;
         statusText = 'IN PROGRESS';
         break;
       case MatchStatus.completed:
         badgeColor = AppTheme.successGreen;
         statusText = 'COMPLETED';
+        break;
+      case MatchStatus.walkover:
+        badgeColor = AppTheme.warningAmber;
+        statusText = 'W.O.';
         break;
     }
 
@@ -288,7 +314,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       color:
           isWinner
               ? AppTheme.primaryTeal.withValues(alpha: 0.2)
-              : AppTheme.cardDark,
+              : AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -343,7 +369,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
 
   Widget _buildSetsSection() {
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -561,7 +587,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
     if (_match.result == null) return const SizedBox.shrink();
 
     return Card(
-      color: AppTheme.cardDark,
+      color: AppTheme.getCard(context),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -652,7 +678,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
 
       // Update match
       final updatedMatch = _match.copyWith(
-        status: MatchStatus.completed,
+        status: MatchStatus.finished,
         result: result,
       );
 
@@ -688,9 +714,27 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       };
     }
 
+    // Calculate sets needed to win
+    final setsPerMatch = widget.tournament.setsPerMatch;
+    final setsToWin = (setsPerMatch / 2).ceil(); // e.g., 2 for Best of 3, 3 for Best of 5
+
+    int setsWonHome = 0;
+    int setsWonAway = 0;
+    bool matchAlreadyWon = false;
+
     for (var set in _sets) {
       if (set.gamesHome == 0 && set.gamesAway == 0) continue;
 
+      // Check if match was already decided before this set
+      if (matchAlreadyWon) {
+        return {
+          'valid': false,
+          'message':
+              'Set ${set.setNumber}: Match was already decided. Remove extra set scores.',
+        };
+      }
+
+      // Validate individual set score
       if (set.gamesHome < 4 && set.gamesAway < 4) {
         return {
           'valid': false,
@@ -710,6 +754,18 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           'message':
               'Set ${set.setNumber}: Invalid score. Winner needs 6+ games with 2+ difference or 7-6',
         };
+      }
+
+      // Track sets won
+      if (set.gamesHome > set.gamesAway) {
+        setsWonHome++;
+      } else {
+        setsWonAway++;
+      }
+
+      // Check if match is now decided
+      if (setsWonHome >= setsToWin || setsWonAway >= setsToWin) {
+        matchAlreadyWon = true;
       }
     }
 
@@ -758,6 +814,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
               roundName: round.roundName,
               phase: round.phase,
               groupName: round.groupName,
+              status: round.status,
               matches:
                   round.matches
                       .map(
@@ -788,6 +845,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             return Stage(
               stageNumber: stage.stageNumber,
               stageName: stage.stageName,
+              status: stage.status,
               matches:
                   stage.matches
                       .map(
@@ -809,6 +867,8 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
               groupName: group.groupName,
               groupLetter: group.groupLetter,
               teams: group.teams,
+              status: group.status,
+              standings: group.standings,
               rounds:
                   group.rounds.map((round) {
                     return Round(
@@ -816,6 +876,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                       roundName: round.roundName,
                       phase: round.phase,
                       groupName: round.groupName,
+                      status: round.status,
                       matches:
                           round.matches
                               .map(
@@ -855,7 +916,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: const Text(
               'Success',
               style: TextStyle(color: AppTheme.textLight),
@@ -885,7 +946,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.cardDark,
+            backgroundColor: AppTheme.getCard(context),
             title: const Text('Error', style: TextStyle(color: AppTheme.errorRed)),
             content: Text(
               message,
@@ -903,4 +964,84 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           ),
     );
   }
+
+  void _showWalkoverDialog() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.getCard(context),
+            title: const Text(
+              'Set Walkover',
+              style: TextStyle(color: AppTheme.textLight),
+            ),
+            content: const Text(
+              'Who forfeited? The other team will be awarded the win.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _saveWalkover(true); // Home forfeited
+                },
+                child: Text(
+                  'Home (${_match.teamHome.teamName})',
+                  style: const TextStyle(color: AppTheme.errorRed),
+                ),
+              ),
+              if (_match.teamAway != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _saveWalkover(false); // Away forfeited
+                  },
+                  child: Text(
+                    'Away (${_match.teamAway!.teamName})',
+                    style: const TextStyle(color: AppTheme.errorRed),
+                  ),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+    );
+  }
+
+  Future<void> _saveWalkover(bool isHomeForfeit) async {
+    setState(() => _isSaving = true);
+
+    try {
+      final result = TournamentEditService.createWalkoverResult(
+        gamesFormat: widget.tournament.gamesFormat,
+        setsPerMatch: widget.tournament.setsPerMatch,
+        isHomeDQ: isHomeForfeit,
+      );
+
+      final updatedMatch = _match.copyWith(
+        status: MatchStatus.walkover,
+        result: result,
+      );
+
+      final updatedTournament = _updateTournamentWithResult(updatedMatch);
+
+      if (widget.onMatchUpdated != null) {
+        widget.onMatchUpdated!(updatedMatch, updatedTournament);
+      }
+
+      setState(() {
+        _match = updatedMatch;
+        _isEditing = false;
+        _isSaving = false;
+      });
+
+      _showSuccessDialog();
+    } catch (e) {
+      setState(() => _isSaving = false);
+      _showErrorDialog('Failed to save walkover: $e');
+    }
+  }
 }
+

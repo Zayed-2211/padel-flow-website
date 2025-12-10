@@ -622,19 +622,19 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
         break;
 
       case 'current':
-        cardColor = AppTheme.surfaceDark;
+        cardColor = AppTheme.getSurface(context);
         borderColor = AppTheme.warningAmber;
         statusWidget = _buildStatusChip('NOW PLAYING', AppTheme.warningAmber);
         break;
 
       case 'skipped':
-        cardColor = AppTheme.surfaceDark.withOpacity(0.5);
+        cardColor = AppTheme.getSurface(context).withOpacity(0.5);
         borderColor = AppTheme.borderGray;
         statusWidget = _buildStatusChip('SKIPPED', AppTheme.textSecondary);
         break;
 
       default: // upcoming
-        cardColor = AppTheme.surfaceDark;
+        cardColor = AppTheme.getSurface(context);
         borderColor = AppTheme.borderGray;
         statusWidget = null;
     }

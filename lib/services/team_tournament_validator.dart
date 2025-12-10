@@ -1,4 +1,5 @@
 import '../models/team_tournament_models.dart';
+import 'group_distribution_service.dart';
 
 /// Service for validating team tournament creation and configuration
 class TeamTournamentValidator {
@@ -51,13 +52,22 @@ class TeamTournamentValidator {
         break;
 
       case TeamTournamentType.groupKnockout:
-        if (numTeams % 4 != 0) {
-          errors.add(
-            'Group + Knockout requires teams divisible by 4 (8, 12, 16, 20, 24, 28, 32)',
-          );
+        final minTeams = GroupDistributionService.getMinTeamCount(
+          tournament.groupSizePreference,
+        );
+        if (numTeams < minTeams) {
+          errors.add('Group + Knockout requires minimum $minTeams teams for this configuration');
         }
-        if (numTeams < 8) {
-          errors.add('Group + Knockout requires minimum 8 teams');
+        if (!GroupDistributionService.isValidTeamCount(
+          numTeams,
+          tournament.groupSizePreference,
+        )) {
+          final step = GroupDistributionService.getTeamCountStep(
+            tournament.groupSizePreference,
+          );
+          errors.add(
+            'Invalid team count. For this group size, use teams: $minTeams, ${minTeams + step}, ${minTeams + step * 2}...',
+          );
         }
         break;
     }
@@ -256,7 +266,7 @@ class TeamTournamentValidator {
       case TeamTournamentType.knockout:
         return count >= 2;
       case TeamTournamentType.groupKnockout:
-        return count >= 8 && count % 4 == 0;
+        return count >= 6; // Minimum for groups of 3
     }
   }
 }

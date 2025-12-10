@@ -404,6 +404,7 @@ class TournamentCompletionService {
       gameCode: tournament.gameCode,
       scheduledDate: tournament.scheduledDate,
       scheduledTime: tournament.scheduledTime,
+      teamsAdvancePerGroup: tournament.teamsAdvancePerGroup, // Preserve this!
       tournamentStatus: TournamentStatus.active,
       completedAt: null,
       winner: null,

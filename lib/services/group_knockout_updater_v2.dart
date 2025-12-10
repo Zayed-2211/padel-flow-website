@@ -133,8 +133,8 @@ class GroupKnockoutUpdaterV2 {
     final totalSlotsInFirstStage =
         firstStage.matches.length * 2; // Each match has 2 slots
 
-    // BYEs = total slots - (matches * 2)
-    // For example: 16 slots, 12 qualified → 4 BYEs, so 4 matches (8 teams play, 4 get BYEs)
+    // BYEs = total slots - total qualified
+    // For example: 16 slots, 12 qualified → 4 BYEs
     final numByes = totalSlotsInFirstStage - totalQualified;
 
     // Step 4: Assign top teams to BYE positions
@@ -149,22 +149,39 @@ class GroupKnockoutUpdaterV2 {
       }
     }
 
-    // Step 5: Update first stage matches
+    // Step 5: Create High vs Low pairings for playing teams
+    // Top seed (index 0) plays bottom seed (last index)
+    // 2nd seed plays 2nd-to-last, etc.
+    final List<List<QualifiedTeam>> pairings = [];
+    final halfCount = playingTeams.length ~/ 2;
+    for (int i = 0; i < halfCount; i++) {
+      final highSeed = playingTeams[i];
+      final lowSeed = playingTeams[playingTeams.length - 1 - i];
+      pairings.add([highSeed, lowSeed]);
+    }
+
+    // Step 6: Update first stage matches
     final updatedMatches = <TeamMatch>[];
 
     // Calculate how many actual matches (non-BYE) we need
-    final numActualMatches = playingTeams.length ~/ 2;
+    final numActualMatches = pairings.length;
 
     for (int i = 0; i < firstStage.matches.length; i++) {
       final match = firstStage.matches[i];
 
       if (i < numActualMatches) {
-        // This is an actual match
-        final team1 = playingTeams[i * 2].team;
-        final team2 = playingTeams[i * 2 + 1].team;
+        // This is an actual match with High vs Low pairing
+        final pairing = pairings[i];
+        final team1 = pairing[0].team; // Higher seed
+        final team2 = pairing[1].team; // Lower seed
 
         updatedMatches.add(
-          match.copyWith(teamHome: team1, teamAway: team2, isBye: false),
+          match.copyWith(
+            teamHome: team1, 
+            teamAway: team2, 
+            isBye: false,
+            status: MatchStatus.scheduled,
+          ),
         );
       } else {
         // This is a BYE match
@@ -175,6 +192,16 @@ class GroupKnockoutUpdaterV2 {
               teamHome: byeTeams[byeIndex].team,
               teamAway: null,
               isBye: true,
+              status: MatchStatus.completed,
+              result: MatchResult(
+                sets: [],
+                setsWonHome: 0,
+                setsWonAway: 0,
+                totalGamesHome: 0,
+                totalGamesAway: 0,
+                winner: 'home',
+                completedAt: DateTime.now(),
+              ),
             ),
           );
         } else {
@@ -183,7 +210,7 @@ class GroupKnockoutUpdaterV2 {
       }
     }
 
-    // Step 6: Create updated first stage
+    // Step 7: Create updated first stage
     final updatedFirstStage = firstStage.copyWith(matches: updatedMatches);
 
     // Return all stages with updated first stage

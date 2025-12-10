@@ -12,8 +12,11 @@ import 'team_tournament_firebase_service.dart';
 class DebouncedFirebaseService {
   final TeamMixerFirebaseService _firebaseService;
 
-  /// Default debounce duration (2 seconds)
-  static const Duration defaultDebounceDuration = Duration(seconds: 2);
+  /// Editor/Admin debounce - instant writes for responsiveness
+  static const Duration editorDebounceDuration = Duration.zero;
+
+  /// Viewer refresh rate - just for display updates (viewers can't edit anyway)
+  static const Duration viewerRefreshDuration = Duration(seconds: 10);
 
   /// Debounce timer
   Timer? _debounceTimer;
@@ -25,25 +28,54 @@ class DebouncedFirebaseService {
   /// Flag to track if there are unsynced changes
   bool _hasUnsyncedChanges = false;
 
+  /// Current user role for determining debounce timing
+  String? _currentUserRole;
+  
+  /// Retry counter for failed writes
+  int _retryCount = 0;
+  
+  /// Maximum number of write retries
+  static const int _maxRetries = 3;
+
   /// Callback for when sync status changes
   final void Function(bool hasUnsyncedChanges)? onSyncStatusChanged;
 
-  /// Debounce duration
+  /// Callback for write failures (after retries exhausted)
+  final void Function(String message)? onWriteFailure;
+
+  /// Debounce duration (legacy, use role-based durations instead)
   final Duration debounceDuration;
 
   DebouncedFirebaseService({
     TeamMixerFirebaseService? firebaseService,
     this.onSyncStatusChanged,
-    this.debounceDuration = defaultDebounceDuration,
+    this.onWriteFailure,
+    this.debounceDuration = editorDebounceDuration,
   }) : _firebaseService = firebaseService ?? TeamMixerFirebaseService();
+
+  /// Set the current user's role to determine debounce timing
+  void setUserRole(String? role) {
+    _currentUserRole = role;
+  }
+
+  /// Get active debounce duration based on role
+  Duration get _activeDebounceDuration {
+    // Admins and Editors get instant sync (they can edit)
+    if (_currentUserRole == 'Admin' || _currentUserRole == 'Editor') {
+      return editorDebounceDuration;
+    }
+    // Viewers just need periodic refresh for display
+    return viewerRefreshDuration;
+  }
 
   /// Whether there are pending changes that haven't been synced
   bool get hasUnsyncedChanges => _hasUnsyncedChanges;
 
   /// Schedule a debounced update to Firebase
   ///
-  /// Multiple calls within the debounce duration will be batched into one write.
-  /// This is ideal for rapid changes like status updates.
+  /// Timing is role-based:
+  /// - Editors/Admins: Instant writes for responsiveness
+  /// - Viewers: 10-second delay (but they can't edit anyway)
   void debouncedUpdate({
     required String gameCode,
     required TeamTournamentState tournamentData,
@@ -61,10 +93,17 @@ class DebouncedFirebaseService {
     // Cancel existing timer
     _debounceTimer?.cancel();
 
-    // Start new timer
-    _debounceTimer = Timer(debounceDuration, () {
+    // Use role-based debounce duration
+    final duration = _activeDebounceDuration;
+    if (duration == Duration.zero) {
+      // Instant write for editors/admins
       _executeWrite();
-    });
+    } else {
+      // Debounced write (for viewers, though they rarely trigger writes)
+      _debounceTimer = Timer(duration, () {
+        _executeWrite();
+      });
+    }
   }
 
   /// Perform an immediate update to Firebase
@@ -120,16 +159,33 @@ class DebouncedFirebaseService {
         tournamentData: data,
       );
 
-      // Update sync status
+      // Update sync status - success!
+      _retryCount = 0; // Reset retry count on success
       if (_hasUnsyncedChanges) {
         _hasUnsyncedChanges = false;
         onSyncStatusChanged?.call(false);
       }
     } catch (e) {
-      // Restore pending data on error so it can be retried
+      // Restore pending data for retry
       _pendingData = data;
       _pendingGameCode = code;
-      rethrow;
+
+      if (_retryCount < _maxRetries) {
+        _retryCount++;
+        // Exponential backoff: 2s, 4s, 8s
+        final delay = Duration(seconds: 2 << (_retryCount - 1));
+        _debounceTimer = Timer(delay, () => _executeWrite());
+      } else {
+        // Max retries exceeded - notify user
+        _retryCount = 0;
+        onWriteFailure?.call('Failed to save changes. Please check your connection.');
+        
+        // Keep showing sync indicator
+        if (!_hasUnsyncedChanges) {
+          _hasUnsyncedChanges = true;
+          onSyncStatusChanged?.call(true);
+        }
+      }
     }
   }
 

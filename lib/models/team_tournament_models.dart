@@ -11,6 +11,7 @@ enum MatchStatus {
   playingNow,
   finished,
   cancelled,
+  walkover, // NEW: DQ match, opponent wins by default score, locked
   pending, // kept for backwards compatibility
   inProgress, // kept for backwards compatibility
   completed, // kept for backwards compatibility
@@ -20,12 +21,14 @@ enum MatchStatus {
 enum RoundStatus { tbd, scheduled, playingNow, finished }
 
 /// Tournament status enumeration
-enum TournamentStatus { active, completed, cancelled }
+enum TournamentStatus { draft, active, completed, cancelled }
 
 /// Extension for TournamentStatus
 extension TournamentStatusExtension on TournamentStatus {
   String toJson() {
     switch (this) {
+      case TournamentStatus.draft:
+        return 'draft';
       case TournamentStatus.active:
         return 'active';
       case TournamentStatus.completed:
@@ -37,6 +40,8 @@ extension TournamentStatusExtension on TournamentStatus {
 
   static TournamentStatus fromJson(String? value) {
     switch (value) {
+      case 'draft':
+        return TournamentStatus.draft;
       case 'completed':
         return TournamentStatus.completed;
       case 'cancelled':
@@ -47,6 +52,7 @@ extension TournamentStatusExtension on TournamentStatus {
     }
   }
 
+  bool get isDraft => this == TournamentStatus.draft;
   bool get isCompleted => this == TournamentStatus.completed;
   bool get isActive => this == TournamentStatus.active;
   bool get isCancelled => this == TournamentStatus.cancelled;
@@ -145,6 +151,8 @@ extension MatchStatusExtension on MatchStatus {
         return MatchStatus.finished;
       case 'cancelled':
         return MatchStatus.cancelled;
+      case 'walkover':
+        return MatchStatus.walkover;
       case 'pending':
         return MatchStatus.pending;
       case 'inProgress':
@@ -168,6 +176,8 @@ extension MatchStatusExtension on MatchStatus {
         return 'Finished';
       case MatchStatus.cancelled:
         return 'Cancelled';
+      case MatchStatus.walkover:
+        return 'W.O.';
       case MatchStatus.pending:
         return 'Pending';
       case MatchStatus.inProgress:
@@ -177,10 +187,16 @@ extension MatchStatusExtension on MatchStatus {
     }
   }
 
-  /// Returns true if the match is done (finished or completed)
-  /// Use this instead of checking both finished and completed separately
+  /// Returns true if the match is done (finished, completed, or walkover)
   bool get isDone {
-    return this == MatchStatus.finished || this == MatchStatus.completed;
+    return this == MatchStatus.finished || 
+           this == MatchStatus.completed || 
+           this == MatchStatus.walkover;
+  }
+
+  /// Returns true if the match is a walkover (DQ, locked scores)
+  bool get isLocked {
+    return this == MatchStatus.walkover;
   }
 
   /// Returns true if the match is currently being played
@@ -244,6 +260,7 @@ class Team {
   final String player1;
   final String player2;
   final int? seedRank;
+  final bool isDisqualified;
 
   Team({
     required this.teamId,
@@ -251,6 +268,7 @@ class Team {
     required this.player1,
     required this.player2,
     this.seedRank,
+    this.isDisqualified = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -260,6 +278,7 @@ class Team {
       'player_1': player1,
       'player_2': player2,
       if (seedRank != null) 'seed_rank': seedRank,
+      'is_disqualified': isDisqualified,
     };
   }
 
@@ -270,6 +289,7 @@ class Team {
       player1: json['player_1'] as String,
       player2: json['player_2'] as String,
       seedRank: json['seed_rank'] as int?,
+      isDisqualified: json['is_disqualified'] as bool? ?? false,
     );
   }
 
@@ -279,6 +299,7 @@ class Team {
     String? player1,
     String? player2,
     int? seedRank,
+    bool? isDisqualified,
   }) {
     return Team(
       teamId: teamId ?? this.teamId,
@@ -286,6 +307,7 @@ class Team {
       player1: player1 ?? this.player1,
       player2: player2 ?? this.player2,
       seedRank: seedRank ?? this.seedRank,
+      isDisqualified: isDisqualified ?? this.isDisqualified,
     );
   }
 
@@ -441,6 +463,7 @@ class TeamMatch {
   final DateTime? scheduledDate;
   final String? scheduledTime; // Format: "5:30 AM"
   final bool isThirdPlaceMatch;
+  final bool isWalkover; // Walkover (W.O.) - opponent wins automatically
 
   TeamMatch({
     required this.matchId,
@@ -460,6 +483,7 @@ class TeamMatch {
     this.scheduledDate,
     this.scheduledTime,
     this.isThirdPlaceMatch = false,
+    this.isWalkover = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -482,6 +506,7 @@ class TeamMatch {
         'scheduled_date': scheduledDate!.toIso8601String(),
       if (scheduledTime != null) 'scheduled_time': scheduledTime,
       'is_third_place_match': isThirdPlaceMatch,
+      'is_walkover': isWalkover,
     };
   }
 
@@ -516,6 +541,7 @@ class TeamMatch {
           (json['is_third_place_match'] is bool)
               ? json['is_third_place_match'] as bool
               : false,
+      isWalkover: json['is_walkover'] as bool? ?? false,
     );
   }
 
@@ -545,6 +571,7 @@ class TeamMatch {
     String? scheduledTime,
     bool clearScheduledTime = false,
     bool? isThirdPlaceMatch,
+    bool? isWalkover,
   }) {
     return TeamMatch(
       matchId: matchId ?? this.matchId,
@@ -566,6 +593,7 @@ class TeamMatch {
       scheduledTime:
           clearScheduledTime ? null : (scheduledTime ?? this.scheduledTime),
       isThirdPlaceMatch: isThirdPlaceMatch ?? this.isThirdPlaceMatch,
+      isWalkover: isWalkover ?? this.isWalkover,
     );
   }
 
@@ -1059,6 +1087,10 @@ class TeamTournamentState {
   final DateTime? completedAt;
   final Team? winner;
   final List<FinalStanding>? finalStandings;
+  /// Group size preference: 'prefer4', 'prefer3', 'mix' (auto-optimize)
+  final String groupSizePreference;
+  /// Number of teams that advance from each group (1 or 2)
+  final int teamsAdvancePerGroup;
 
   TeamTournamentState({
     this.tournamentId,
@@ -1082,10 +1114,12 @@ class TeamTournamentState {
     this.gameCode,
     this.scheduledDate,
     this.scheduledTime,
-    this.tournamentStatus = TournamentStatus.active,
+    this.tournamentStatus = TournamentStatus.draft,
     this.completedAt,
     this.winner,
     this.finalStandings,
+    this.groupSizePreference = 'prefer4',
+    this.teamsAdvancePerGroup = 2,
   });
 
   Map<String, dynamic> toJson() {
@@ -1123,6 +1157,8 @@ class TeamTournamentState {
       if (winner != null) 'winner': winner!.toJson(),
       if (finalStandings != null)
         'final_standings': finalStandings!.map((s) => s.toJson()).toList(),
+      'group_size_preference': groupSizePreference,
+      'teams_advance_per_group': teamsAdvancePerGroup,
     };
   }
 
@@ -1209,6 +1245,8 @@ class TeamTournamentState {
                   .map((s) => FinalStanding.fromJson(s as Map<String, dynamic>))
                   .toList()
               : null,
+      groupSizePreference: json['group_size_preference'] as String? ?? 'prefer4',
+      teamsAdvancePerGroup: json['teams_advance_per_group'] as int? ?? 2,
     );
   }
 
@@ -1238,6 +1276,8 @@ class TeamTournamentState {
     DateTime? completedAt,
     Team? winner,
     List<FinalStanding>? finalStandings,
+    String? groupSizePreference,
+    int? teamsAdvancePerGroup,
   }) {
     return TeamTournamentState(
       tournamentId: tournamentId ?? this.tournamentId,
@@ -1265,6 +1305,8 @@ class TeamTournamentState {
       completedAt: completedAt ?? this.completedAt,
       winner: winner ?? this.winner,
       finalStandings: finalStandings ?? this.finalStandings,
+      groupSizePreference: groupSizePreference ?? this.groupSizePreference,
+      teamsAdvancePerGroup: teamsAdvancePerGroup ?? this.teamsAdvancePerGroup,
     );
   }
 

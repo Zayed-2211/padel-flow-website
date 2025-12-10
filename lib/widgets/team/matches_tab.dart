@@ -88,7 +88,11 @@ class TeamTournamentMatchesTab extends StatelessWidget {
     if (tournament.groups != null && tournament.groups!.isNotEmpty) {
       for (var group in tournament.groups!) {
         sections.add(
-          GroupCardWidget(group: group, onTap: () => onGroupTap(group)),
+          GroupCardWidget(
+            group: group, 
+            onTap: () => onGroupTap(group),
+            teamsAdvancePerGroup: tournament.teamsAdvancePerGroup,
+          ),
         );
       }
     }

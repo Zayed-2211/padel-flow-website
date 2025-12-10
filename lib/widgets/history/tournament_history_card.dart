@@ -49,6 +49,22 @@ class TournamentHistoryCard extends StatelessWidget {
     }
   }
 
+  /// Get status label based on tournament state
+  String _getStatusLabel() {
+    if (isActive) return 'ACTIVE';
+    if (unified.isFinished) return 'FINISHED';
+    if (unified.completedMatches == 0) return 'NOT STARTED';
+    return 'IN PROGRESS';
+  }
+
+  /// Get status badge color based on tournament state
+  Color _getStatusColor() {
+    if (isActive) return AppTheme.successGreen;
+    if (unified.isFinished) return AppTheme.textSecondary;
+    if (unified.completedMatches == 0) return AppTheme.warningAmber;
+    return AppTheme.infoBlue; // In progress
+  }
+
   @override
   Widget build(BuildContext context) {
     // Use unified tournament data
@@ -127,16 +143,13 @@ class TournamentHistoryCard extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    isActive
-                                        ? AppTheme.successGreen
-                                        : AppTheme.textSecondary,
+                                color: _getStatusColor(),
                                 borderRadius: BorderRadius.circular(
                                   AppTheme.borderRadiusSmall,
                                 ),
                               ),
                               child: Text(
-                                isActive ? 'ACTIVE' : 'FINISHED',
+                                _getStatusLabel(),
                                 style: const TextStyle(
                                   color: AppTheme.textLight,
                                   fontSize: 9,

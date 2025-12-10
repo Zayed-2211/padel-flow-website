@@ -766,6 +766,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     state!.currentSetIndex = nextIndex;
     if (nextIndex != -1) {
       state!.schedule[nextIndex].status = 'current';
+      state!.schedule[nextIndex].queuePriority = 0;  // Reset priority when becoming current
       // Calculate serving order for the new current match
       state!.schedule[nextIndex].servingOrder = _calculateServingOrder(
         state!.schedule[nextIndex],
@@ -949,6 +950,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
               }
             }
             match.status = 'current';
+            match.queuePriority = 0;  // Reset priority when becoming current
             state!.currentSetIndex = index;
 
             // Calculate serving order for this match
@@ -1744,11 +1746,26 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                           itemBuilder: (context, displayIndex) {
                             final originalIndex =
                                 sortedMatches[displayIndex].key;
+                            final match = state!.schedule[originalIndex];
+                            
+                            // Calculate isNextUp: first upcoming match in display order
+                            bool isNextUp = false;
+                            if (match.status == 'upcoming') {
+                              // Check if any match before this one in display order is 'upcoming'
+                              isNextUp = !sortedMatches.sublist(0, displayIndex).any(
+                                (entry) => state!.schedule[entry.key].status == 'upcoming'
+                              );
+                            }
+                            
+                            // Check if manually prioritized (has priority and is upcoming)
+                            final isPrioritized = match.queuePriority > 0 && match.status == 'upcoming';
+                            
                             return MixerMatchCard(
-                              match: state!.schedule[originalIndex],
+                              match: match,
                               index: originalIndex,
                               onAction: _handleMatchAction,
-                              currentSetIndex: state!.currentSetIndex,
+                              isNextUp: isNextUp,
+                              isPrioritized: isPrioritized,
                               onGameCountChanged: (games) {
                                 setState(() {
                                   state!.schedule[originalIndex].gamesCount = games;
