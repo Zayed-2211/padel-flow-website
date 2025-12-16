@@ -584,6 +584,11 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
     if (tournament.stages != null) {
       updatedStages =
           tournament.stages!.map((stage) {
+            // Check if stage itself should be updated
+            final stageShouldUpdate =
+                _overwriteScheduled ||
+                (stage.scheduledDate == null && stage.scheduledTime == null);
+
             final updatedMatches =
                 stage.matches.map((match) {
                   final shouldUpdate =
@@ -603,7 +608,12 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                   );
                 }).toList();
 
-            return stage.copyWith(matches: updatedMatches);
+            // Also update the stage itself if applicable
+            return stage.copyWith(
+              matches: updatedMatches,
+              scheduledDate: stageShouldUpdate ? _scheduledDate : stage.scheduledDate,
+              scheduledTime: stageShouldUpdate ? _scheduledTime : stage.scheduledTime,
+            );
           }).toList();
     }
 

@@ -358,8 +358,14 @@ class SetResult {
     );
   }
 
-  String get winner => gamesHome > gamesAway ? 'home' : 'away';
+  /// Get the winner of this set. Returns null if it's a draw (which shouldn't happen in valid sets).
+  String? get winner {
+    if (gamesHome > gamesAway) return 'home';
+    if (gamesAway > gamesHome) return 'away';
+    return null; // Draw - should not happen for valid sets
+  }
 }
+
 
 /// Match result model
 class MatchResult {
@@ -671,16 +677,11 @@ class Round {
 
   /// Calculate progress (completed matches / total matches)
   String get progress {
-    final completed =
-        matches
-            .where(
-              (m) =>
-                  m.status == MatchStatus.finished ||
-                  m.status == MatchStatus.completed,
-            )
-            .length;
+    // Use isDone helper which includes finished, completed, AND walkover
+    final completed = matches.where((m) => m.status.isDone).length;
     return '$completed/${matches.length}';
   }
+
 
   /// Copy with method for Round
   Round copyWith({
@@ -786,6 +787,76 @@ class Stage {
     );
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CONVENIENCE GETTERS - Progress tracking and match access
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Get total number of matches in this stage
+  int get totalMatches => matches.length;
+
+  /// Get number of completed matches (finished, completed, or walkover)
+  int get completedMatches {
+    return matches.where((m) => m.status.isDone || m.isBye).length;
+  }
+
+  /// Get number of remaining matches (excluding BYEs)
+  int get remainingMatches {
+    return matches.where((m) => !m.status.isDone && !m.isBye).length;
+  }
+
+  /// Get completion percentage (0.0 - 1.0)
+  double get completionPercentage {
+    if (totalMatches == 0) return 0.0;
+    return completedMatches / totalMatches;
+  }
+
+  /// Get progress string (e.g., "4/6")
+  String get progress => '$completedMatches/$totalMatches';
+
+  /// Check if all stage matches are completed
+  bool get isCompleted => totalMatches > 0 && remainingMatches == 0;
+
+  /// Check if any matches have been played
+  bool get hasStarted => matches.any((m) => m.status.isDone);
+
+  /// Check if stage is in progress (some but not all matches completed)
+  bool get isInProgress => hasStarted && !isCompleted;
+
+  /// Get match by its matchId
+  TeamMatch? getMatchById(int matchId) {
+    return matches.where((m) => m.matchId == matchId).firstOrNull;
+  }
+
+  /// Get matches by their status
+  List<TeamMatch> getMatchesByStatus(MatchStatus status) {
+    return matches.where((m) => m.status == status).toList();
+  }
+
+  /// Get all matches for a specific team
+  List<TeamMatch> getMatchesForTeam(Team team) {
+    return matches.where((m) => 
+      m.teamHome.teamId == team.teamId || 
+      m.teamAway?.teamId == team.teamId
+    ).toList();
+  }
+
+  /// Get the next unplayed match (first match that is not done and not a BYE)
+  TeamMatch? get nextMatch {
+    return matches.where((m) => !m.status.isDone && !m.isBye).firstOrNull;
+  }
+
+  /// Check if this is the final stage
+  bool get isFinal => stageName.toLowerCase().contains('final') && 
+                      !stageName.toLowerCase().contains('semi') &&
+                      !stageName.toLowerCase().contains('quarter');
+
+  /// Check if this is a semi-final stage  
+  bool get isSemiFinal => stageName.toLowerCase().contains('semi');
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DATA COMPARISON
+  // ═══════════════════════════════════════════════════════════════════════════
+
   /// Generate a hash for quick comparison
   String get dataHash {
     final buffer = StringBuffer();
@@ -802,6 +873,7 @@ class Stage {
     return dataHash == other.dataHash;
   }
 }
+
 
 /// Standing model
 class Standing {
@@ -982,7 +1054,86 @@ class Group {
     );
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CONVENIENCE GETTERS - Flat access to matches without traversing rounds
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Get all matches from all rounds as a flat list (ordered by round)
+  /// 
+  /// This provides simple access pattern: `group.allMatches` instead of 
+  /// having to iterate `group.rounds.expand((r) => r.matches)`
+  List<TeamMatch> get allMatches {
+    return rounds.expand((round) => round.matches).toList();
+  }
+
+  /// Get total number of matches in this group
+  int get totalMatches => allMatches.length;
+
+  /// Get number of completed matches (finished, completed, or walkover)
+  int get completedMatches {
+    return allMatches.where((m) => m.status.isDone).length;
+  }
+
+  /// Get number of remaining matches
+  int get remainingMatches => totalMatches - completedMatches;
+
+  /// Get completion percentage (0.0 - 1.0)
+  double get completionPercentage {
+    if (totalMatches == 0) return 0.0;
+    return completedMatches / totalMatches;
+  }
+
+  /// Get progress string (e.g., "4/6")
+  String get progress => '$completedMatches/$totalMatches';
+
+  /// Check if all group matches are completed
+  bool get isCompleted => totalMatches > 0 && completedMatches == totalMatches;
+
+  /// Check if any matches have been played
+  bool get hasStarted => completedMatches > 0;
+
+  /// Check if group is in progress (some but not all matches completed)
+  bool get isInProgress => hasStarted && !isCompleted;
+
+  /// Get matches by their status
+  List<TeamMatch> getMatchesByStatus(MatchStatus status) {
+    return allMatches.where((m) => m.status == status).toList();
+  }
+
+  /// Get the match at a specific index across all rounds (0-based)
+  TeamMatch? getMatchByIndex(int index) {
+    final matches = allMatches;
+    if (index < 0 || index >= matches.length) return null;
+    return matches[index];
+  }
+
+  /// Get match by its matchId
+  TeamMatch? getMatchById(int matchId) {
+    return allMatches.where((m) => m.matchId == matchId).firstOrNull;
+  }
+
+  /// Get all matches for a specific team
+  List<TeamMatch> getMatchesForTeam(Team team) {
+    return allMatches.where((m) => 
+      m.teamHome.teamId == team.teamId || 
+      m.teamAway?.teamId == team.teamId
+    ).toList();
+  }
+
+  /// Get the next unplayed match (first match that is not done)
+  TeamMatch? get nextMatch {
+    return allMatches.where((m) => !m.status.isDone && !m.isBye).firstOrNull;
+  }
+
+  /// Get total number of rounds
+  int get totalRounds => rounds.length;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // UTILITY METHODS
+  // ═══════════════════════════════════════════════════════════════════════════
+
   /// Helper method to safely parse RoundStatus from JSON
+
   static RoundStatus _parseRoundStatus(dynamic statusValue) {
     if (statusValue == null) return RoundStatus.tbd;
 

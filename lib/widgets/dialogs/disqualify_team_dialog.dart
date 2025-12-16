@@ -238,7 +238,7 @@ class _DisqualifyTeamDialogState extends State<DisqualifyTeamDialog> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${team.player1} & ${team.player2}',
+            [team.player1, team.player2].where((p) => p.isNotEmpty).join(' & '),
             style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 8),

@@ -135,7 +135,7 @@ class RoundCardWidget extends StatelessWidget {
     final isFinished = match.status.isDone;
 
     final team1 = match.teamHome.teamName;
-    final team2 = match.teamAway?.teamName ?? "TBD";
+    final team2 = match.teamAway?.teamName ?? "Waiting...";
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -220,18 +220,18 @@ class RoundCardWidget extends StatelessWidget {
     return AppTheme.buildRoundStatusBadge(round.status);
   }
 
-  /// Format date as "12 Oct" or "TBD"
+  /// Format date as "12 Oct" or "—"
   String _formatDate() {
     if (round.scheduledDate == null) {
-      return 'TBD';
+      return '—';
     }
     return DateFormat('d MMM').format(round.scheduledDate!);
   }
 
-  /// Format time as "5:30 AM" or "TBD"
+  /// Format time as "5:30 AM" or "—"
   String _formatTime() {
     if (round.scheduledTime == null) {
-      return 'TBD';
+      return '—';
     }
     return round.scheduledTime!;
   }

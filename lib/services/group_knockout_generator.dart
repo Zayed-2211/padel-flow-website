@@ -79,7 +79,7 @@ class GroupKnockoutGenerator {
       numQualified,
       (index) => Team(
         teamId: -100 - index,
-        teamName: 'TBD',
+        teamName: 'Waiting...',
         player1: '',
         player2: '',
       ),
@@ -182,7 +182,7 @@ class GroupKnockoutGenerator {
       numQualified,
       (index) => Team(
         teamId: -100 - index,
-        teamName: 'TBD',
+        teamName: 'Waiting...',
         player1: '',
         player2: '',
       ),

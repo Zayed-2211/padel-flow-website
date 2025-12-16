@@ -5,15 +5,15 @@ class WinnerAdvancementService {
   /// Get winner from a completed match
   static Team? getWinner(TeamMatch match) {
     if (match.result == null) return null;
-    if (match.status != MatchStatus.finished &&
-        match.status != MatchStatus.completed)
-      return null;
+    // Use isDone helper which includes finished, completed, AND walkover
+    if (!match.status.isDone) return null;
 
     final winner = match.result!.winner;
     if (winner == 'home') return match.teamHome;
     if (winner == 'away') return match.teamAway;
     return null; // Draw (shouldn't happen in knockout)
   }
+
 
   /// Get loser from a completed match
   static Team? getLoser(TeamMatch match) {
@@ -125,8 +125,8 @@ class WinnerAdvancementService {
     // Process stages in order (first to last)
     for (var stage in stages) {
       for (var match in stage.matches) {
-        if (match.status == MatchStatus.finished ||
-            match.status == MatchStatus.completed) {
+        // Use isDone helper which includes finished, completed, AND walkover
+        if (match.status.isDone) {
           // Advance winner
           currentStages = advanceWinner(currentStages, match);
 
@@ -140,6 +140,7 @@ class WinnerAdvancementService {
 
     return currentStages;
   }
+
 
   /// Check if a match is a semi-final
   static bool isSemiFinal(Stage stage) {

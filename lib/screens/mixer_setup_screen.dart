@@ -11,7 +11,6 @@ import '../services/auth_service.dart';
 import '../models/mixer_tournament_models.dart';
 import 'package:provider/provider.dart';
 import '../providers/pro_provider.dart';
-import 'pro_offer_screen.dart';
 
 class MixerSetupScreen extends StatefulWidget {
   final TournamentType tournamentType;
@@ -1523,7 +1522,8 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
-                    // Online tournament container with guest permissions
+                    // Online tournament container - only for Pro/Admin users
+                    if (context.watch<ProProvider>().canCreateOnlineTournament)
                     Card(
                       color: AppTheme.getCard(context),
                       margin: EdgeInsets.zero,
@@ -1553,18 +1553,6 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                             ),
                             value: createOnline,
                             onChanged: (value) {
-                              if (value == true) {
-                                final isPro = context.read<ProProvider>().isPro;
-                                if (!isPro) {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const ProOfferScreen(),
-                                    ),
-                                  );
-                                  return;
-                                }
-                              }
                               setState(() {
                                 createOnline = value ?? false;
                               });

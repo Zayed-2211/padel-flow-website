@@ -303,7 +303,9 @@ class _TournamentPreviewScreenState extends State<TournamentPreviewScreen>
             _tournament.teams,
             doubleRound: _tournament.matchesPerPairing == 2,
           );
-          regenerated = _tournament.copyWith(rounds: rounds);
+          // Preserve schedules from old rounds
+          final updatedRounds = _preserveRoundSchedules(rounds, _tournament.rounds);
+          regenerated = _tournament.copyWith(rounds: updatedRounds);
           break;
 
         case TeamTournamentType.knockout:
@@ -311,7 +313,9 @@ class _TournamentPreviewScreenState extends State<TournamentPreviewScreen>
             _tournament.teams,
             seeded: true,
           );
-          regenerated = _tournament.copyWith(stages: stages);
+          // Preserve schedules from old stages
+          final updatedStages = _preserveStageSchedules(stages, _tournament.stages);
+          regenerated = _tournament.copyWith(stages: updatedStages);
           break;
 
         case TeamTournamentType.groupKnockout:
@@ -324,9 +328,14 @@ class _TournamentPreviewScreenState extends State<TournamentPreviewScreen>
             groupSizes: groupSizes,
             teamsAdvancePerGroup: _tournament.teamsAdvancePerGroup,
           );
+          // Preserve schedules from old groups and stages
+          final newGroups = result['groups'] as List<Group>;
+          final newStages = result['knockout_stages'] as List<Stage>;
+          final updatedGroups = _preserveGroupSchedules(newGroups, _tournament.groups);
+          final updatedStages = _preserveStageSchedules(newStages, _tournament.stages);
           regenerated = _tournament.copyWith(
-            groups: result['groups'] as List<Group>,
-            stages: result['knockout_stages'] as List<Stage>,
+            groups: updatedGroups,
+            stages: updatedStages,
           );
           break;
       }
@@ -352,6 +361,97 @@ class _TournamentPreviewScreenState extends State<TournamentPreviewScreen>
         );
       }
     }
+  }
+  
+  /// Preserve round schedules and apply to new matches
+  List<Round>? _preserveRoundSchedules(List<Round>? newRounds, List<Round>? oldRounds) {
+    if (newRounds == null) return null;
+    if (oldRounds == null || oldRounds.isEmpty) return newRounds;
+    
+    return newRounds.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newRound = entry.value;
+      
+      if (index < oldRounds.length) {
+        final oldRound = oldRounds[index];
+        final updatedMatches = newRound.matches.map((match) {
+          return match.copyWith(
+            scheduledDate: oldRound.scheduledDate,
+            scheduledTime: oldRound.scheduledTime,
+          );
+        }).toList();
+        
+        return newRound.copyWith(
+          scheduledDate: oldRound.scheduledDate,
+          scheduledTime: oldRound.scheduledTime,
+          matches: updatedMatches,
+        );
+      }
+      return newRound;
+    }).toList();
+  }
+  
+  /// Preserve group schedules and apply to new rounds/matches
+  List<Group>? _preserveGroupSchedules(List<Group>? newGroups, List<Group>? oldGroups) {
+    if (newGroups == null) return null;
+    if (oldGroups == null || oldGroups.isEmpty) return newGroups;
+    
+    return newGroups.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newGroup = entry.value;
+      
+      Group? oldGroup;
+      if (index < oldGroups.length) {
+        oldGroup = oldGroups[index];
+      } else {
+        oldGroup = oldGroups.where((g) => g.groupName == newGroup.groupName).firstOrNull;
+      }
+      
+      if (oldGroup != null) {
+        final updatedRounds = _preserveRoundSchedules(newGroup.rounds, oldGroup.rounds);
+        
+        return newGroup.copyWith(
+          scheduledDate: oldGroup.scheduledDate,
+          scheduledTime: oldGroup.scheduledTime,
+          rounds: updatedRounds ?? newGroup.rounds,
+        );
+      }
+      return newGroup;
+    }).toList();
+  }
+  
+  /// Preserve stage schedules and apply to new matches
+  List<Stage>? _preserveStageSchedules(List<Stage>? newStages, List<Stage>? oldStages) {
+    if (newStages == null) return null;
+    if (oldStages == null || oldStages.isEmpty) return newStages;
+    
+    return newStages.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newStage = entry.value;
+      
+      Stage? oldStage;
+      if (index < oldStages.length) {
+        oldStage = oldStages[index];
+      } else {
+        oldStage = oldStages.where((s) => s.stageName == newStage.stageName).firstOrNull;
+      }
+      
+      if (oldStage != null) {
+        final updatedMatches = newStage.matches.map((match) {
+          return match.copyWith(
+            scheduledDate: oldStage!.scheduledDate,
+            scheduledTime: oldStage.scheduledTime,
+          );
+        }).toList();
+        
+        return newStage.copyWith(
+          scheduledDate: oldStage.scheduledDate,
+          scheduledTime: oldStage.scheduledTime,
+          matches: updatedMatches,
+        );
+      }
+      return newStage;
+    }).toList();
   }
 
   Widget _buildStartButton() {

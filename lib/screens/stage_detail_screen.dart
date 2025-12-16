@@ -12,7 +12,10 @@ class StageDetailScreen extends StatefulWidget {
   final int setsPerMatch;
   final GamesFormat gamesFormat;
   final Function(Stage) onStageUpdated;
-  final bool canEdit;
+  /// Can edit schedule (date, time, status) - true for editors
+  final bool canEditSchedule;
+  /// Can edit results - true for editors when tournament started
+  final bool canEditResults;
 
   const StageDetailScreen({
     Key? key,
@@ -20,8 +23,15 @@ class StageDetailScreen extends StatefulWidget {
     required this.setsPerMatch,
     required this.gamesFormat,
     required this.onStageUpdated,
-    this.canEdit = false,
+    this.canEditSchedule = false,
+    this.canEditResults = false,
   }) : super(key: key);
+
+  /// Effective schedule edit permission (viewers get false)
+  bool get effectiveCanEditSchedule => canEditSchedule;
+  
+  /// Effective results edit permission (viewers get false)
+  bool get effectiveCanEditResults => canEditResults;
 
   @override
   State<StageDetailScreen> createState() => _StageDetailScreenState();
@@ -84,7 +94,8 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          if (widget.canEdit)
+          // Edit button - uses schedule permission (works in draft)
+          if (widget.effectiveCanEditSchedule)
             IconButton(
               icon: const Icon(Icons.edit, color: AppTheme.primaryTeal),
               onPressed: _editStage,
@@ -447,37 +458,40 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                   ),
                 ),
 
-              // Action buttons - only show when real teams are assigned
-              if (widget.canEdit && !isHomePlaceholder && !isAwayPlaceholder) ...[
+              // Action buttons - Edit uses schedule permission, Results uses results permission
+              if ((widget.effectiveCanEditSchedule || widget.effectiveCanEditResults) && !isHomePlaceholder && !isAwayPlaceholder) ...[
                 const SizedBox(height: 12),
                 const Divider(color: AppTheme.borderGray),
                 Row(
                   children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => _editMatch(match),
-                        child: const Text(
-                          'EDIT',
-                          style: TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.bold,
+                    if (widget.effectiveCanEditSchedule)
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => _editMatch(match),
+                          child: const Text(
+                            'EDIT',
+                            style: TextStyle(
+                              color: AppTheme.primaryTeal,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Container(width: 1, height: 24, color: AppTheme.borderGray),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => _addResults(match),
-                        child: const Text(
-                          'Add Results',
-                          style: TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.bold,
+                    if (widget.effectiveCanEditSchedule && widget.effectiveCanEditResults)
+                      Container(width: 1, height: 24, color: AppTheme.borderGray),
+                    if (widget.effectiveCanEditResults)
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => _addResults(match),
+                          child: const Text(
+                            'Add Results',
+                            style: TextStyle(
+                              color: AppTheme.primaryTeal,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ],
@@ -564,7 +578,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
   /// Show match details - viewers can see, editors can edit
   void _showMatchDetails(TeamMatch match) {
-    if (widget.canEdit) {
+    if (widget.effectiveCanEditSchedule) {
       // Editors can edit the match
       _editMatch(match);
     } else {
@@ -732,7 +746,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Center(
-          child: Text('TBD', style: TextStyle(color: AppTheme.textSecondary)),
+          child: Text('Waiting...', style: TextStyle(color: AppTheme.textSecondary)),
         ),
       );
     }

@@ -113,7 +113,7 @@ class KnockoutGenerator {
         // Create placeholder team for TBD
         final tbdTeam = Team(
           teamId: -1000 - matchIdCounter,
-          teamName: 'TBD',
+          teamName: 'Waiting...',
           player1: '',
           player2: '',
         );
@@ -330,19 +330,26 @@ class KnockoutGenerator {
       updatedMatch = nextMatch.copyWith(teamAway: winnerTeam);
     }
 
-    // Check if both teams are now set
-    if (updatedMatch.teamHome != null && updatedMatch.teamAway != null) {
+    // Check if away team is now set (teamHome is always non-null)
+    if (updatedMatch.teamAway != null) {
       updatedMatch = updatedMatch.copyWith(status: MatchStatus.scheduled);
     }
+
 
     return updatedMatch;
   }
 
   /// Get total number of matches for a knockout tournament
+  /// Includes the third-place match for tournaments with 4+ teams
   static int getTotalMatches(int numTeams) {
     if (numTeams < 2) return 0;
-    return numTeams - 1; // Always n-1 matches in single elimination
+    // Standard single elimination: n-1 matches
+    // Plus 1 for third-place match (generated for 4+ teams)
+    final standardMatches = numTeams - 1;
+    final hasThirdPlaceMatch = numTeams >= 4;
+    return hasThirdPlaceMatch ? standardMatches + 1 : standardMatches;
   }
+
 
   /// Get total number of stages for a knockout tournament
   static int getTotalStages(int numTeams) {

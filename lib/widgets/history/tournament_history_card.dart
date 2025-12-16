@@ -76,7 +76,7 @@ class TournamentHistoryCard extends StatelessWidget {
     // Format date
     final date = unified.createdAt ?? DateTime.now();
     final formattedDate = DateFormat('MMM d, yyyy').format(date);
-    final formattedTime = DateFormat('HH:mm').format(date);
+    final formattedTime = DateFormat('h:mm a').format(date);
 
     return GestureDetector(
       onLongPress: onLongPress,

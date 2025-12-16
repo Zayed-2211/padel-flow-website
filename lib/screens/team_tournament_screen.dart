@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
-import '../services/standings_calculator.dart';
 import '../services/team_tournament_storage.dart';
 import '../services/group_knockout_updater_v2.dart';
 import '../services/winner_advancement_service.dart';
 import '../services/tie_breaker_service.dart';
 import '../services/tournament_completion_service.dart';
 import '../services/status_calculation_service.dart';
+
 import '../widgets/match_card_widget.dart';
 import '../widgets/tournament_completion_dialog.dart';
 import '../widgets/round_card_widget.dart';
@@ -505,8 +505,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               round: round,
               setsPerMatch: _tournament.setsPerMatch,
               gamesFormat: _tournament.gamesFormat,
-              // Disable result editing in Draft mode
-              canEdit: _canEdit && !_isDraft,
+              // Schedule editing always allowed for editors (even in draft)
+              canEditSchedule: _canEdit,
+              // Result entry only allowed when tournament is started (not draft)
+              canEditResults: _canEdit && !_isDraft,
               onRoundUpdated: (updatedRound) {
                 _updateRound(updatedRound);
               },
@@ -609,8 +611,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               stage: stage,
               setsPerMatch: _tournament.setsPerMatch,
               gamesFormat: _tournament.gamesFormat,
-              // Disable result editing in Draft mode
-              canEdit: _canEdit && !_isDraft,
+              // Schedule editing always allowed for editors (even in draft)
+              canEditSchedule: _canEdit,
+              // Result entry only allowed when tournament is started (not draft)
+              canEditResults: _canEdit && !_isDraft,
               onStageUpdated: (updatedStage) {
                 _updateStage(updatedStage);
               },
@@ -688,23 +692,46 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder:
-            (context) => GroupDetailScreen(
-              group: group,
-              setsPerMatch: _tournament.setsPerMatch,
-              gamesFormat: _tournament.gamesFormat,
-              // Disable result editing in Draft mode
-              canEdit: _canEdit && !_isDraft,
-              onGroupUpdated: (updatedGroup) {
-                _updateGroup(updatedGroup);
-              },
-            ),
+        builder: (context) => GroupDetailScreen(
+          group: group,
+          tournament: _tournament,
+          setsPerMatch: _tournament.setsPerMatch,
+          gamesFormat: _tournament.gamesFormat,
+          // Schedule editing always allowed for editors (even in draft)
+          canEditSchedule: _canEdit,
+          // Result entry only allowed when tournament is started (not draft)
+          canEditResults: _canEdit && !_isDraft,
+          onGroupUpdated: (updatedGroup, updatedTournament) {
+            _updateGroupFromDetail(updatedGroup, updatedTournament);
+          },
+        ),
       ),
     );
   }
 
-  /// Update group in tournament
+  /// Update group from GroupDetailScreen (receives full updated tournament)
+  void _updateGroupFromDetail(Group updatedGroup, TeamTournamentState updatedTournament) {
+    setState(() {
+      _tournament = updatedTournament;
+    });
+
+    // Sync to Firebase if online
+    if (widget.onTournamentUpdate != null) {
+      widget.onTournamentUpdate!(updatedTournament);
+    }
+
+    // Save to local storage if offline
+    if (widget.isOffline) {
+      _storage.saveActiveTournament(updatedTournament);
+    }
+
+    // Check if all groups are now finished and auto-qualify teams
+    _autoQualifyIfReady();
+  }
+
+  /// Update group in tournament (legacy method for other callers)
   void _updateGroup(Group updatedGroup) {
+
     // Use centralized service for status calculation (updates both rounds and group status)
     final groupWithStatus = StatusCalculationService.updateGroupWithStatus(updatedGroup);
 
@@ -747,7 +774,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     // Check if already qualified (avoid re-qualifying)
     final firstStage = _tournament.stages!.first;
     final alreadyQualified = firstStage.matches.any(
-      (m) => m.teamHome.teamId > 0 && !m.teamHome.teamName.contains('TBD'),
+      (m) => m.teamHome.teamId > 0 && !m.teamHome.teamName.contains('Waiting...'),
     );
 
     if (alreadyQualified) return; // Already qualified
@@ -929,6 +956,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             enabled: !_isRegenerating,
             onReorder: _onTeamsReordered,
             onDelete: _onTeamRemoved,
+            onTeamTap: _openTeamDetail,
             tournament: _tournament,
           ),
           // Loading overlay when regenerating
@@ -1084,6 +1112,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   }
 
   /// Regenerate matches after team reordering
+  /// Preserves existing schedules on groups/rounds and inherits them to new matches
   Future<void> _regenerateMatches() async {
     setState(() => _isRegenerating = true);
 
@@ -1096,7 +1125,9 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             _tournament.teams,
             doubleRound: _tournament.matchesPerPairing == 2,
           );
-          regenerated = _tournament.copyWith(rounds: rounds);
+          // Preserve schedules from old rounds
+          final updatedRounds = _preserveRoundSchedules(rounds, _tournament.rounds);
+          regenerated = _tournament.copyWith(rounds: updatedRounds);
           break;
 
         case TeamTournamentType.knockout:
@@ -1104,7 +1135,9 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             _tournament.teams,
             seeded: true,
           );
-          regenerated = _tournament.copyWith(stages: stages);
+          // Preserve schedules from old stages
+          final updatedStages = _preserveStageSchedules(stages, _tournament.stages);
+          regenerated = _tournament.copyWith(stages: updatedStages);
           break;
 
         case TeamTournamentType.groupKnockout:
@@ -1117,9 +1150,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             groupSizes: groupSizes,
             teamsAdvancePerGroup: _tournament.teamsAdvancePerGroup,
           );
+          // Preserve schedules from old groups and stages
+          final newGroups = result['groups'] as List<Group>;
+          final newStages = result['knockout_stages'] as List<Stage>;
+          final updatedGroups = _preserveGroupSchedules(newGroups, _tournament.groups);
+          final updatedStages = _preserveStageSchedules(newStages, _tournament.stages);
           regenerated = _tournament.copyWith(
-            groups: result['groups'] as List<Group>,
-            stages: result['knockout_stages'] as List<Stage>,
+            groups: updatedGroups,
+            stages: updatedStages,
           );
           break;
       }
@@ -1149,6 +1187,123 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       }
     }
   }
+  
+  /// Preserve round schedules/status and apply to new matches
+  List<Round>? _preserveRoundSchedules(List<Round>? newRounds, List<Round>? oldRounds) {
+    if (newRounds == null) return null;
+    if (oldRounds == null || oldRounds.isEmpty) return newRounds;
+    
+    return newRounds.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newRound = entry.value;
+      
+      // Find matching old round by index
+      if (index < oldRounds.length) {
+        final oldRound = oldRounds[index];
+        // Preserve round schedule AND status, apply to new matches
+        final updatedMatches = newRound.matches.map((match) {
+          // Determine match status based on old round status
+          MatchStatus matchStatus = match.status;
+          if (oldRound.scheduledDate != null && oldRound.scheduledTime != null) {
+            if (oldRound.status == RoundStatus.scheduled) {
+              matchStatus = MatchStatus.scheduled;
+            }
+          }
+          return match.copyWith(
+            scheduledDate: oldRound.scheduledDate,
+            scheduledTime: oldRound.scheduledTime,
+            status: matchStatus,
+          );
+        }).toList();
+        
+        return newRound.copyWith(
+          scheduledDate: oldRound.scheduledDate,
+          scheduledTime: oldRound.scheduledTime,
+          status: oldRound.status,
+          matches: updatedMatches,
+        );
+      }
+      return newRound;
+    }).toList();
+  }
+  
+  /// Preserve group schedules/status and apply to new rounds/matches
+  List<Group>? _preserveGroupSchedules(List<Group>? newGroups, List<Group>? oldGroups) {
+    if (newGroups == null) return null;
+    if (oldGroups == null || oldGroups.isEmpty) return newGroups;
+    
+    return newGroups.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newGroup = entry.value;
+      
+      // Find matching old group by index or name
+      Group? oldGroup;
+      if (index < oldGroups.length) {
+        oldGroup = oldGroups[index];
+      } else {
+        oldGroup = oldGroups.where((g) => g.groupName == newGroup.groupName).firstOrNull;
+      }
+      
+      if (oldGroup != null) {
+        // Preserve group schedule AND status
+        final updatedRounds = _preserveRoundSchedules(newGroup.rounds, oldGroup.rounds);
+        
+        return newGroup.copyWith(
+          scheduledDate: oldGroup.scheduledDate,
+          scheduledTime: oldGroup.scheduledTime,
+          status: oldGroup.status,
+          rounds: updatedRounds ?? newGroup.rounds,
+        );
+      }
+      return newGroup;
+    }).toList();
+  }
+  
+  /// Preserve stage schedules/status and apply to new matches
+  List<Stage>? _preserveStageSchedules(List<Stage>? newStages, List<Stage>? oldStages) {
+    if (newStages == null) return null;
+    if (oldStages == null || oldStages.isEmpty) return newStages;
+    
+    return newStages.asMap().entries.map((entry) {
+      final index = entry.key;
+      final newStage = entry.value;
+      
+      // Find matching old stage by index or name
+      Stage? oldStage;
+      if (index < oldStages.length) {
+        oldStage = oldStages[index];
+      } else {
+        oldStage = oldStages.where((s) => s.stageName == newStage.stageName).firstOrNull;
+      }
+      
+      if (oldStage != null) {
+        // Preserve stage schedule AND status, apply to new matches
+        final updatedMatches = newStage.matches.map((match) {
+          // Determine match status based on old stage status
+          MatchStatus matchStatus = match.status;
+          if (oldStage!.scheduledDate != null && oldStage.scheduledTime != null) {
+            if (oldStage.status == RoundStatus.scheduled) {
+              matchStatus = MatchStatus.scheduled;
+            }
+          }
+          return match.copyWith(
+            scheduledDate: oldStage.scheduledDate,
+            scheduledTime: oldStage.scheduledTime,
+            status: matchStatus,
+          );
+        }).toList();
+        
+        return newStage.copyWith(
+          scheduledDate: oldStage.scheduledDate,
+          scheduledTime: oldStage.scheduledTime,
+          status: oldStage.status,
+          matches: updatedMatches,
+        );
+      }
+      return newStage;
+    }).toList();
+  }
+
 
   // ==================== SETTINGS TAB ====================
   Widget _buildSettingsTab() {
@@ -1247,109 +1402,75 @@ void _showDisqualifyDialogForTeam(Team team) {
               tournament: _tournament,
               userRole: widget.userRole,
               onTeamEdited: (updatedTeam) {
-                // Update team in teams list
-                final teamIndex = _tournament.teams.indexWhere(
-                  (t) => t.teamId == team.teamId,
-                );
-                if (teamIndex != -1) {
-                  _tournament.teams[teamIndex] = updatedTeam;
+                // Helper function to update team in a match
+                TeamMatch updateMatchTeams(TeamMatch match, Team updated) {
+                  TeamMatch result = match;
+                  if (match.teamHome.teamId == updated.teamId) {
+                    result = result.copyWith(teamHome: updated);
+                  }
+                  if (match.teamAway?.teamId == updated.teamId) {
+                    result = result.copyWith(teamAway: updated);
+                  }
+                  return result;
                 }
 
-                // Update team in all matches (rounds for round robin)
+                // Create new immutable teams list
+                final newTeams = _tournament.teams.map((t) {
+                  return t.teamId == updatedTeam.teamId ? updatedTeam : t;
+                }).toList();
+
+                // Create new immutable rounds list (for round robin)
+                List<Round>? newRounds;
                 if (_tournament.rounds != null) {
-                  for (var round in _tournament.rounds!) {
-                    for (int i = 0; i < round.matches.length; i++) {
-                      final match = round.matches[i];
-
-                      // Update teamHome if it matches
-                      if (match.teamHome.teamId == updatedTeam.teamId) {
-                        round.matches[i] = match.copyWith(
-                          teamHome: updatedTeam,
-                        );
-                      }
-
-                      // Update teamAway if it matches
-                      if (match.teamAway?.teamId == updatedTeam.teamId) {
-                        round.matches[i] = round.matches[i].copyWith(
-                          teamAway: updatedTeam,
-                        );
-                      }
-                    }
-                  }
+                  newRounds = _tournament.rounds!.map((round) {
+                    final newMatches = round.matches.map((match) {
+                      return updateMatchTeams(match, updatedTeam);
+                    }).toList();
+                    return round.copyWith(matches: newMatches);
+                  }).toList();
                 }
 
-                // Update team in all matches (stages for knockout)
+                // Create new immutable stages list (for knockout)
+                List<Stage>? newStages;
                 if (_tournament.stages != null) {
-                  for (var stage in _tournament.stages!) {
-                    for (int i = 0; i < stage.matches.length; i++) {
-                      final match = stage.matches[i];
-
-                      // Update teamHome if it matches
-                      if (match.teamHome.teamId == updatedTeam.teamId) {
-                        stage.matches[i] = match.copyWith(
-                          teamHome: updatedTeam,
-                        );
-                      }
-
-                      // Update teamAway if it matches
-                      if (match.teamAway?.teamId == updatedTeam.teamId) {
-                        stage.matches[i] = stage.matches[i].copyWith(
-                          teamAway: updatedTeam,
-                        );
-                      }
-                    }
-                  }
+                  newStages = _tournament.stages!.map((stage) {
+                    final newMatches = stage.matches.map((match) {
+                      return updateMatchTeams(match, updatedTeam);
+                    }).toList();
+                    return stage.copyWith(matches: newMatches);
+                  }).toList();
                 }
 
-                // Update team in all matches (groups for group+knockout)
+                // Create new immutable groups list (for group+knockout)
+                List<Group>? newGroups;
                 if (_tournament.groups != null) {
-                  for (var group in _tournament.groups!) {
-                    // Update team in group's teams list (for standings)
-                    final groupTeamIndex = group.teams.indexWhere(
-                      (t) => t.teamId == updatedTeam.teamId,
-                    );
-                    if (groupTeamIndex != -1) {
-                      group.teams[groupTeamIndex] = updatedTeam;
-                    }
+                  newGroups = _tournament.groups!.map((group) {
+                    // Update team in group's teams list
+                    final newGroupTeams = group.teams.map((t) {
+                      return t.teamId == updatedTeam.teamId ? updatedTeam : t;
+                    }).toList();
 
                     // Update team in group's rounds/matches
-                    for (var round in group.rounds) {
-                      for (int i = 0; i < round.matches.length; i++) {
-                        final match = round.matches[i];
+                    final newGroupRounds = group.rounds.map((round) {
+                      final newMatches = round.matches.map((match) {
+                        return updateMatchTeams(match, updatedTeam);
+                      }).toList();
+                      return round.copyWith(matches: newMatches);
+                    }).toList();
 
-                        // Update teamHome if it matches
-                        if (match.teamHome.teamId == updatedTeam.teamId) {
-                          round.matches[i] = match.copyWith(
-                            teamHome: updatedTeam,
-                          );
-                        }
-
-                        // Update teamAway if it matches
-                        if (match.teamAway?.teamId == updatedTeam.teamId) {
-                          round.matches[i] = round.matches[i].copyWith(
-                            teamAway: updatedTeam,
-                          );
-                        }
-                      }
-                    }
-                  }
+                    return group.copyWith(
+                      teams: newGroupTeams,
+                      rounds: newGroupRounds,
+                    );
+                  }).toList();
                 }
 
-                // Create updated tournament
+                // Create updated tournament with new immutable collections
                 final updatedTournament = _tournament.copyWith(
-                  teams: List.from(_tournament.teams),
-                  rounds:
-                      _tournament.rounds != null
-                          ? List.from(_tournament.rounds!)
-                          : null,
-                  stages:
-                      _tournament.stages != null
-                          ? List.from(_tournament.stages!)
-                          : null,
-                  groups:
-                      _tournament.groups != null
-                          ? List.from(_tournament.groups!)
-                          : null,
+                  teams: newTeams,
+                  rounds: newRounds,
+                  stages: newStages,
+                  groups: newGroups,
                 );
 
                 setState(() {

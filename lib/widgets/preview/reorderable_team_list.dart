@@ -10,6 +10,7 @@ class ReorderableTeamList extends StatelessWidget {
   final bool enabled;
   final Function(int oldIndex, int newIndex) onReorder;
   final Function(Team team)? onDelete;
+  final Function(Team team)? onTeamTap; // For editing team
   final TeamTournamentState? tournament; // For first match time lookup
 
   const ReorderableTeamList({
@@ -17,6 +18,7 @@ class ReorderableTeamList extends StatelessWidget {
     required this.teams,
     required this.onReorder,
     this.onDelete,
+    this.onTeamTap,
     this.enabled = true,
     this.tournament,
   });
@@ -100,7 +102,7 @@ class ReorderableTeamList extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: enabled ? () {} : null, // Could show team details
+          onTap: enabled && onTeamTap != null ? () => onTeamTap!(team) : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
@@ -174,31 +176,39 @@ class ReorderableTeamList extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '${team.player1} & ${team.player2}',
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12,
+                      // Show group assignment
+                      if (tournament != null && _findTeamGroup(team) != null)
+                        Row(
+                          children: [
+                            Icon(Icons.group_work_outlined, size: 11, color: AppTheme.primaryTeal.withAlpha(200)),
+                            const SizedBox(width: 4),
+                            Text(
+                              _findTeamGroup(team)!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.primaryTeal,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
                       // First match time (if scheduled)
-                      if (tournament != null) ...[
+                      if (tournament != null)
                         Builder(builder: (context) {
                           final firstMatch = _getFirstMatchForTeam(team);
                           if (firstMatch != null && 
                               (firstMatch.scheduledDate != null || firstMatch.scheduledTime != null)) {
                             return Padding(
-                              padding: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.only(top: 2),
                               child: Row(
                                 children: [
-                                  Icon(Icons.schedule, size: 11, color: AppTheme.primaryTeal.withAlpha(180)),
+                                  Icon(Icons.schedule, size: 11, color: AppTheme.textSecondary),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       _formatMatchTime(firstMatch),
                                       style: TextStyle(
-                                        color: AppTheme.primaryTeal.withAlpha(200),
+                                        color: AppTheme.textSecondary,
                                         fontSize: 11,
                                       ),
                                       overflow: TextOverflow.ellipsis,
@@ -210,7 +220,6 @@ class ReorderableTeamList extends StatelessWidget {
                           }
                           return const SizedBox.shrink();
                         }),
-                      ],
                     ],
                   ),
                 ),
@@ -306,6 +315,28 @@ class ReorderableTeamList extends StatelessWidget {
     }
     
     return parts.isEmpty ? 'Scheduled' : parts.join(' • ');
+  }
+  
+  /// Get player names, filtering out duplicates of team name
+  String _getPlayerNames(Team team) {
+    final players = [team.player1, team.player2]
+        .where((p) => p.isNotEmpty && p != team.teamName)
+        .toList();
+    return players.join(' & ');
+  }
+  
+  /// Find which group a team belongs to
+  String? _findTeamGroup(Team team) {
+    if (tournament == null || tournament!.groups == null) return null;
+    
+    for (final group in tournament!.groups!) {
+      for (final groupTeam in group.teams) {
+        if (groupTeam.teamName == team.teamName) {
+          return group.groupName;
+        }
+      }
+    }
+    return null;
   }
 }
 

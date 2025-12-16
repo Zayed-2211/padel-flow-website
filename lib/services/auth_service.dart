@@ -106,7 +106,9 @@ class AuthService {
     String? gender,
   }) async {
     try {
-      final userDoc = _firestore.collection('users').doc(user.uid);
+      final userEmail = user.email;
+      if (userEmail == null) return;
+      final userDoc = _firestore.collection('users').doc(userEmail);
       final docSnapshot = await userDoc.get();
 
       final userData = {
@@ -138,7 +140,9 @@ class AuthService {
     if (!isSignedIn) return;
 
     try {
-      final userDoc = _firestore.collection('users').doc(currentUser!.uid);
+      final userEmail = currentUser!.email;
+      if (userEmail == null) return;
+      final userDoc = _firestore.collection('users').doc(userEmail);
       
       await userDoc.update({
         'tournaments': FieldValue.arrayUnion([
@@ -161,7 +165,9 @@ class AuthService {
     if (!isSignedIn) return [];
 
     try {
-      final userDoc = await _firestore.collection('users').doc(currentUser!.uid).get();
+      final userEmail = currentUser!.email;
+      if (userEmail == null) return [];
+      final userDoc = await _firestore.collection('users').doc(userEmail).get();
       
       if (!userDoc.exists) return [];
 
@@ -180,7 +186,9 @@ class AuthService {
     if (!isSignedIn) return;
 
     try {
-      final userDoc = _firestore.collection('users').doc(currentUser!.uid);
+      final userEmail = currentUser!.email;
+      if (userEmail == null) return;
+      final userDoc = _firestore.collection('users').doc(userEmail);
       final docSnapshot = await userDoc.get();
       
       if (!docSnapshot.exists) return;

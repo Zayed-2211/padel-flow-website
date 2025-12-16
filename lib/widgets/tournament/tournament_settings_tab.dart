@@ -32,11 +32,10 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   late TeamTournamentType _selectedType;
   late GamesFormat _selectedGamesFormat;
   late int _selectedSets;
-  late int _groupSizePref;
+  late String _groupSizePref;
   late int _teamsAdvance;
   late int _matchesPerPairing;
   
-  bool _hasChanges = false;
 
   @override
   void initState() {
@@ -44,14 +43,15 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
     _nameController = TextEditingController(
       text: widget.tournament.tournamentName,
     );
+    _descriptionController = TextEditingController(
       text: widget.tournament.descriptionEn ?? '',
     );
     
     _selectedType = widget.tournament.tournamentType;
     _selectedGamesFormat = widget.tournament.gamesFormat;
     _selectedSets = widget.tournament.setsPerMatch;
-    _groupSizePref = widget.tournament.groupSizePreference ?? 4;
-    _teamsAdvance = widget.tournament.teamsAdvancePerGroup ?? 2;
+    _groupSizePref = widget.tournament.groupSizePreference;
+    _teamsAdvance = widget.tournament.teamsAdvancePerGroup;
     _matchesPerPairing = widget.tournament.matchesPerPairing;
   }
 
@@ -72,11 +72,11 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
       _selectedType = widget.tournament.tournamentType;
       _selectedGamesFormat = widget.tournament.gamesFormat;
       _selectedSets = widget.tournament.setsPerMatch;
-      _groupSizePref = widget.tournament.groupSizePreference ?? 4;
-      _teamsAdvance = widget.tournament.teamsAdvancePerGroup ?? 2;
+      _groupSizePref = widget.tournament.groupSizePreference;
+      _teamsAdvance = widget.tournament.teamsAdvancePerGroup;
       _matchesPerPairing = widget.tournament.matchesPerPairing;
       
-      _hasChanges = false;
+
     }
   }
 
@@ -156,26 +156,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
           const SizedBox(height: 12),
           _buildScheduleCard(),
 
-          // Save button (only if editable and has changes)
-          if (widget.canEdit && _hasChanges) ...[
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _saveChanges,
-                icon: const Icon(Icons.save),
-                label: const Text('Save Changes'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryTeal,
-                  foregroundColor: AppTheme.textLight,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-          ],
+
 
           const SizedBox(height: 24),
         ],
@@ -277,7 +258,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                   vertical: 12,
                 ),
               ),
-              onChanged: (_) => _markChanged(),
+              onChanged: (_) => _autoSave(),
             ),
 
             const SizedBox(height: 16),
@@ -304,7 +285,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                 ),
                 contentPadding: const EdgeInsets.all(16),
               ),
-              onChanged: (_) => _markChanged(),
+              onChanged: (_) => _autoSave(),
             ),
           ],
         ),
@@ -313,9 +294,9 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   }
 
   Widget _buildFormatCard() {
-    final isLocked = !_isFullyEditable;
-    // Only allow changing structure in Draft mode
-    final canEditStructure = widget.isDraft;
+    final isLocked = !_isFullyEditable || !widget.canEdit;
+    // Only allow changing structure in Draft mode AND if user can edit
+    final canEditStructure = widget.canEdit && widget.isDraft;
 
     return Card(
       color: AppTheme.surfaceDark,
@@ -334,7 +315,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                   if (val != null) {
                     setState(() {
                       _selectedType = val;
-                      _markChanged();
+                      _autoSave();
                     });
                   }
                 },
@@ -359,16 +340,23 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                 Row(
                   children: [
                     Expanded(
-                      child: _buildDropdown<int>(
+                      child: _buildDropdown<String>(
                         label: 'Group Size',
                         value: _groupSizePref,
-                        items: [3, 4, 5, 6],
-                        labelBuilder: (v) => '$v teams',
+                        items: const ['prefer3', 'prefer4', 'mix'],
+                        labelBuilder: (v) {
+                          switch (v) {
+                            case 'prefer3': return '3 teams';
+                            case 'prefer4': return '4 teams';
+                            case 'mix': return 'Auto (Mix)';
+                            default: return v;
+                          }
+                        },
                         onChanged: (val) {
                           if (val != null) {
                             setState(() {
                               _groupSizePref = val;
-                              _markChanged();
+                              _autoSave();
                             });
                           }
                         },
@@ -385,7 +373,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                           if (val != null) {
                             setState(() {
                               _teamsAdvance = val;
-                              _markChanged();
+                              _autoSave();
                             });
                           }
                         },
@@ -396,7 +384,8 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
               else ...[
                 _buildDetailRow(
                   'Group Size',
-                  '$_groupSizePref teams per group',
+                  _groupSizePref == 'prefer3' ? '3 teams per group' : 
+                  _groupSizePref == 'prefer4' ? '4 teams per group' : 'Auto (Mix)',
                   locked: isLocked,
                 ),
                 const Divider(height: 24, color: AppTheme.backgroundDark),
@@ -414,7 +403,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   }
 
   Widget _buildMatchConfigCard() {
-    final isLocked = !_isFullyEditable;
+    final isLocked = !_isFullyEditable || !widget.canEdit;
 
     return Card(
       color: AppTheme.surfaceDark,
@@ -433,7 +422,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                   if (val != null) {
                     setState(() {
                       _selectedSets = val;
-                      _markChanged();
+                      _autoSave();
                     });
                   }
                 },
@@ -457,7 +446,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                   if (val != null) {
                     setState(() {
                       _selectedGamesFormat = val;
-                      _markChanged();
+                      _autoSave();
                     });
                   }
                 },
@@ -481,7 +470,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                     if (val != null) {
                       setState(() {
                         _matchesPerPairing = val;
-                        _markChanged();
+                        _autoSave();
                       });
                     }
                   },
@@ -502,8 +491,8 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   Widget _buildScheduleCard() {
     final dateText = widget.tournament.scheduledDate != null
         ? DateFormat('EEE, d MMM yyyy').format(widget.tournament.scheduledDate!)
-        : 'TBD';
-    final timeText = widget.tournament.scheduledTime ?? 'TBD';
+        : 'Not set';
+    final timeText = widget.tournament.scheduledTime ?? 'Not set';
     final hasSchedule = widget.tournament.scheduledDate != null || 
                         widget.tournament.scheduledTime != null;
 
@@ -594,15 +583,14 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
     );
   }
 
-  void _markChanged() {
-    if (!_hasChanges) {
-      setState(() => _hasChanges = true);
-    }
-  }
-
-  void _saveChanges() {
+  /// Auto-save settings when changed
+  void _autoSave() {
+    if (widget.onSave == null) return;
+    
     final updated = widget.tournament.copyWith(
-      tournamentName: _nameController.text.trim(),
+      tournamentName: _nameController.text.trim().isNotEmpty 
+          ? _nameController.text.trim() 
+          : widget.tournament.tournamentName,
       descriptionEn: _descriptionController.text.trim().isNotEmpty
           ? _descriptionController.text.trim()
           : null,
@@ -614,16 +602,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
       matchesPerPairing: _matchesPerPairing,
     );
 
-    widget.onSave?.call(updated);
-    setState(() => _hasChanges = false);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Settings saved'),
-        backgroundColor: AppTheme.successGreen,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    widget.onSave!(updated);
   }
 
   Widget _buildDropdown<T>({

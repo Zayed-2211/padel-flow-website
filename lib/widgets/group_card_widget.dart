@@ -101,6 +101,144 @@ class GroupCardWidget extends StatelessWidget {
                 ],
               ),
               
+              // Team names list with standings (vertical for better long name display)
+              if (group.teams.isNotEmpty) ...[ 
+                const SizedBox(height: 10),
+                Builder(builder: (context) {
+                  // Calculate standings when some matches are played
+                  final standings = completedMatches > 0 
+                      ? StandingsCalculator.calculateStandings(group.teams, allMatches)
+                      : null;
+                  
+                  // Sort teams by standings if available, otherwise keep original order
+                  List<Team> sortedTeams;
+                  if (standings != null && standings.isNotEmpty) {
+                    // Create a map of team name to position in standings
+                    final standingsOrder = <String, int>{};
+                    for (int i = 0; i < standings.length; i++) {
+                      standingsOrder[standings[i].teamName] = i;
+                    }
+                    // Sort teams by their position in standings
+                    sortedTeams = List.from(group.teams)
+                      ..sort((a, b) {
+                        final posA = standingsOrder[a.teamName] ?? 999;
+                        final posB = standingsOrder[b.teamName] ?? 999;
+                        return posA.compareTo(posB);
+                      });
+                  } else {
+                    sortedTeams = group.teams;
+                  }
+                  
+                  return Column(
+                    children: sortedTeams.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final team = entry.value;
+                      final isDisqualified = team.isDisqualified;
+                      
+                      // Find standing for this team
+                      final standing = standings?.where((s) => s.teamName == team.teamName).firstOrNull;
+                      
+                      return Container(
+                        margin: EdgeInsets.only(
+                          bottom: index < sortedTeams.length - 1 ? 6 : 0,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isDisqualified 
+                              ? AppTheme.errorRed.withOpacity(0.08)
+                              : const Color(0xFF1A2F3A),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isDisqualified 
+                                ? AppTheme.errorRed.withOpacity(0.3)
+                                : AppTheme.primaryTeal.withOpacity(0.15),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            // Position number
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: isDisqualified 
+                                    ? AppTheme.errorRed.withOpacity(0.2)
+                                    : AppTheme.primaryTeal.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '${index + 1}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDisqualified ? AppTheme.errorRed : AppTheme.primaryTeal,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            // Team name
+                            Expanded(
+                              child: Text(
+                                team.teamName,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: isDisqualified ? AppTheme.textSecondary : AppTheme.textPrimary,
+                                  fontWeight: FontWeight.w500,
+                                  shadows: _textShadow,
+                                  decoration: isDisqualified ? TextDecoration.lineThrough : null,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            // DQ badge for disqualified teams
+                            if (isDisqualified) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.errorRed.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'DQ',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.errorRed,
+                                  ),
+                                ),
+                              ),
+                            ]
+                            // Win/Loss stats (only when matches are played and not DQ)
+                            else if (standing != null) ...[
+                              Text(
+                                '${standing.matchesWon}W',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: standing.matchesWon > 0 ? AppTheme.successGreen : AppTheme.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${standing.matchesLost}L',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: standing.matchesLost > 0 ? AppTheme.errorRed : AppTheme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }),
+              ],
+              
               const SizedBox(height: 12),
               
               // Progress bar

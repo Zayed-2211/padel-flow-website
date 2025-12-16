@@ -27,14 +27,55 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
     _status = widget.group.status;
     _scheduledDate = widget.group.scheduledDate;
     if (widget.group.scheduledTime != null) {
-      final parts = widget.group.scheduledTime!.split(':');
-      if (parts.length == 2) {
-        _scheduledTime = TimeOfDay(
-          hour: int.parse(parts[0]),
-          minute: int.parse(parts[1]),
-        );
-      }
+      _scheduledTime = _parseTimeString(widget.group.scheduledTime!);
     }
+  }
+  
+  /// Parse time string to TimeOfDay - handles multiple formats
+  TimeOfDay? _parseTimeString(String timeStr) {
+    try {
+      // Try HH:mm format first (e.g., "14:30")
+      if (timeStr.contains(':') && !timeStr.contains(' ')) {
+        final parts = timeStr.split(':');
+        if (parts.length == 2) {
+          return TimeOfDay(
+            hour: int.parse(parts[0]),
+            minute: int.parse(parts[1]),
+          );
+        }
+      }
+      
+      // Try 12-hour format (e.g., "5:30 PM")
+      final amPmParts = timeStr.split(' ');
+      if (amPmParts.length == 2) {
+        final timeParts = amPmParts[0].split(':');
+        if (timeParts.length == 2) {
+          int hour = int.parse(timeParts[0]);
+          final minute = int.parse(timeParts[1]);
+          final isPM = amPmParts[1].toUpperCase() == 'PM';
+          
+          if (hour == 12) {
+            hour = isPM ? 12 : 0;
+          } else if (isPM) {
+            hour += 12;
+          }
+          
+          return TimeOfDay(hour: hour, minute: minute);
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+  
+  /// Format TimeOfDay to "5:30 PM" AM/PM format
+  String _formatTimeToAmPm(TimeOfDay time) {
+    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '$hour:$minute $period';
   }
 
   @override
@@ -308,12 +349,10 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
   }
 
   void _save() {
-    // Format time as HH:mm string
+    // Format time as 12-hour AM/PM string
     String? timeString;
     if (_scheduledTime != null) {
-      timeString =
-          '${_scheduledTime!.hour.toString().padLeft(2, '0')}:'
-          '${_scheduledTime!.minute.toString().padLeft(2, '0')}';
+      timeString = _formatTimeToAmPm(_scheduledTime!);
     }
 
     // Auto-set status to scheduled if date AND time are set

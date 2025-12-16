@@ -105,13 +105,14 @@ class TeamMixerFirebaseService {
   /// 
   /// Logic:
   /// - Creator always can edit
-  /// - If no password set: all joiners can edit (allowEditors = true)
-  /// - If password set: only joiners with correct password can edit
+  /// - If no password set (hasPasswordSet = false): all joiners can edit when allowEditors is true
+  /// - If password set (hasPasswordSet = true): only joiners with correct password can edit
   bool canEdit({
     required String? creatorId,
     required bool allowEditors,
     required bool isJoiner,
     required bool hasCorrectPassword,
+    bool hasPasswordSet = true, // Defaults to true for backward compatibility
   }) {
     final currentUserId = _firebaseService.currentUserId;
     
@@ -120,16 +121,21 @@ class TeamMixerFirebaseService {
       return true;
     }
     
-    // If joiner
-    if (isJoiner) {
-      // If allowEditors is true and no password, everyone can edit
-      if (allowEditors && hasCorrectPassword) {
+    // If joiner and allowEditors is enabled
+    if (isJoiner && allowEditors) {
+      // If no password is set, everyone can edit
+      if (!hasPasswordSet) {
+        return true;
+      }
+      // If password is set, only those with correct password can edit
+      if (hasCorrectPassword) {
         return true;
       }
     }
     
     return false;
   }
+
 
   /// Determine if user can view
   /// 

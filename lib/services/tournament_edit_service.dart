@@ -54,14 +54,15 @@ class TournamentEditService {
       final isInMatch = match.teamHome.teamId == team.teamId || 
                         match.teamAway?.teamId == team.teamId;
       if (isInMatch) {
-        if (match.status == MatchStatus.finished || 
-            match.status == MatchStatus.completed) {
+        // Use isDone helper which includes finished, completed, AND walkover
+        if (match.status.isDone) {
           return true;
         }
       }
     }
     return false;
   }
+
   
   /// Check if both teams in a potential swap have not played
   static bool canSwapTeams(TeamTournamentState tournament, Team teamA, Team teamB) {
@@ -508,8 +509,8 @@ class TournamentEditService {
     // Check if any match has been played using our comprehensive check
     final allMatches = _getAllMatches(tournament);
     for (final match in allMatches) {
-      if (match.status == MatchStatus.finished || 
-          match.status == MatchStatus.completed) {
+      // Use isDone helper which includes finished, completed, AND walkover
+      if (match.status.isDone) {
         throw StateError('Cannot return to draft - matches have been played');
       }
     }
@@ -518,6 +519,7 @@ class TournamentEditService {
       status: 'draft',
     );
   }
+
   
   // ═══════════════════════════════════════════════════════════════════════════
   // DRAFT MODE OPERATIONS

@@ -218,81 +218,128 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
     required VoidCallback onTimeTap,
     VoidCallback? onClear,
   }) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 3,
-          child: InkWell(
-            onTap: onDateTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.backgroundDark,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.primaryTeal.withAlpha(50)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.calendar_today, size: 18, color: AppTheme.primaryTeal),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      date != null
-                          ? DateFormat('EEE, d MMM yyyy').format(date)
-                          : 'Select date',
-                      style: TextStyle(
-                        color: date != null ? AppTheme.textLight : AppTheme.textSecondary,
-                        fontSize: 14,
-                      ),
+        // Date picker
+        InkWell(
+          onTap: onDateTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppTheme.backgroundDark,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.primaryTeal.withAlpha(50)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.calendar_today, size: 18, color: AppTheme.primaryTeal),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    date != null
+                        ? DateFormat('EEEE, d MMMM yyyy').format(date)
+                        : 'Select date',
+                    style: TextStyle(
+                      color: date != null ? AppTheme.textLight : AppTheme.textSecondary,
+                      fontSize: 14,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: AppTheme.textSecondary),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 2,
-          child: InkWell(
-            onTap: onTimeTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.backgroundDark,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.primaryTeal.withAlpha(50)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.access_time, size: 18, color: AppTheme.primaryTeal),
-                  const SizedBox(width: 10),
-                  Text(
-                    time != null ? _formatTime(time) : 'Time',
+        const SizedBox(height: 10),
+        // Time picker
+        InkWell(
+          onTap: onTimeTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppTheme.backgroundDark,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.primaryTeal.withAlpha(50)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.access_time, size: 18, color: AppTheme.primaryTeal),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    time != null ? _formatTime(time) : 'Select time',
                     style: TextStyle(
                       color: time != null ? AppTheme.textLight : AppTheme.textSecondary,
                       fontSize: 14,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: AppTheme.textSecondary),
+              ],
             ),
           ),
         ),
+        // Clear button (only if date or time is set)
         if (onClear != null && (date != null || time != null)) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            icon: const Icon(Icons.clear, size: 20, color: AppTheme.textSecondary),
-            onPressed: onClear,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => _showClearConfirmation(onClear),
+              icon: const Icon(Icons.clear, size: 16, color: AppTheme.errorRed),
+              label: const Text(
+                'Clear Schedule',
+                style: TextStyle(color: AppTheme.errorRed, fontSize: 13),
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              ),
+            ),
           ),
         ],
       ],
     );
   }
+  
+  /// Show confirmation dialog before clearing schedule
+  void _showClearConfirmation(VoidCallback onConfirm) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        title: const Text(
+          'Clear Schedule?',
+          style: TextStyle(color: AppTheme.textLight),
+        ),
+        content: const Text(
+          'This will remove the date and time. Are you sure?',
+          style: TextStyle(color: AppTheme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              onConfirm();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorRed,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+  }
+
   
   Future<void> _pickDate({
     DateTime? initial,
@@ -342,6 +389,7 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
   
   void _saveSchedule() {
     final timeFormatted = _tournamentTime != null ? _formatTime(_tournamentTime!) : null;
+    final hasFullSchedule = _tournamentDate != null && timeFormatted != null;
     
     // Update tournament with new schedule
     var updated = widget.tournament.copyWith(
@@ -356,15 +404,32 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
           final newMatches = round.matches.map((match) {
             // Apply if overwrite is true OR if match has no schedule
             if (_overwriteExisting || match.scheduledDate == null) {
+              // Update status to scheduled if we have full schedule and match is TBD
+              final newStatus = (hasFullSchedule && match.status == MatchStatus.tbd)
+                  ? MatchStatus.scheduled
+                  : match.status;
               return match.copyWith(
                 scheduledDate: _tournamentDate,
                 scheduledTime: timeFormatted,
+                status: newStatus,
                 clearScheduledTime: _tournamentTime == null,
               );
             }
             return match;
           }).toList();
-          newRounds.add(round.copyWith(matches: newMatches));
+          // Also apply schedule to the round itself
+          final shouldUpdateRound = _overwriteExisting || 
+              (round.scheduledDate == null && round.scheduledTime == null);
+          // Update round status to scheduled if we have full schedule and round is TBD
+          final newRoundStatus = (hasFullSchedule && shouldUpdateRound && round.status == RoundStatus.tbd)
+              ? RoundStatus.scheduled
+              : round.status;
+          newRounds.add(round.copyWith(
+            matches: newMatches,
+            scheduledDate: shouldUpdateRound ? _tournamentDate : round.scheduledDate,
+            scheduledTime: shouldUpdateRound ? timeFormatted : round.scheduledTime,
+            status: newRoundStatus,
+          ));
         }
         updated = updated.copyWith(rounds: newRounds);
       }
@@ -377,17 +442,46 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
               for (final round in group.rounds) {
                   final newMatches = round.matches.map((match) {
                     if (_overwriteExisting || match.scheduledDate == null) {
+                        // Update status to scheduled if we have full schedule and match is TBD
+                        final newStatus = (hasFullSchedule && match.status == MatchStatus.tbd)
+                            ? MatchStatus.scheduled
+                            : match.status;
                         return match.copyWith(
                             scheduledDate: _tournamentDate,
                             scheduledTime: timeFormatted,
+                            status: newStatus,
                             clearScheduledTime: _tournamentTime == null,
                         );
                     }
                     return match;
                   }).toList();
-                  newRounds.add(round.copyWith(matches: newMatches));
+                  // Also apply schedule to the round itself
+                  final shouldUpdateRound = _overwriteExisting || 
+                      (round.scheduledDate == null && round.scheduledTime == null);
+                  // Update round status to scheduled if we have full schedule and round is TBD
+                  final newRoundStatus = (hasFullSchedule && shouldUpdateRound && round.status == RoundStatus.tbd)
+                      ? RoundStatus.scheduled
+                      : round.status;
+                  newRounds.add(round.copyWith(
+                    matches: newMatches,
+                    scheduledDate: shouldUpdateRound ? _tournamentDate : round.scheduledDate,
+                    scheduledTime: shouldUpdateRound ? timeFormatted : round.scheduledTime,
+                    status: newRoundStatus,
+                  ));
               }
-              newGroups.add(group.copyWith(rounds: newRounds));
+              // Also apply schedule to the group itself
+              final shouldUpdateGroup = _overwriteExisting || 
+                  (group.scheduledDate == null && group.scheduledTime == null);
+              // Update group status to scheduled if we have full schedule and group is TBD
+              final newGroupStatus = (hasFullSchedule && shouldUpdateGroup && group.status == RoundStatus.tbd)
+                  ? RoundStatus.scheduled
+                  : group.status;
+              newGroups.add(group.copyWith(
+                rounds: newRounds,
+                scheduledDate: shouldUpdateGroup ? _tournamentDate : group.scheduledDate,
+                scheduledTime: shouldUpdateGroup ? timeFormatted : group.scheduledTime,
+                status: newGroupStatus,
+              ));
           }
           updated = updated.copyWith(groups: newGroups);
       }
@@ -397,15 +491,32 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
           for (final stage in updated.stages!) {
               final newMatches = stage.matches.map((match) {
                 if (_overwriteExisting || match.scheduledDate == null) {
+                    // Update status to scheduled if we have full schedule and match is TBD
+                    final newStatus = (hasFullSchedule && match.status == MatchStatus.tbd)
+                        ? MatchStatus.scheduled
+                        : match.status;
                     return match.copyWith(
                         scheduledDate: _tournamentDate,
                         scheduledTime: timeFormatted,
+                        status: newStatus,
                         clearScheduledTime: _tournamentTime == null,
                     );
                 }
                 return match;
               }).toList();
-              newStages.add(stage.copyWith(matches: newMatches));
+              // Also apply schedule to the stage itself
+              final shouldUpdateStage = _overwriteExisting || 
+                  (stage.scheduledDate == null && stage.scheduledTime == null);
+              // Update stage status to scheduled if we have full schedule and stage is TBD
+              final newStageStatus = (hasFullSchedule && shouldUpdateStage && stage.status == RoundStatus.tbd)
+                  ? RoundStatus.scheduled
+                  : stage.status;
+              newStages.add(stage.copyWith(
+                matches: newMatches,
+                scheduledDate: shouldUpdateStage ? _tournamentDate : stage.scheduledDate,
+                scheduledTime: shouldUpdateStage ? timeFormatted : stage.scheduledTime,
+                status: newStageStatus,
+              ));
           }
           updated = updated.copyWith(stages: newStages);
       }
@@ -423,3 +534,4 @@ class _TournamentScheduleDialogState extends State<TournamentScheduleDialog> {
     );
   }
 }
+

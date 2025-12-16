@@ -1,16 +1,20 @@
-import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../app_theme.dart';
-import 'mixer_tournament_screen.dart';
 import 'join_tournament_screen.dart';
 import 'tournament_history_screen.dart';
 import 'settings_screen.dart';
 import 'team_tournament_setup_screen.dart';
 import '../services/auth_service.dart';
-import '../models/mixer_tournament_models.dart';
 import 'mixer_setup_screen.dart';
+import '../models/mixer_tournament_models.dart';
+import 'package:provider/provider.dart';
+import '../providers/pro_provider.dart';
+import '../models/sponsor_model.dart';
+import '../services/sponsor_service.dart';
+import 'sponsor_management_screen.dart';
+import 'sponsor_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,6 +25,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final AuthService _authService = AuthService();
+  final SponsorService _sponsorService = SponsorService();
+  final PageController _sponsorPageController = PageController();
+
+  @override
+  void dispose() {
+    _sponsorPageController.dispose();
+    super.dispose();
+  }
 
   void _showLoginDialog() {
     showDialog(context: context, builder: (context) => const _LoginDialog());
@@ -95,42 +107,49 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Mixer Tournament Button
+                      // Mixer Tournament Button - visible to all users
                       _buildActionTile(
                         icon: Icons.shuffle,
                         label: 'Mixer Tournament',
                         gradientStart: AppTheme.mixerGradientStart,
                         gradientEnd: AppTheme.mixerGradientEnd,
-                        onTap:
-                            () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder:
-                                    (context) => const MixerSetupScreen(
-                                      tournamentType: TournamentType.mixer,
-                                    ),
-                              ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const MixerSetupScreen(
+                              tournamentType: TournamentType.mixer,
                             ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: AppTheme.spacingMedium),
 
-                      // Team Tournament Button
-                      _buildActionTile(
-                        icon: Icons.emoji_events,
-                        label: 'Team Tournament',
-                        gradientStart: AppTheme.teamGradientStart,
-                        gradientEnd: AppTheme.teamGradientEnd,
-                        onTap:
-                            () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder:
-                                    (context) =>
+                      // Team Tournament Button - Pro/Admin only
+                      Consumer<ProProvider>(
+                        builder: (context, proProvider, _) {
+                          if (!proProvider.isPro && !proProvider.isAdmin) {
+                            return const SizedBox.shrink();
+                          }
+                          return Column(
+                            children: [
+                              _buildActionTile(
+                                icon: Icons.emoji_events,
+                                label: 'Team Tournament',
+                                gradientStart: AppTheme.teamGradientStart,
+                                gradientEnd: AppTheme.teamGradientEnd,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
                                         const TeamTournamentSetupScreen(),
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: AppTheme.spacingMedium),
+                            ],
+                          );
+                        },
                       ),
-                      const SizedBox(height: AppTheme.spacingMedium),
 
                       // Join Tournament Button
                       _buildActionTile(
@@ -166,12 +185,37 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                       ),
-
-                      // Quick Resume Button (if active tournament exists)
-                      _buildQuickResumeButton(),
+                      
+                      // Admin: Manage Sponsors Button
+                      Consumer<ProProvider>(
+                        builder: (context, proProvider, _) {
+                          if (!proProvider.isAdmin) return const SizedBox.shrink();
+                          return Column(
+                            children: [
+                              const SizedBox(height: AppTheme.spacingMedium),
+                              _buildActionTile(
+                                icon: Icons.campaign,
+                                label: 'Manage Sponsors',
+                                gradientStart: const Color(0xFFE53935),
+                                gradientEnd: const Color(0xFFC62828),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const SponsorManagementScreen(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
+                
+                // Sponsors Section
+                const SizedBox(height: AppTheme.spacingLarge),
+                _buildSponsorsSection(),
               ],
             ),
           ),
@@ -242,6 +286,50 @@ class _HomeScreenState extends State<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          // Pro/Admin Badge - below the name
+                          if (isSignedIn)
+                            Consumer<ProProvider>(
+                              builder: (context, proProvider, _) {
+                                if (proProvider.isAdmin) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(top: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                                      ),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'ADMIN',
+                                      style: TextStyle(
+                                        color: Colors.black,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  );
+                                } else if (proProvider.isPro) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(top: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primaryTeal,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'PRO',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              },
+                            ),
                         ],
                       ),
                     ),
@@ -257,6 +345,283 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSponsorsSection() {
+    return StreamBuilder<List<Sponsor>>(
+      // Force fresh stream on each build by using getActiveSponsors()
+      stream: _sponsorService.getActiveSponsors(),
+      builder: (context, snapshot) {
+        // Handle errors - show a reload button
+        if (snapshot.hasError) {
+          return Container(
+            decoration: BoxDecoration(
+              color: AppTheme.getCard(context),
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              border: Border.all(color: AppTheme.getBorder(context), width: 1),
+            ),
+            padding: const EdgeInsets.all(AppTheme.spacingMedium),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.campaign,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Our Sponsors',
+                      style: TextStyle(
+                        color: AppTheme.getTextPrimary(context),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingLarge),
+                Text(
+                  'Could not load sponsors',
+                  style: TextStyle(color: AppTheme.getTextSecondary(context)),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => setState(() {}), // Force rebuild
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                  style: TextButton.styleFrom(foregroundColor: AppTheme.primaryTeal),
+                ),
+              ],
+            ),
+          );
+        }
+        
+        // Show loading indicator while waiting for data
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            decoration: BoxDecoration(
+              color: AppTheme.getCard(context),
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+              border: Border.all(color: AppTheme.getBorder(context), width: 1),
+            ),
+            padding: const EdgeInsets.all(AppTheme.spacingMedium),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.campaign,
+                      color: AppTheme.primaryTeal,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Our Sponsors',
+                      style: TextStyle(
+                        color: AppTheme.getTextPrimary(context),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingLarge),
+                const SizedBox(
+                  height: 40,
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+              ],
+            ),
+          );
+        }
+        
+        final sponsors = snapshot.data ?? [];
+        
+        return Container(
+          decoration: BoxDecoration(
+            color: AppTheme.getCard(context),
+            borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+            border: Border.all(color: AppTheme.getBorder(context), width: 1),
+          ),
+          padding: const EdgeInsets.all(AppTheme.spacingMedium),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.campaign,
+                    color: AppTheme.primaryTeal,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Our Sponsors',
+                    style: TextStyle(
+                      color: AppTheme.getTextPrimary(context),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTheme.spacingMedium),
+              
+              if (sponsors.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppTheme.spacingLarge),
+                  child: Text(
+                    'No current active sponsors',
+                    style: TextStyle(
+                      color: AppTheme.getTextSecondary(context),
+                      fontSize: 14,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
+                _SponsorCarousel(
+                  key: const ValueKey('sponsor_carousel'),
+                  sponsors: sponsors,
+                  pageController: _sponsorPageController,
+                  onSponsorTap: (sponsor) => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SponsorDetailScreen(sponsor: sponsor),
+                    ),
+                  ),
+                ),
+              
+              // Page Indicators (dots) - uses AnimatedBuilder to avoid setState
+              if (sponsors.length > 1)
+                AnimatedBuilder(
+                  animation: _sponsorPageController,
+                  builder: (context, _) {
+                    final currentPage = _sponsorPageController.hasClients 
+                        ? (_sponsorPageController.page?.round() ?? 0)
+                        : 0;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: AppTheme.spacingSmall),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(sponsors.length, (index) {
+                          final isActive = index == currentPage;
+                          return Container(
+                            width: isActive ? 24 : 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? AppTheme.primaryTeal
+                                  : AppTheme.borderGray,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          );
+                        }),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSponsorCard(Sponsor sponsor) {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SponsorDetailScreen(sponsor: sponsor),
+        ),
+      ),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              AppTheme.primaryTeal.withOpacity(0.15),
+              AppTheme.primaryTeal.withOpacity(0.05),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+          border: Border.all(
+            color: AppTheme.primaryTeal.withOpacity(0.3),
+          ),
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  sponsor.name,
+                  style: TextStyle(
+                    color: AppTheme.getTextPrimary(context),
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: Text(
+                    sponsor.summary.length > 100 
+                        ? '${sponsor.summary.substring(0, 100)}...' 
+                        : sponsor.summary,
+                    style: TextStyle(
+                      color: AppTheme.getTextSecondary(context),
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            // Promo code badge
+            if (sponsor.promoCode != null && sponsor.promoCode!.isNotEmpty)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryTeal,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.local_offer, color: Colors.white, size: 10),
+                      SizedBox(width: 2),
+                      Text(
+                        'PROMO',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -316,56 +681,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  Widget _buildQuickResumeButton() {
-    return FutureBuilder<TournamentState?>(
-      future: _loadLastActiveTournament(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data == null) {
-          return const SizedBox.shrink();
-        }
-
-        final tournament = snapshot.data!;
-
-        // Don't show continue button if tournament is finished
-        if (tournament.isFinished) {
-          return const SizedBox.shrink();
-        }
-
-        return Column(
-          children: [
-            const SizedBox(height: AppTheme.spacingMedium),
-            _buildActionTile(
-              icon: Icons.play_arrow,
-              label: 'Continue Tournament',
-              gradientStart: AppTheme.resumeGradientStart,
-              gradientEnd: AppTheme.resumeGradientEnd,
-              onTap:
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MixerTournamentScreen(),
-                    ),
-                  ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<TournamentState?> _loadLastActiveTournament() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final stateStr = prefs.getString('padelTournamentState');
-      if (stateStr != null) {
-        return TournamentState.fromJson(jsonDecode(stateStr));
-      }
-    } catch (e) {
-      // Ignore errors
-    }
-    return null;
   }
 
   void _showAccountMenu() {
@@ -561,30 +876,37 @@ class _LoginDialogState extends State<_LoginDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    
     return Dialog(
       backgroundColor: Colors.transparent,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 450),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: AppTheme.isDark(context) 
-                ? [AppTheme.cardDark, AppTheme.surfaceDark]
-                : [AppTheme.surfaceLight, AppTheme.cardLight],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primaryTeal.withOpacity(0.3),
-              blurRadius: 20,
-              spreadRadius: 2,
-            ),
-          ],
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 450,
+          maxHeight: screenHeight * 0.85, // Max 85% of screen height
         ),
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: AppTheme.isDark(context) 
+                  ? [AppTheme.cardDark, AppTheme.surfaceDark]
+                  : [AppTheme.surfaceLight, AppTheme.cardLight],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primaryTeal.withOpacity(0.3),
+                blurRadius: 20,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -721,6 +1043,7 @@ class _LoginDialogState extends State<_LoginDialog> {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -796,6 +1119,177 @@ class _LoginDialogState extends State<_LoginDialog> {
             }
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Auto-scrolling sponsor carousel widget
+class _SponsorCarousel extends StatefulWidget {
+  final List<Sponsor> sponsors;
+  final PageController pageController;
+  final Function(Sponsor) onSponsorTap;
+
+  const _SponsorCarousel({
+    super.key,
+    required this.sponsors,
+    required this.pageController,
+    required this.onSponsorTap,
+  });
+
+  @override
+  State<_SponsorCarousel> createState() => _SponsorCarouselState();
+}
+
+class _SponsorCarouselState extends State<_SponsorCarousel> 
+    with AutomaticKeepAliveClientMixin {
+  Timer? _autoScrollTimer;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _startAutoScrollTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SponsorCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Restart timer if sponsors list changed
+    if (oldWidget.sponsors.length != widget.sponsors.length) {
+      _startAutoScrollTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startAutoScrollTimer() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _scrollToNextPage();
+    });
+  }
+
+  void _scrollToNextPage() {
+    if (!mounted || widget.sponsors.isEmpty) return;
+    if (!widget.pageController.hasClients) return;
+    
+    final currentPage = widget.pageController.page?.round() ?? 0;
+    final nextPage = (currentPage + 1) % widget.sponsors.length;
+    widget.pageController.animateToPage(
+      nextPage,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _onUserPageChange(int page) {
+    // Restart timer when user manually swipes
+    _startAutoScrollTimer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context); // Required for AutomaticKeepAliveClientMixin
+    return SizedBox(
+      height: 120, // Increased height for 3 lines of summary
+      child: PageView.builder(
+        controller: widget.pageController,
+        onPageChanged: _onUserPageChange,
+        itemCount: widget.sponsors.length,
+        itemBuilder: (context, index) {
+          final sponsor = widget.sponsors[index];
+          return GestureDetector(
+            onTap: () => widget.onSponsorTap(sponsor),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppTheme.primaryTeal.withOpacity(0.15),
+                    AppTheme.primaryTeal.withOpacity(0.05),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                border: Border.all(
+                  color: AppTheme.primaryTeal.withOpacity(0.3),
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                        Text(
+                          sponsor.name,
+                          style: TextStyle(
+                            color: AppTheme.getTextPrimary(context),
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Expanded(
+                          child: Text(
+                            sponsor.summary.length > 100 
+                                ? '${sponsor.summary.substring(0, 100)}...' 
+                                : sponsor.summary,
+                            style: TextStyle(
+                              color: AppTheme.getTextSecondary(context),
+                              fontSize: 12,
+                              height: 1.3,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  // Promo code badge
+                  if (sponsor.promoCode != null && sponsor.promoCode!.isNotEmpty)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryTeal,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.local_offer, color: Colors.white, size: 10),
+                            SizedBox(width: 2),
+                            Text(
+                              'PROMO',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

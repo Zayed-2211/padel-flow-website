@@ -367,7 +367,7 @@ class StageCardWidget extends StatelessWidget {
 
   /// Convert team name to clean format (A1, B2, etc. or real name)
   String _getCleanTeamName(String name) {
-    if (name == 'TBD' || name.isEmpty) {
+    if (name == 'Waiting...' || name.isEmpty) {
       return '—'; // Em dash for empty
     }
     // If it's a real team name, return as is

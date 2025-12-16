@@ -127,9 +127,9 @@ class BracketPreviewWidget extends StatelessWidget {
 
   Widget _buildMatchRow(BuildContext context, TeamMatch match) {
     final team1 = match.teamHome.teamName;
-    final team2 = match.teamAway?.teamName ?? 'TBD';
+    final team2 = match.teamAway?.teamName ?? 'Waiting...';
     final isBye = match.isBye;
-    final isTBD = match.teamAway == null && !isBye;
+    final isTBD = (match.teamAway == null || match.teamAway!.teamName == 'Waiting...') && !isBye;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
@@ -185,7 +185,7 @@ class BracketPreviewWidget extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
-              isBye ? 'BYE' : isTBD ? 'TBD' : 'vs',
+              isBye ? 'BYE' : isTBD ? 'PENDING' : 'vs',
               style: TextStyle(
                 color: isBye || isTBD ? AppTheme.textSecondary : AppTheme.warningAmber,
                 fontSize: 11,

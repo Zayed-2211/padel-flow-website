@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
+import '../services/status_calculation_service.dart';
 import '../widgets/round_edit_dialog.dart';
 import '../widgets/match_edit_dialog.dart';
 import '../widgets/match_results_dialog.dart';
@@ -12,7 +13,10 @@ class RoundDetailScreen extends StatefulWidget {
   final int setsPerMatch;
   final GamesFormat gamesFormat;
   final Function(Round) onRoundUpdated;
-  final bool canEdit;
+  /// Can edit schedule (date, time, status) - true for editors in draft mode
+  final bool canEditSchedule;
+  /// Can edit results - true for editors when tournament is started
+  final bool canEditResults;
 
   const RoundDetailScreen({
     Key? key,
@@ -20,8 +24,15 @@ class RoundDetailScreen extends StatefulWidget {
     required this.setsPerMatch,
     required this.gamesFormat,
     required this.onRoundUpdated,
-    this.canEdit = true,
+    this.canEditSchedule = false,
+    this.canEditResults = false,
   }) : super(key: key);
+
+  /// Effective schedule edit permission (viewers get false)
+  bool get effectiveCanEditSchedule => canEditSchedule;
+  
+  /// Effective results edit permission (viewers get false)
+  bool get effectiveCanEditResults => canEditResults;
 
   @override
   State<RoundDetailScreen> createState() => _RoundDetailScreenState();
@@ -64,7 +75,8 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          if (widget.canEdit)
+          // Edit button - uses schedule permission (works in draft)
+          if (widget.effectiveCanEditSchedule)
             IconButton(
               icon: const Icon(Icons.edit, color: AppTheme.primaryTeal),
               onPressed: _editRound,
@@ -150,7 +162,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              widget.canEdit ? _buildStatusBadgeButton() : _buildStatusBadge(),
+              widget.effectiveCanEditSchedule ? _buildStatusBadgeButton() : _buildStatusBadge(),
               Text(
                 _round.progress,
                 style: const TextStyle(
@@ -278,27 +290,43 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildMatchStatusBadge(match.status),
-                Row(
-                  children: [
-                    Text(
-                      match.scheduledDate != null
-                          ? DateFormat('d MMM').format(match.scheduledDate!)
-                          : 'TBD',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
+                // Date/Time in styled container
+                if (match.scheduledDate != null || match.scheduledTime != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.3),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      match.scheduledTime ?? 'TBD',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.schedule, size: 12, color: AppTheme.primaryTeal),
+                        const SizedBox(width: 4),
+                        Text(
+                          match.scheduledDate != null
+                              ? DateFormat('d MMM').format(match.scheduledDate!)
+                              : '',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        if (match.scheduledDate != null && match.scheduledTime != null)
+                          const Text(' • ', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                        Text(
+                          match.scheduledTime ?? '',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -359,7 +387,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                   child: Column(
                     children: [
                       Text(
-                        match.teamAway?.teamName ?? 'TBD',
+                        match.teamAway?.teamName ?? 'Waiting...',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -418,35 +446,38 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
             const SizedBox(height: 16),
             const Divider(color: AppTheme.borderGray),
 
-            // Action buttons
-            if (widget.canEdit)
+            // Action buttons - Edit uses schedule permission, Results uses results permission
+            if (widget.effectiveCanEditSchedule || widget.effectiveCanEditResults)
               Row(
                 children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => _editMatch(match),
-                      child: const Text(
-                        'EDIT',
-                        style: TextStyle(
-                          color: AppTheme.primaryTeal,
-                          fontWeight: FontWeight.bold,
+                  if (widget.effectiveCanEditSchedule)
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => _editMatch(match),
+                        child: const Text(
+                          'EDIT',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Container(width: 1, height: 24, color: AppTheme.borderGray),
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => _addResults(match),
-                      child: const Text(
-                        'Add Results',
-                        style: TextStyle(
-                          color: AppTheme.primaryTeal,
-                          fontWeight: FontWeight.bold,
+                  if (widget.effectiveCanEditSchedule && widget.effectiveCanEditResults)
+                    Container(width: 1, height: 24, color: AppTheme.borderGray),
+                  if (widget.effectiveCanEditResults)
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => _addResults(match),
+                        child: const Text(
+                          'Add Results',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
           ],
@@ -463,14 +494,14 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
   /// Format date
   String _formatDate() {
     if (_round.scheduledDate == null) {
-      return 'TBD';
+      return '—';
     }
     return DateFormat('d MMM').format(_round.scheduledDate!);
   }
 
   /// Format time
   String _formatTime() {
-    return _round.scheduledTime ?? 'TBD';
+    return _round.scheduledTime ?? '—';
   }
 
   /// Edit round
@@ -527,33 +558,15 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           return m.matchId == updatedMatch.matchId ? updatedMatch : m;
         }).toList();
 
-    // Auto-update round status based on match statuses
-    RoundStatus roundStatus = _round.status;
-
-    // Check if any match is playing now
-    final anyPlayingNow = updatedMatches.any((m) => m.status.isPlaying);
-
-    // Check if all matches are finished
-    final allFinished = updatedMatches.every(
-      (m) => m.status.isDone || m.status == MatchStatus.cancelled,
-    );
-
-    if (anyPlayingNow) {
-      roundStatus = RoundStatus.playingNow;
-    } else if (allFinished && updatedMatches.isNotEmpty) {
-      roundStatus = RoundStatus.finished;
-    }
-
-    final updatedRound = _round.copyWith(
-      matches: updatedMatches,
-      status: roundStatus,
-    );
+    // Use centralized service for status calculation
+    final updatedRound = _round.copyWith(matches: updatedMatches);
+    final finalRound = StatusCalculationService.updateRoundWithStatus(updatedRound);
 
     setState(() {
-      _round = updatedRound;
+      _round = finalRound;
     });
 
-    widget.onRoundUpdated(updatedRound);
+    widget.onRoundUpdated(finalRound);
   }
 
   /// Get team color based on match result (green for winner, red for loser)

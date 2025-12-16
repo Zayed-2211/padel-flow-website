@@ -63,7 +63,7 @@ class MatchCardWidget extends StatelessWidget {
               // Team Home
               _buildTeamRow(
                 match.teamHome.teamName,
-                '${match.teamHome.player1} & ${match.teamHome.player2}',
+                [match.teamHome.player1, match.teamHome.player2].where((p) => p.isNotEmpty).join(' & '),
                 match.result?.setsWonHome,
                 isCompleted && match.result?.winner == 'home',
               ),
@@ -86,12 +86,12 @@ class MatchCardWidget extends StatelessWidget {
               if (match.teamAway != null && !match.isBye)
                 _buildTeamRow(
                   match.teamAway!.teamName,
-                  '${match.teamAway!.player1} & ${match.teamAway!.player2}',
+                  [match.teamAway!.player1, match.teamAway!.player2].where((p) => p?.isNotEmpty == true).join(' & '),
                   match.result?.setsWonAway,
                   isCompleted && match.result?.winner == 'away',
                 )
               else
-                _buildTeamRow('TBD', 'Waiting for previous match', null, false),
+                _buildTeamRow('Waiting...', '', null, false),
 
               // Show set scores if completed
               if (isCompleted && match.result != null)
@@ -138,7 +138,7 @@ class MatchCardWidget extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  players,
+                  players.isEmpty ? ' ' : players,
                   style: AppTheme.smallText.copyWith(
                     color: AppTheme.textSecondary,
                   ),

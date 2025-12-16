@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -44,6 +45,11 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   String? _lastDataHash; // Track last data hash to prevent duplicate rebuilds
   bool _isLocalUpdate =
       false; // Flag to skip StreamBuilder update after local change
+  
+  // Viewer polling - 30 second refresh instead of real-time
+  Timer? _viewerPollingTimer;
+  bool _isLoadingViewerData = false;
+  static const Duration _viewerPollingInterval = Duration(seconds: 30);
 
   @override
   void initState() {
@@ -91,6 +97,9 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
   @override
   void dispose() {
+    // Cancel viewer polling timer
+    _viewerPollingTimer?.cancel();
+    
     // Flush any pending writes before disposing
     _debouncedService.disposeAndFlush();
 
@@ -233,6 +242,12 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // If we already know the role is Viewer and have data, use polling mode
+    if (_determinedRole == 'Viewer' && _currentTournament != null) {
+      return _buildViewerPollingMode();
+    }
+    
+    // Otherwise, use StreamBuilder for initial load and for Admin/Editor
     return StreamBuilder<DocumentSnapshot>(
       stream: _firebaseService.listenToTournament(widget.tournamentCode),
       builder: (context, snapshot) {
@@ -262,24 +277,24 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
           // Check if data actually changed using hash comparison
           final newDataHash = tournamentWithCode.dataHash;
-          final dataChanged = _lastDataHash != newDataHash;
 
-          // Skip ONLY if this is our own change bouncing back (same hash)
-          if (_isLocalUpdate && newDataHash == _lastDataHash) {
-            _isLocalUpdate = false;
-            // This is our own change bouncing back - skip rebuild
-            if (_currentTournament != null) {
-              final userRole = _determinedRole ?? 'Viewer';
-              return _buildTournamentScreen(_currentTournament!, userRole);
-            }
+          // Only skip if:
+          // 1. This is our own local change bouncing back (same hash AND isLocalUpdate flag)
+          // 2. We already have data to show
+          // Otherwise, ALWAYS process the update (important for real-time sync)
+          final isBouncingBack = _isLocalUpdate && newDataHash == _lastDataHash;
+          _isLocalUpdate = false; // Always reset the flag
+          
+          if (isBouncingBack && _currentTournament != null) {
+            // This is our own change bouncing back - use cached data
+            return _buildTournamentScreen(
+              _currentTournament!,
+              _determinedRole ?? 'Viewer',
+            );
           }
-          // Reset flag - any other case means external change or different data
-          _isLocalUpdate = false;
 
-          // Update tracking
+          // ALWAYS update with new data from Firebase (real-time sync)
           _lastDataHash = newDataHash;
-
-          // Store current tournament for history saving
           _currentTournament = tournamentWithCode;
 
           // Determine user role
@@ -297,12 +312,92 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
             _saveToHistory(tournamentWithCode, userRole);
           }
 
+          // If Viewer, start polling and switch to polling mode on next rebuild
+          if (userRole == 'Viewer') {
+            _startViewerPolling();
+          } else {
+            _stopViewerPolling();
+          }
+
           return _buildTournamentScreen(tournamentWithCode, userRole);
         } catch (e) {
           return _buildErrorScreen('Error parsing tournament data: $e');
         }
       },
     );
+  }
+
+  /// Build viewer polling mode - fetches data every 30 seconds
+  Widget _buildViewerPollingMode() {
+    // Ensure polling is running
+    _startViewerPolling();
+    
+    // Show current cached data
+    return _buildTournamentScreen(_currentTournament!, 'Viewer');
+  }
+
+  /// Start the viewer polling timer (30-second interval)
+  void _startViewerPolling() {
+    if (_viewerPollingTimer != null && _viewerPollingTimer!.isActive) {
+      return; // Already running
+    }
+    
+    if (kDebugMode) {
+      print('🔄 Starting viewer polling (30-second interval)');
+    }
+    
+    _viewerPollingTimer = Timer.periodic(_viewerPollingInterval, (_) {
+      _fetchTournamentForViewer();
+    });
+  }
+
+  /// Stop the viewer polling timer
+  void _stopViewerPolling() {
+    _viewerPollingTimer?.cancel();
+    _viewerPollingTimer = null;
+  }
+
+  /// Fetch tournament data for viewer (one-time read)
+  Future<void> _fetchTournamentForViewer() async {
+    if (!mounted || _isLoadingViewerData) return;
+    
+    _isLoadingViewerData = true;
+    
+    try {
+      final data = await _firebaseService.getTournament(widget.tournamentCode);
+      
+      if (!mounted || data == null) {
+        _isLoadingViewerData = false;
+        return;
+      }
+      
+      final tournamentData = data['tournamentData'] as Map<String, dynamic>;
+      final tournament = TeamTournamentState.fromJson(tournamentData);
+      final tournamentWithCode = tournament.copyWith(
+        tournamentCode: widget.tournamentCode,
+      );
+      
+      // Check if data actually changed
+      final newDataHash = tournamentWithCode.dataHash;
+      if (newDataHash != _lastDataHash) {
+        _lastDataHash = newDataHash;
+        _currentTournament = tournamentWithCode;
+        
+        if (kDebugMode) {
+          print('🔄 Viewer: Tournament data updated');
+        }
+        
+        if (mounted) {
+          setState(() {}); // Trigger rebuild
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Viewer polling error: $e');
+      }
+    } finally {
+      _isLoadingViewerData = false;
+    }
   }
 
   Widget _buildTournamentScreen(

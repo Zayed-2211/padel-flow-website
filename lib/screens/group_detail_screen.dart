@@ -2,28 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
-import '../widgets/round_card_widget.dart';
+import '../widgets/match_edit_dialog.dart';
+import '../widgets/match_results_dialog.dart';
 import '../widgets/group_edit_dialog.dart';
 import '../services/standings_calculator.dart';
 import '../services/status_calculation_service.dart';
-import 'round_detail_screen.dart';
 
-/// Screen to display all rounds in a group
+/// Screen to display all matches in a group
 class GroupDetailScreen extends StatefulWidget {
   final Group group;
+  final TeamTournamentState tournament;
   final int setsPerMatch;
   final GamesFormat gamesFormat;
-  final Function(Group) onGroupUpdated;
-  final bool canEdit;
+  final Function(Group, TeamTournamentState) onGroupUpdated;
+  /// Can edit schedule (date, time, status) - true for editors
+  final bool canEditSchedule;
+  /// Can edit results - true for editors when tournament started
+  final bool canEditResults;
 
   const GroupDetailScreen({
     Key? key,
     required this.group,
+    required this.tournament,
     required this.setsPerMatch,
     required this.gamesFormat,
     required this.onGroupUpdated,
-    required this.canEdit,
+    this.canEditSchedule = false,
+    this.canEditResults = false,
   }) : super(key: key);
+
+  /// Effective schedule edit permission (viewers get false)
+  bool get effectiveCanEditSchedule => canEditSchedule;
+  
+  /// Effective results edit permission (viewers get false)
+  bool get effectiveCanEditResults => canEditResults;
 
   @override
   State<GroupDetailScreen> createState() => _GroupDetailScreenState();
@@ -31,11 +43,13 @@ class GroupDetailScreen extends StatefulWidget {
 
 class _GroupDetailScreenState extends State<GroupDetailScreen> {
   late Group _group;
+  late TeamTournamentState _tournament;
 
   @override
   void initState() {
     super.initState();
     _group = widget.group;
+    _tournament = widget.tournament;
   }
 
   @override
@@ -65,7 +79,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          if (widget.canEdit)
+          // Edit button - uses schedule permission (works in draft)
+          if (widget.effectiveCanEditSchedule)
             IconButton(
               icon: const Icon(Icons.edit, color: AppTheme.primaryTeal),
               onPressed: _editGroup,
@@ -88,13 +103,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     labelColor: AppTheme.primaryTeal,
                     unselectedLabelColor: AppTheme.textSecondary,
                     tabs: [
-                      Tab(icon: Icon(Icons.view_list), text: 'Rounds'),
+                      Tab(icon: Icon(Icons.sports_tennis), text: 'Matches'),
                       Tab(icon: Icon(Icons.leaderboard), text: 'Standings'),
                     ],
                   ),
                   Expanded(
                     child: TabBarView(
-                      children: [_buildRoundsTab(), _buildStandingsTab()],
+                      children: [_buildMatchesTab(), _buildStandingsTab()],
                     ),
                   ),
                 ],
@@ -120,10 +135,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Status badge (clickable for admins/editors)
+          // Status badge (clickable for schedule editors)
           Row(
             children: [
-              widget.canEdit
+              widget.effectiveCanEditSchedule
                   ? InkWell(
                     onTap: _showStatusDropdown,
                     child: _buildStatusBadge(_group.status),
@@ -131,7 +146,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   : _buildStatusBadge(_group.status),
               const Spacer(),
               Text(
-                '${_group.rounds.length} rounds • ${_group.teams.length} teams',
+                '${_group.allMatches.length} matches • ${_group.teams.length} teams',
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 13,
@@ -167,7 +182,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 ),
                 const SizedBox(width: 6),
                 const Text(
-                  'Date TBD',
+                  'No date set',
                   style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                 ),
               ],
@@ -194,7 +209,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 ),
                 const SizedBox(width: 6),
                 const Text(
-                  'Time TBD',
+                  'No time set',
                   style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                 ),
               ],
@@ -209,30 +224,278 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     return AppTheme.buildRoundStatusBadge(status);
   }
 
-  Widget _buildRoundsTab() {
-    if (_group.rounds.isEmpty) {
-      return _buildEmptyState('No rounds in this group');
+  Widget _buildMatchesTab() {
+    final matches = _group.allMatches;
+    
+    if (matches.isEmpty) {
+      return _buildEmptyState('No matches in this group');
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: _group.rounds.length,
+      padding: const EdgeInsets.all(16),
+      itemCount: matches.length,
       itemBuilder: (context, index) {
-        final round = _group.rounds[index];
-        return RoundCardWidget(
-          round: round,
-          onTap: () => _openRoundDetail(round),
-        );
+        return _buildMatchCard(matches[index], index);
       },
     );
   }
 
+  /// Build match card (compact style - team names only)
+  Widget _buildMatchCard(TeamMatch match, int index) {
+    final isFinished = match.status.isDone;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: isFinished
+          ? AppTheme.withOpacity(AppTheme.successGreen, 0.1)
+          : AppTheme.getCard(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: isFinished ? AppTheme.successGreen : AppTheme.borderGray,
+          width: isFinished ? 2 : 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Status, Date, Time
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                AppTheme.buildMatchStatusBadge(match.status),
+                // Date/Time in styled container
+                if (match.scheduledDate != null || match.scheduledTime != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.schedule, size: 12, color: AppTheme.primaryTeal),
+                        const SizedBox(width: 4),
+                        Text(
+                          match.scheduledDate != null
+                              ? DateFormat('d MMM').format(match.scheduledDate!)
+                              : '',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        if (match.scheduledDate != null && match.scheduledTime != null)
+                          const Text(' • ', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                        Text(
+                          match.scheduledTime ?? '',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Teams (compact - names only)
+            Row(
+              children: [
+                // Team 1
+                Expanded(
+                  child: Text(
+                    match.teamHome.teamName,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _getTeamColor(match, true),
+                    ),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+
+                // Score or VS
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: match.result != null
+                      ? Text(
+                          '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryTeal,
+                          ),
+                        )
+                      : const Text(
+                          'vs',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                ),
+
+                // Team 2
+                Expanded(
+                  child: Text(
+                    match.teamAway?.teamName ?? 'Waiting...',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _getTeamColor(match, false),
+                    ),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+
+            // Show set scores if match is completed
+            if (match.result != null && match.result!.sets.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: match.result!.sets.map((set) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '${set.gamesHome}-${set.gamesAway}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+
+            // Action buttons (compact)
+            if (widget.effectiveCanEditSchedule || widget.effectiveCanEditResults) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (widget.effectiveCanEditSchedule)
+                    TextButton(
+                      onPressed: () => _editMatch(match),
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      child: const Text(
+                        'EDIT',
+                        style: TextStyle(
+                          color: AppTheme.primaryTeal,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  if (widget.effectiveCanEditResults)
+                    TextButton(
+                      onPressed: () => _addResults(match),
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      child: const Text(
+                        'RESULTS',
+                        style: TextStyle(
+                          color: AppTheme.primaryTeal,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Get team color based on match result (green for winner, red for loser)
+  Color _getTeamColor(TeamMatch match, bool isHomeTeam) {
+    if (match.result == null || !match.status.isDone) {
+      return AppTheme.textPrimary;
+    }
+
+    final winner = match.result!.winner;
+    if (winner == 'draw') {
+      return AppTheme.textPrimary;
+    }
+
+    final isWinner =
+        (isHomeTeam && winner == 'home') || (!isHomeTeam && winner == 'away');
+    return isWinner ? AppTheme.winnerColor : AppTheme.loserColor;
+  }
+
+  /// Edit match schedule
+  void _editMatch(TeamMatch match) {
+    showDialog(
+      context: context,
+      builder: (context) => MatchEditDialog(
+        match: match,
+        onSave: (updatedMatch) {
+          _updateMatchInGroup(updatedMatch);
+        },
+      ),
+    );
+  }
+
+  /// Add results to match
+  void _addResults(TeamMatch match) {
+    showDialog(
+      context: context,
+      builder: (context) => MatchResultsDialog(
+        match: match,
+        setsPerMatch: widget.setsPerMatch,
+        gamesFormat: widget.gamesFormat,
+        onSave: (updatedMatch) {
+          _updateMatchInGroup(updatedMatch);
+        },
+      ),
+    );
+  }
+
+  /// Update a match within the group's rounds
+  void _updateMatchInGroup(TeamMatch updatedMatch) {
+    final updatedRounds = _group.rounds.map((round) {
+      final updatedMatches = round.matches.map((m) {
+        return m.matchId == updatedMatch.matchId ? updatedMatch : m;
+      }).toList();
+      return round.copyWith(matches: updatedMatches);
+    }).toList();
+
+    // Use centralized service for status calculation
+    final updatedGroup = _group.copyWith(rounds: updatedRounds);
+    final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
+
+    // Update tournament state
+    final updatedGroups = _tournament.groups?.map((g) {
+      return g.groupLetter == finalGroup.groupLetter ? finalGroup : g;
+    }).toList();
+    final updatedTournament = _tournament.copyWith(groups: updatedGroups);
+
+    setState(() {
+      _group = finalGroup;
+      _tournament = updatedTournament;
+    });
+
+    widget.onGroupUpdated(finalGroup, updatedTournament);
+  }
+
   Widget _buildStandingsTab() {
     // Calculate standings for this group
-    List<TeamMatch> allMatches = [];
-    for (var round in _group.rounds) {
-      allMatches.addAll(round.matches);
-    }
+    final allMatches = _group.allMatches;
 
     // StandingsCalculator returns standings already sorted by:
     // 1. Points (higher first)
@@ -510,21 +773,29 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void _editGroup() {
     showDialog(
       context: context,
-      builder:
-          (context) => GroupEditDialog(
-            group: _group,
-            onSave: (updatedGroup) {
-              // Use centralized service for status calculation
-              final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
+      builder: (context) => GroupEditDialog(
+        group: _group,
+        onSave: (updatedGroup) {
+          // Use centralized service for status calculation
+          final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
 
-              setState(() {
-                _group = finalGroup;
-              });
-              widget.onGroupUpdated(finalGroup);
-            },
-          ),
+          // Update the group in the tournament state
+          final updatedGroups = _tournament.groups?.map((g) {
+            return g.groupLetter == finalGroup.groupLetter ? finalGroup : g;
+          }).toList();
+          final updatedTournament = _tournament.copyWith(groups: updatedGroups);
+
+          setState(() {
+            _group = finalGroup;
+            _tournament = updatedTournament;
+          });
+          
+          widget.onGroupUpdated(finalGroup, updatedTournament);
+        },
+      ),
     );
   }
+
 
   void _showStatusDropdown() {
     showDialog(
@@ -564,7 +835,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   String _getStatusText(RoundStatus status) {
     switch (status) {
       case RoundStatus.tbd:
-        return 'TBD';
+        return 'Pending';
       case RoundStatus.scheduled:
         return 'Scheduled';
       case RoundStatus.playingNow:
@@ -593,44 +864,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   void _updateGroupStatus(RoundStatus newStatus) {
     final updatedGroup = _group.copyWith(status: newStatus);
+    
+    // Update the group in the tournament state
+    final updatedGroups = _tournament.groups?.map((g) {
+      return g.groupLetter == updatedGroup.groupLetter ? updatedGroup : g;
+    }).toList();
+    final updatedTournament = _tournament.copyWith(groups: updatedGroups);
+    
     setState(() {
       _group = updatedGroup;
+      _tournament = updatedTournament;
     });
-    widget.onGroupUpdated(updatedGroup);
-  }
-
-  void _openRoundDetail(Round round) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (context) => RoundDetailScreen(
-              round: round,
-              setsPerMatch: widget.setsPerMatch,
-              gamesFormat: widget.gamesFormat,
-              onRoundUpdated: (updatedRound) {
-                _updateRound(updatedRound);
-              },
-              canEdit: widget.canEdit,
-            ),
-      ),
-    );
-  }
-
-  void _updateRound(Round updatedRound) {
-    final updatedRounds =
-        _group.rounds.map((r) {
-          return r.roundNumber == updatedRound.roundNumber ? updatedRound : r;
-        }).toList();
-
-    // Use centralized service for status calculation
-    final updatedGroup = _group.copyWith(rounds: updatedRounds);
-    final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
-
-    setState(() {
-      _group = finalGroup;
-    });
-
-    widget.onGroupUpdated(finalGroup);
+    
+    widget.onGroupUpdated(updatedGroup, updatedTournament);
   }
 }

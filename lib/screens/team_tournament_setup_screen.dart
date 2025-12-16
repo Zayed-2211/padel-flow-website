@@ -13,7 +13,6 @@ import 'live_team_tournament_screen.dart';
 import 'tournament_preview_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/pro_provider.dart';
-import 'pro_offer_screen.dart';
 
 /// Screen for creating a new team tournament
 class TeamTournamentSetupScreen extends StatefulWidget {
@@ -46,10 +45,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   // Mixed format configuration
   Map<int, GamesFormat> _mixedFormatConfig = {};
 
-  // Team naming option: true = "P1 & P2", false = "Team N"
-  bool _usePlayerNamesAsTeamName = true;
-
-  // Teams data (only player1 and player2 now)
+  // Teams data (only player1 and player2)
   List<Map<String, String>> _teams = [];
 
   @override
@@ -67,10 +63,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   }
 
   void _initializeTeams() {
-    // Change 6: Initialize with empty strings so placeholders show as hints
     _teams = List.generate(
       _numberOfTeams,
-      (index) => {'teamName': '', 'player1': '', 'player2': ''},
+      (index) => {'player1': '', 'player2': ''},
     );
   }
 
@@ -94,7 +89,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       if (_teams.length < newCount) {
         // Add new teams
         for (int i = _teams.length; i < newCount; i++) {
-          _teams.add({'teamName': '', 'player1': '', 'player2': ''});
+          _teams.add({'player1': '', 'player2': ''});
         }
       } else if (_teams.length > newCount) {
         // Remove excess teams
@@ -794,48 +789,6 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
               ],
             ),
-            
-            const SizedBox(height: 8),
-            
-            // Team naming option toggle
-            InkWell(
-              onTap: () => setState(() => _usePlayerNamesAsTeamName = !_usePlayerNamesAsTeamName),
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.getSurface(context),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _usePlayerNamesAsTeamName ? Icons.check_box : Icons.check_box_outline_blank,
-                      color: AppTheme.primaryTeal,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Use "P1 & P2" as team names',
-                        style: TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _usePlayerNamesAsTeamName ? 'ON' : 'OFF',
-                      style: TextStyle(
-                        color: _usePlayerNamesAsTeamName ? AppTheme.successGreen : AppTheme.textSecondary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
 
             const SizedBox(height: 12),
 
@@ -972,6 +925,12 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   }
 
   Widget _buildOnlineTournamentSection() {
+    // Only show for Pro/Admin users
+    final proProvider = context.watch<ProProvider>();
+    if (!proProvider.canCreateOnlineTournament) {
+      return const SizedBox.shrink();
+    }
+    
     return Card(
       color: AppTheme.getCard(context),
       child: Padding(
@@ -984,18 +943,6 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Checkbox(
                   value: _createOnline,
                   onChanged: (value) {
-                    if (value == true) {
-                      final isPro = context.read<ProProvider>().isPro;
-                      if (!isPro) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ProOfferScreen(),
-                          ),
-                        );
-                        return;
-                      }
-                    }
                     setState(() {
                       _createOnline = value ?? false;
                     });
@@ -1182,25 +1129,23 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       final p1Display = p1Raw.isEmpty ? '' : (p1Raw.length > 15 ? p1Raw.substring(0, 15) : p1Raw);
       final p2Display = p2Raw.isEmpty ? '' : (p2Raw.length > 15 ? p2Raw.substring(0, 15) : p2Raw);
       
-      // Generate team name based on toggle and what's filled
+      // Generate team name: always use player names format
       String teamName;
       final hasP1 = p1Display.isNotEmpty;
       final hasP2 = p2Display.isNotEmpty;
       
-      if (_usePlayerNamesAsTeamName && (hasP1 || hasP2)) {
-        if (hasP1 && hasP2) {
-          // Both players: "P1 & P2"
-          final combined = '$p1Display & $p2Display';
-          teamName = combined.length > 35 ? combined.substring(0, 35) : combined;
-        } else if (hasP1) {
-          // Only P1: "Name +1"
-          teamName = '$p1Display +1';
-        } else {
-          // Only P2: "Name +1"
-          teamName = '$p2Display +1';
-        }
+      if (hasP1 && hasP2) {
+        // Both players: "P1 & P2"
+        final combined = '$p1Display & $p2Display';
+        teamName = combined.length > 35 ? combined.substring(0, 35) : combined;
+      } else if (hasP1) {
+        // Only P1: "Name +1"
+        teamName = '$p1Display +1';
+      } else if (hasP2) {
+        // Only P2: "Name +1"
+        teamName = '$p2Display +1';
       } else {
-        // No players or toggle off: use "Team N" format
+        // No players: use "Team N" format
         teamName = 'Team ${i + 1}';
       }
       

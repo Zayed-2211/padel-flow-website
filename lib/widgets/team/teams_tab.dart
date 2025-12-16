@@ -196,13 +196,43 @@ class _TeamCard extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${team.player1} & ${team.player2}',
-                      style: AppTheme.smallText.copyWith(
-                        color: AppTheme.textSecondary,
+
+                    // Show group assignment
+                    if (_findTeamGroup(tournament, team) != null)
+                      Row(
+                        children: [
+                          const Icon(Icons.group_work_outlined, size: 12, color: AppTheme.primaryTeal),
+                          const SizedBox(width: 4),
+                          Text(
+                            _findTeamGroup(tournament, team)!,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.primaryTeal,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    // Show first match schedule
+                    Builder(builder: (context) {
+                      final schedule = _getTeamSchedule(tournament, team);
+                      if (schedule != null) {
+                        return Row(
+                          children: [
+                            const Icon(Icons.schedule, size: 11, color: AppTheme.textSecondary),
+                            const SizedBox(width: 4),
+                            Text(
+                              schedule,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }),
                   ],
                 ),
               ),
@@ -269,6 +299,90 @@ class _TeamCard extends StatelessWidget {
       ),
     );
   }
+  
+  /// Find which group a team belongs to
+  String? _findTeamGroup(TeamTournamentState tournament, Team team) {
+    if (tournament.groups == null || tournament.groups!.isEmpty) return null;
+    
+    for (final group in tournament.groups!) {
+      for (final groupTeam in group.teams) {
+        if (groupTeam.teamName == team.teamName) {
+          return group.groupName;
+        }
+      }
+    }
+    return null;
+  }
+  
+  /// Get player names, filtering out duplicates of team name
+  String _getPlayerNames(Team team) {
+    final players = [team.player1, team.player2]
+        .where((p) => p.isNotEmpty && p != team.teamName)
+        .toList();
+    return players.join(' & ');
+  }
+  
+  /// Get schedule info for a team's first match
+  String? _getTeamSchedule(TeamTournamentState tournament, Team team) {
+    // Find first match for team
+    TeamMatch? firstMatch;
+    
+    // Search in rounds
+    for (final round in tournament.rounds ?? []) {
+      for (final match in round.matches) {
+        if (match.teamHome.teamName == team.teamName || 
+            match.teamAway?.teamName == team.teamName) {
+          firstMatch = match;
+          break;
+        }
+      }
+      if (firstMatch != null) break;
+    }
+    
+    // Search in groups
+    if (firstMatch == null) {
+      for (final group in tournament.groups ?? []) {
+        for (final round in group.rounds) {
+          for (final match in round.matches) {
+            if (match.teamHome.teamName == team.teamName || 
+                match.teamAway?.teamName == team.teamName) {
+              firstMatch = match;
+              break;
+            }
+          }
+          if (firstMatch != null) break;
+        }
+        if (firstMatch != null) break;
+      }
+    }
+    
+    // Search in stages
+    if (firstMatch == null) {
+      for (final stage in tournament.stages ?? []) {
+        for (final match in stage.matches) {
+          if (match.teamHome.teamName == team.teamName || 
+              match.teamAway?.teamName == team.teamName) {
+            firstMatch = match;
+            break;
+          }
+        }
+        if (firstMatch != null) break;
+      }
+    }
+    
+    if (firstMatch == null) return null;
+    if (firstMatch.scheduledDate == null && firstMatch.scheduledTime == null) return null;
+    
+    final parts = <String>[];
+    if (firstMatch.scheduledDate != null) {
+      parts.add('${firstMatch.scheduledDate!.day}/${firstMatch.scheduledDate!.month}');
+    }
+    if (firstMatch.scheduledTime != null) {
+      parts.add(firstMatch.scheduledTime!);
+    }
+    
+    return parts.isEmpty ? null : parts.join(' • ');
+  }
 }
 
 class _DisqualifiedTeamCard extends StatelessWidget {
@@ -316,13 +430,7 @@ class _DisqualifiedTeamCard extends StatelessWidget {
                         decoration: TextDecoration.lineThrough,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${team.player1} & ${team.player2}',
-                      style: AppTheme.smallText.copyWith(
-                        color: AppTheme.textSecondary.withAlpha(150),
-                      ),
-                    ),
+
                   ],
                 ),
               ),

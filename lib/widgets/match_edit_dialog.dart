@@ -34,206 +34,173 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: AppTheme.cardDark,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        constraints: const BoxConstraints(maxWidth: 400),
+    return AlertDialog(
+      backgroundColor: AppTheme.backgroundDark,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Edit Match',
+            style: const TextStyle(color: AppTheme.textPrimary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.match.teamHome.teamName} vs ${widget.match.teamAway?.teamName ?? "Waiting..."}',
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppTheme.textSecondary,
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Title
-            Text(
-              'Edit Match ${widget.match.matchId}',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Teams
-            Text(
-              '${widget.match.teamHome.teamName} vs ${widget.match.teamAway?.teamName ?? "TBD"}',
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Status Dropdown
+            // Status dropdown
             const Text(
               'Status',
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
                 color: AppTheme.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                border: Border.all(color: AppTheme.borderGray),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<MatchStatus>(
-                  value: _selectedStatus,
-                  isExpanded: true,
-                  items:
-                      [
-                        MatchStatus.tbd,
-                        MatchStatus.scheduled,
-                        MatchStatus.playingNow,
-                        MatchStatus.finished,
-                        MatchStatus.cancelled,
-                      ].map((status) {
-                        return DropdownMenuItem(
-                          value: status,
-                          child: Text(
-                            status.displayName,
-                            style: const TextStyle(color: AppTheme.textPrimary),
-                          ),
-                        );
-                      }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedStatus = value;
-                      });
-                    }
-                  },
-                  dropdownColor: AppTheme.surfaceDark,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Date Picker
-            const Text(
-              'Date',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickDate,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppTheme.borderGray),
+            DropdownButtonFormField<MatchStatus>(
+              value: _selectedStatus,
+              dropdownColor: AppTheme.cardDark,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: AppTheme.cardDark,
+                border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: AppTheme.borderGray),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _selectedDate != null
-                          ? DateFormat('d MMM').format(_selectedDate!)
-                          : 'Select Date',
-                      style: TextStyle(
-                        color:
-                            _selectedDate != null
-                                ? AppTheme.textPrimary
-                                : AppTheme.textSecondary,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.calendar_today,
-                      color: AppTheme.primaryTeal,
-                      size: 20,
-                    ),
-                  ],
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
               ),
+              items: [
+                MatchStatus.tbd,
+                MatchStatus.scheduled,
+                MatchStatus.playingNow,
+                MatchStatus.finished,
+                MatchStatus.cancelled,
+              ].map((status) {
+                return DropdownMenuItem(
+                  value: status,
+                  child: Text(
+                    status.displayName,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                  ),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _selectedStatus = value);
+                }
+              },
             ),
-            const SizedBox(height: 20),
 
-            // Time Picker
+            const SizedBox(height: 16),
+
+            // Date & Time in a row
             const Text(
-              'Time',
+              'Schedule',
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
                 color: AppTheme.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickTime,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppTheme.borderGray),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _selectedTime != null
-                          ? _formatTimeOfDay(_selectedTime!)
-                          : 'Select Time',
-                      style: TextStyle(
-                        color:
-                            _selectedTime != null
-                                ? AppTheme.textPrimary
-                                : AppTheme.textSecondary,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.access_time,
-                      color: AppTheme.primaryTeal,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Action Buttons
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(color: AppTheme.textSecondary),
+                // Date picker
+                Expanded(
+                  flex: 3,
+                  child: InkWell(
+                    onTap: _pickDate,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardDark,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.borderGray),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today,
+                            color: AppTheme.primaryTeal,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _selectedDate != null
+                                  ? DateFormat('EEE, d MMM yyyy').format(_selectedDate!)
+                                  : 'Date',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: _selectedDate != null
+                                    ? AppTheme.textPrimary
+                                    : AppTheme.textSecondary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                ElevatedButton(
-                  onPressed: _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryTeal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: const Text(
-                    'Save',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                // Time picker
+                Expanded(
+                  flex: 2,
+                  child: InkWell(
+                    onTap: _pickTime,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardDark,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.borderGray),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.access_time,
+                            color: AppTheme.primaryTeal,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _selectedTime != null
+                                ? _formatTimeOfDay(_selectedTime!)
+                                : 'Time',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: _selectedTime != null
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -242,8 +209,26 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppTheme.textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: _save,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryTeal,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
+
 
   /// Pick date
   Future<void> _pickDate() async {

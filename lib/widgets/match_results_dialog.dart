@@ -118,7 +118,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                       ),
                       Expanded(
                         child: Text(
-                          widget.match.teamAway?.teamName ?? 'TBD',
+                          widget.match.teamAway?.teamName ?? 'Waiting...',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
