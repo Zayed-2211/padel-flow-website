@@ -11,12 +11,15 @@ import 'live_mixer_screen.dart';
 import '../widgets/empty_state.dart';
 import 'mixer_tournament_screen.dart';
 import '../services/team_tournament_storage.dart';
+import '../services/mixer_firebase_service.dart';
+import '../services/team_tournament_firebase_service.dart';
 import '../models/team_tournament_models.dart';
 import 'team_tournament_screen.dart';
 import 'live_team_tournament_screen.dart';
 import '../models/unified_tournament.dart';
 import '../widgets/history/tournament_history_card.dart';
 import '../widgets/history/delete_filter_dialog.dart';
+import '../config/online_tournament_config.dart';
 
 class TournamentHistoryScreen extends StatefulWidget {
   const TournamentHistoryScreen({super.key});
@@ -34,7 +37,7 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
   bool isLoading = true;
   String searchQuery = '';
   String filterStatus = 'all'; // all, active, finished, mixer, team
-  
+
   // Track active tournament IDs for proper badge display
   int? _activeMixerTournamentId;
   int? _activeTeamTournamentId;
@@ -91,7 +94,7 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
         final activeTournament = TournamentState.fromJson(
           jsonDecode(activeStateStr),
         );
-        
+
         // Store active ID for badge display
         _activeMixerTournamentId = activeTournament.id;
 
@@ -171,7 +174,7 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
       if (activeTeam != null) {
         // Store active ID for badge display
         _activeTeamTournamentId = activeTeam.tournamentId;
-        
+
         // Save active team tournament to history (to ensure it appears in list)
         await teamStorage.saveToHistory(activeTeam);
         if (kDebugMode) {
@@ -340,7 +343,7 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
         return Icons.person;
     }
   }
-  
+
   /// Check if a tournament is the currently active one
   bool _isActiveTournament(UnifiedTournament unified) {
     if (unified.type == 'mixer') {
@@ -350,7 +353,89 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
     }
   }
 
+  /// Check if an online tournament has expired by querying Firebase
+  Future<bool> _checkTournamentExpired(UnifiedTournament unified) async {
+    try {
+      if (unified.type == 'mixer') {
+        final service = MixerFirebaseService();
+        final data = await service.getTournament(unified.gameCode!);
+        if (data != null) {
+          return service.isTournamentExpired(data);
+        }
+      } else {
+        final service = TeamMixerFirebaseService();
+        final data = await service.getTournament(unified.gameCode!);
+        if (data != null) {
+          return service.isTournamentExpired(data);
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) print('Error checking tournament expiry: $e');
+    }
+    return false; // Default to not expired if check fails
+  }
+
+  /// Show dialog when trying to continue an expired tournament
+  void _showExpiredDialog() {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.getCard(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.timer_off, color: AppTheme.errorRed),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text('Tournament Expired', style: AppTheme.titleText),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This online tournament has exceeded its ${OnlineTournamentConfig.validityHours}-hour validity period.',
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Online tournaments cannot be continued or edited after expiration. You can still view your local history data.',
+                  style: TextStyle(
+                    color: AppTheme.getTextSecondary(context),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: AppTheme.primaryButton(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+    );
+  }
+
   Future<void> _continueTournament(UnifiedTournament unifiedTournament) async {
+    // Check if online tournament has expired
+    if (unifiedTournament.gameCode != null) {
+      // This is an online tournament - check expiry from Firebase
+      final isExpired = await _checkTournamentExpired(unifiedTournament);
+      if (isExpired) {
+        if (mounted) {
+          _showExpiredDialog();
+        }
+        return;
+      }
+    }
+
     if (unifiedTournament.type == 'mixer') {
       // Handle mixer tournament
       final tournament = unifiedTournament.tournament as TournamentState;
@@ -403,7 +488,9 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
         if (mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const MixerTournamentScreen()),
+            MaterialPageRoute(
+              builder: (context) => const MixerTournamentScreen(),
+            ),
           );
         }
       }
@@ -538,7 +625,9 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
                                     )
                                     : null,
                           ),
-                          style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                          style: TextStyle(
+                            color: AppTheme.getTextPrimary(context),
+                          ),
                           onChanged: (value) {
                             setState(() {
                               searchQuery = value;
@@ -587,7 +676,10 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
                                   SizedBox(height: AppTheme.spacingSmall),
                                   Text(
                                     'Start a new tournament to get started!',
-                                    style: TextStyle(color: AppTheme.getTextSecondary(context), fontSize: 12),
+                                    style: TextStyle(
+                                      color: AppTheme.getTextSecondary(context),
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -614,15 +706,18 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
                               itemCount: filteredTournaments.length,
                               itemBuilder: (context, index) {
                                 final unified = filteredTournaments[index];
-                                final isFavorite = unified.id != null &&
+                                final isFavorite =
+                                    unified.id != null &&
                                     favoriteTournamentIds.contains(unified.id);
                                 return TournamentHistoryCard(
                                   unified: unified,
                                   isActive: _isActiveTournament(unified),
                                   isFavorite: isFavorite,
-                                  onToggleFavorite: unified.id != null
-                                      ? () => _toggleFavorite(unified.id as int)
-                                      : null,
+                                  onToggleFavorite:
+                                      unified.id != null
+                                          ? () =>
+                                              _toggleFavorite(unified.id as int)
+                                          : null,
                                   onLongPress: () {}, // No long press action
                                   onTap: () => _continueTournament(unified),
                                 );
@@ -656,8 +751,6 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
       ),
     );
   }
-
-
 
   Future<void> _showTournamentOptions(UnifiedTournament unified) async {
     final result = await showModalBottomSheet<String>(
@@ -837,5 +930,3 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
     await _loadAllTournaments();
   }
 }
-
-

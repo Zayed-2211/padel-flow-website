@@ -1,0 +1,2 @@
+S:/Flutter/padel_manager_v2/android/app/.cxx/RelWithDebInfo/4y5y3g58/arm64-v8a/CMakeFiles/edit_cache.dir
+S:/Flutter/padel_manager_v2/android/app/.cxx/RelWithDebInfo/4y5y3g58/arm64-v8a/CMakeFiles/rebuild_cache.dir

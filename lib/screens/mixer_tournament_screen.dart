@@ -9,9 +9,9 @@ import '../models/mixer_tournament_models.dart';
 import '../app_theme.dart';
 import 'mixer_player_stats_screen.dart';
 import '../services/firebase_service.dart';
-import '../services/mixer_firebase_service.dart';
+import '../services/debounced_mixer_firebase_service.dart';
 import '../services/mixer_sorting_engine.dart';
-import '../services/mixer_match_generator.dart';
+import '../services/dynamic_mixer_generator.dart';
 import '../widgets/mixer/match_filter_dialog.dart';
 import '../widgets/mixer/add_set_dialog.dart';
 import '../widgets/mixer/match_card.dart';
@@ -36,6 +36,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
   int?
   _previousCurrentSetIndex; // Track previous current set for remote change detection
 
+  // Debounced Firebase service for cost optimization
+  late final DebouncedMixerFirebaseService _debouncedFirebaseService;
+
   // Filter state
   List<String> _filterTeam1 = [];
   List<String> _filterTeam2 = [];
@@ -51,6 +54,29 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
   @override
   void initState() {
     super.initState();
+    _debouncedFirebaseService = DebouncedMixerFirebaseService(
+      onSyncStatusChanged: (hasUnsyncedChanges) {
+        if (mounted) {
+          setState(() {
+            isSyncing = hasUnsyncedChanges;
+          });
+        }
+      },
+      onWriteFailure: (message) {
+        if (mounted) {
+          setState(() {
+            _syncError = message;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+      },
+    );
     _loadState();
   }
 
@@ -58,8 +84,8 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
   void dispose() {
     // Cancel Firebase listener
     _firebaseListener?.cancel();
-    // Save state on dispose (when leaving screen)
-    _saveState();
+    // Flush pending writes and dispose debounced service
+    _debouncedFirebaseService.disposeAndFlush();
     _scrollController.dispose();
     super.dispose();
   }
@@ -125,7 +151,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     _firebaseListener?.cancel();
 
     // Listen to tournament changes
-    _firebaseListener = MixerFirebaseService()
+    _firebaseListener = _debouncedFirebaseService
         .listenToTournament(state!.gameCode!)
         .listen(
           (snapshot) {
@@ -150,8 +176,11 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             // Update state if different
             setState(() {
               state = newState;
-              // Re-sort after receiving updates
-              _resortSchedule();
+              // DON'T re-sort on Firebase reads - sorting should only happen when
+              // an editor makes changes locally. This prevents double-trigger:
+              // 1. Editor sorts and writes to Firebase
+              // 2. Other devices read and would re-sort (wrong!)
+              // The editor's sorted state is already in Firebase, so just use it.
 
               // Update previous index
               _previousCurrentSetIndex = newState.currentSetIndex;
@@ -197,7 +226,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     }
   }
 
-  Future<void> _saveState() async {
+  Future<void> _saveState({bool immediate = false}) async {
     if (state != null) {
       final prefs = await SharedPreferences.getInstance();
 
@@ -209,29 +238,26 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
 
       // Sync to Firebase if this is an online tournament
       if (state!.gameCode != null && FirebaseService().isInitialized) {
-        if (mounted) {
-          setState(() {
-            isSyncing = true;
-            _syncError = null;
-          });
-        }
         try {
-          await MixerFirebaseService().updateTournament(
-            gameCode: state!.gameCode!,
-            tournamentData: state!,
-          );
-          print('✅ Synced to Firebase: ${state!.gameCode}');
-          if (mounted) {
-            setState(() {
-              isSyncing = false;
-              _syncError = null;
-            });
+          if (immediate) {
+            // Immediate write for critical updates (match results, tournament completion)
+            await _debouncedFirebaseService.immediateUpdate(
+              gameCode: state!.gameCode!,
+              tournamentData: state!,
+            );
+            print('✅ Immediate sync to Firebase: ${state!.gameCode}');
+          } else {
+            // Debounced write for non-critical updates (status changes, settings)
+            _debouncedFirebaseService.debouncedUpdate(
+              gameCode: state!.gameCode!,
+              tournamentData: state!,
+            );
+            print('🔄 Debounced sync scheduled: ${state!.gameCode}');
           }
         } catch (e) {
           print('⚠️ Firebase sync failed: $e');
           if (mounted) {
             setState(() {
-              isSyncing = false;
               _syncError = e.toString();
             });
           }
@@ -262,37 +288,19 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     });
 
     try {
-      // First, push local changes to Firebase
-      await MixerFirebaseService().updateTournament(
+      // Push local changes to Firebase (single write operation)
+      await _debouncedFirebaseService.immediateUpdate(
         gameCode: state!.gameCode!,
         tournamentData: state!,
       );
 
-      // Then, pull latest from Firebase to ensure we're in sync
-      final doc =
-          await FirebaseFirestore.instance
-              .collection('tournaments')
-              .doc(state!.gameCode!)
-              .get();
+      // Save to local storage
+      await _saveStateLocally();
 
-      if (doc.exists && mounted) {
-        final data = doc.data();
-        if (data != null) {
-          final tournamentData =
-              data['tournamentData'] as Map<String, dynamic>?;
-          if (tournamentData != null) {
-            final newState = TournamentState.fromJson(tournamentData);
-            newState.gameCode = state!.gameCode;
-
-            setState(() {
-              state = newState;
-              _resortSchedule();
-            });
-
-            await _saveStateLocally();
-          }
-        }
-      }
+      // Note: We don't pull from Firebase here because:
+      // 1. We just pushed our state, so Firebase has our latest data
+      // 2. The Firebase listener will automatically sync any remote changes
+      // 3. This avoids an unnecessary read operation (saves costs)
 
       if (mounted) {
         setState(() {
@@ -398,16 +406,26 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     // Get all players
     final allPlayers = state!.players.map((p) => p.name).toList();
 
-    // Run new sorting algorithm
+    // Initialize sit-out queue if empty (for 5-player tournaments)
+    if (state!.sitOutQueue.isEmpty && allPlayers.length == 5) {
+      state!.sitOutQueue = List<String>.from(allPlayers);
+    }
+
+    // Run new sorting algorithm with persisted sit-out queue
     try {
-      final sortedSchedule = MixerSortingEngine.sortSchedule(
+      final sortingResult = MixerSortingEngine.sortSchedule(
         allSets: state!.schedule,
         allPlayers: allPlayers,
         forcedCurrentSet: forcedCurrent,
+        persistedSitOutQueue:
+            state!.sitOutQueue.isNotEmpty ? state!.sitOutQueue : null,
       );
 
       // Update schedule with sorted version
-      state!.schedule = sortedSchedule;
+      state!.schedule = sortingResult.sortedSchedule;
+
+      // CRITICAL FIX: Sync the updated sit-out queue from sorting engine
+      state!.sitOutQueue = sortingResult.updatedSitOutQueue;
 
       // Ensure current set is still properly set
       _ensureCurrentSet();
@@ -422,7 +440,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     if (state == null) return;
 
     final match = state!.schedule[index];
-    
+
     // Only allow for upcoming sets
     if (match.status != 'upcoming') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -442,16 +460,16 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
           m.queuePriority = 0;
         }
       }
-      
+
       // Set THIS match's priority to 1000 (high priority)
       match.queuePriority = 1000;
-      
+
       // Re-sort schedule
       _resortSchedule();
-      
+
       // Save state
       _saveState();
-      
+
       // Show confirmation
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -468,13 +486,13 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     if (state == null) return;
 
     final player = state!.players.firstWhere((p) => p.name == playerName);
-    
+
     // Check if player is in current set
     final currentSet = state!.schedule.firstWhere(
       (s) => s.status == 'current',
       orElse: () => state!.schedule.first,
     );
-    
+
     final playersInCurrentSet = [...currentSet.team1, ...currentSet.team2];
     if (playersInCurrentSet.contains(playerName)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -489,7 +507,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     setState(() {
       // Mark player as on hold
       player.isOnHold = true;
-      
+
       // Find all future sets where this player is scheduled
       for (var match in state!.schedule) {
         if (match.status == 'upcoming') {
@@ -500,9 +518,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
           }
         }
       }
-      
+
       _saveState();
-      
+
       print('⏸️ Player $playerName put on hold');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -519,11 +537,14 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     if (state == null) return;
 
     final player = state!.players.firstWhere((p) => p.name == playerName);
-    
+
     setState(() {
       // Calculate minimum counts among ACTIVE players only
-      final activePlayers = state!.players.where((p) => !p.isOnHold && p.name != playerName).toList();
-      
+      final activePlayers =
+          state!.players
+              .where((p) => !p.isOnHold && p.name != playerName)
+              .toList();
+
       if (activePlayers.isEmpty) {
         // Player is alone, reset hidden counts
         player.hiddenGamesPlayed = 0;
@@ -531,30 +552,35 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
       } else {
         // Get serving counts for active players
         final servingCounts = _calculateServingCounts();
-        
+
         // Find minimum games played
         int minGames = activePlayers
-            .map((p) => state!.schedule
-                .where((s) => s.status == 'done' || s.status == 'current')
-                .where((s) => [...s.team1, ...s.team2].contains(p.name))
-                .length)
+            .map(
+              (p) =>
+                  state!.schedule
+                      .where((s) => s.status == 'done' || s.status == 'current')
+                      .where((s) => [...s.team1, ...s.team2].contains(p.name))
+                      .length,
+            )
             .reduce((a, b) => a < b ? a : b);
-        
+
         // Find minimum serves
         int minServes = activePlayers
             .map((p) => servingCounts[p.name] ?? 0)
             .reduce((a, b) => a < b ? a : b);
-        
+
         // Set hidden counts to minimum (THIS IS THE KEY!)
         player.hiddenGamesPlayed = minGames;
         player.hiddenTimesServed = minServes;
-        
-        print('✅ Player $playerName unhold. Hidden counts: $minGames games, $minServes serves');
+
+        print(
+          '✅ Player $playerName unhold. Hidden counts: $minGames games, $minServes serves',
+        );
       }
-      
+
       // Unhold player
       player.isOnHold = false;
-      
+
       // Clear on-hold flags from sets
       for (var match in state!.schedule) {
         if (match.onHoldPlayerName == playerName) {
@@ -562,9 +588,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
           match.onHoldPlayerName = null;
         }
       }
-      
+
       _saveState();
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('$playerName is back! Counts balanced ✅'),
@@ -766,7 +792,8 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     state!.currentSetIndex = nextIndex;
     if (nextIndex != -1) {
       state!.schedule[nextIndex].status = 'current';
-      state!.schedule[nextIndex].queuePriority = 0;  // Reset priority when becoming current
+      state!.schedule[nextIndex].queuePriority =
+          0; // Reset priority when becoming current
       // Calculate serving order for the new current match
       state!.schedule[nextIndex].servingOrder = _calculateServingOrder(
         state!.schedule[nextIndex],
@@ -813,7 +840,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                       children: [
                         Text(
                           'How many games were played in this set?',
-                          style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                          style: TextStyle(
+                            color: AppTheme.getTextPrimary(context),
+                          ),
                         ),
                         const SizedBox(height: AppTheme.spacingMedium),
                         Container(
@@ -835,7 +864,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                             isExpanded: true,
                             underline: const SizedBox(),
                             dropdownColor: AppTheme.getCard(context),
-                            style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                            style: TextStyle(
+                              color: AppTheme.getTextPrimary(context),
+                            ),
                             items:
                                 availableGameCounts
                                     .map(
@@ -884,6 +915,8 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
         // Recalculate serving history order from all matches
         _recalculateServingHistoryOrder();
 
+        // REMOVED: Duplicate queue update logic - queue is now managed by sorting engine
+
         // Note: Serving counts are now calculated dynamically, no need to update
 
         // Move done match forward
@@ -901,16 +934,13 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
         // Re-sort schedule after completing a set
         _resortSchedule();
 
-        // If this was the current set, scroll to top and show new current
+        // If this was the current set, scroll to top
         if (wasCurrentSet) {
-          final newCurrent = state!.schedule.firstWhere(
-            (m) => m.status == 'current',
-            orElse: () => match,
-          );
-
-          if (newCurrent != match) {
-            _scrollToTopWithMessage(
-              'Set completed! Now playing: ${newCurrent.team1.join(" & ")} vs ${newCurrent.team2.join(" & ")}',
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              0,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
             );
           }
         }
@@ -950,7 +980,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
               }
             }
             match.status = 'current';
-            match.queuePriority = 0;  // Reset priority when becoming current
+            match.queuePriority = 0; // Reset priority when becoming current
             state!.currentSetIndex = index;
 
             // Calculate serving order for this match
@@ -985,7 +1015,12 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             break;
 
           case 'change-winner':
-            match.winner = match.winner == 1 ? 2 : 1;
+            // Toggle winner (handle null case for skipped matches)
+            match.winner = (match.winner ?? 0) == 1 ? 2 : 1;
+            // If was skipped, change to done since we now have a winner
+            if (match.status == 'skipped') {
+              match.status = 'done';
+            }
             match.isEditing = false;
             _updatePlayerWins();
             break;
@@ -996,9 +1031,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             break;
 
           case 'prioritize':
-        _moveSetToNextUp(index);
-        break;
-      case 'mark-skipped':
+            _moveSetToNextUp(index);
+            break;
+          case 'mark-skipped':
             match.status = 'skipped';
             match.winner = null;
             match.isEditing = false;
@@ -1010,7 +1045,8 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
     }
 
     // Save state (includes history backup) after every action to prevent data loss
-    await _saveState();
+    // Use immediate sync for match results (critical data)
+    await _saveState(immediate: true);
   }
 
   void _showRankings() {
@@ -1064,7 +1100,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                style: AppTheme.secondaryButtonThemed(context,),
+                style: AppTheme.secondaryButtonThemed(context),
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: AppTheme.spacingSmall),
@@ -1088,51 +1124,17 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
 
         final newMatches = <PadelMatch>[];
 
-        // For 6-player and 7-player tournaments: use next group rotation
-        if (state!.players.length == 6 || state!.players.length == 7) {
-          // Move to next group
-          state!.currentRotationGroup = (state!.currentRotationGroup + 1) % 3;
+        // Always use dynamic generation for extension
+        int blockSize = 15; // Default for 5 & 6 players
+        if (state!.players.length == 7) blockSize = 14;
+        if (state!.players.length == 4) blockSize = 3; // 3 unique matches
 
-          // Generate new sets from the next group
-          final playerNames = state!.players.map((p) => p.name).toList();
-          final nextGroupSets =
-              state!.players.length == 6
-                  ? MixerMatchGenerator.get6PlayerGroupMatchups(
-                    playerNames,
-                    state!.currentRotationGroup,
-                  )
-                  : MixerMatchGenerator.get7PlayerGroupMatchups(
-                    playerNames,
-                    state!.currentRotationGroup,
-                  );
-
-          for (var i = 0; i < nextGroupSets.length; i++) {
-            final matchup = nextGroupSets[i];
-            newMatches.add(
-              PadelMatch(
-                team1: List<String>.from(matchup['team1'] as List),
-                team2: List<String>.from(matchup['team2'] as List),
-                sittingOut: matchup['sitting'] as String,
-                status: (i == 0 && !hasCurrentSet) ? 'current' : 'upcoming',
-                originalIndex: currentMaxIndex + 1 + i,
-              ),
-            );
-          }
-        } else {
-          // For other formats: duplicate existing sets
-          for (var i = 0; i < originalSetCount; i++) {
-            final originalMatch = state!.schedule[i];
-            newMatches.add(
-              PadelMatch(
-                team1: List<String>.from(originalMatch.team1),
-                team2: List<String>.from(originalMatch.team2),
-                sittingOut: originalMatch.sittingOut,
-                status: (i == 0 && !hasCurrentSet) ? 'current' : 'upcoming',
-                originalIndex: currentMaxIndex + 1 + i,
-              ),
-            );
-          }
-        }
+        final nextBlock = DynamicMixerGenerator.generateNextBlock(
+          state!.schedule,
+          state!.players.map((p) => p.name).toList(),
+          blockSize,
+        );
+        newMatches.addAll(nextBlock);
 
         state!.schedule.addAll(newMatches);
 
@@ -1152,7 +1154,8 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
       });
 
       // Save state (includes history backup)
-      await _saveState();
+      // Use immediate sync for undo operations (critical data)
+      await _saveState(immediate: true);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1194,7 +1197,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                style: AppTheme.secondaryButtonThemed(context,),
+                style: AppTheme.secondaryButtonThemed(context),
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: AppTheme.spacingSmall),
@@ -1296,7 +1299,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
 
         // 🔥 FIX: Calculate serving order for the new set immediately
         newMatch.servingOrder = _calculateServingOrder(newMatch);
-        print('✅ Calculated serving order for new set: ${newMatch.servingOrder}');
+        print(
+          '✅ Calculated serving order for new set: ${newMatch.servingOrder}',
+        );
 
         // If making current, set all other matches to upcoming
         if (result['makeCurrent']) {
@@ -1345,7 +1350,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             _filterTeam1.isNotEmpty ||
             _filterTeam2.isNotEmpty ||
             _filterSittingOut.isNotEmpty;
-        
+
         // If user chose to skip non-matching sets
         final skipOthers = result['skipOthers'] as bool? ?? false;
         if (skipOthers && _isFilterActive) {
@@ -1358,17 +1363,19 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
               skippedCount++;
             }
           }
-          
+
           // Show feedback
           if (skippedCount > 0) {
             _updatePlayerWins();
             _updateCurrentSet();
             _resortSchedule();
             _saveState();
-            
+
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('$skippedCount sets skipped. Continue with filtered players only.'),
+                content: Text(
+                  '$skippedCount sets skipped. Continue with filtered players only.',
+                ),
                 backgroundColor: AppTheme.warningAmber,
                 duration: const Duration(seconds: 3),
               ),
@@ -1499,18 +1506,26 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                 height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryTeal),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppTheme.primaryTeal,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
             ],
             if (_isFilterActive)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryTeal,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.5), width: 1),
+                  border: Border.all(
+                    color: AppTheme.primaryTeal.withOpacity(0.5),
+                    width: 1,
+                  ),
                 ),
                 child: Text(
                   'FILTERED',
@@ -1591,7 +1606,10 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
             children: [
               // Info Bar - Enhanced with gradient background
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 margin: const EdgeInsets.all(AppTheme.spacingMedium),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -1747,19 +1765,26 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                             final originalIndex =
                                 sortedMatches[displayIndex].key;
                             final match = state!.schedule[originalIndex];
-                            
+
                             // Calculate isNextUp: first upcoming match in display order
                             bool isNextUp = false;
                             if (match.status == 'upcoming') {
                               // Check if any match before this one in display order is 'upcoming'
-                              isNextUp = !sortedMatches.sublist(0, displayIndex).any(
-                                (entry) => state!.schedule[entry.key].status == 'upcoming'
-                              );
+                              isNextUp =
+                                  !sortedMatches
+                                      .sublist(0, displayIndex)
+                                      .any(
+                                        (entry) =>
+                                            state!.schedule[entry.key].status ==
+                                            'upcoming',
+                                      );
                             }
-                            
+
                             // Check if manually prioritized (has priority and is upcoming)
-                            final isPrioritized = match.queuePriority > 0 && match.status == 'upcoming';
-                            
+                            final isPrioritized =
+                                match.queuePriority > 0 &&
+                                match.status == 'upcoming';
+
                             return MixerMatchCard(
                               match: match,
                               index: originalIndex,
@@ -1768,10 +1793,13 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                               isPrioritized: isPrioritized,
                               onGameCountChanged: (games) {
                                 setState(() {
-                                  state!.schedule[originalIndex].gamesCount = games;
+                                  state!.schedule[originalIndex].gamesCount =
+                                      games;
                                 });
                               },
-                              availableGameCounts: getAvailableGameCounts(state!.gameFormat),
+                              availableGameCounts: getAvailableGameCounts(
+                                state!.gameFormat,
+                              ),
                               canEdit: _canEdit,
                             );
                           },
@@ -1782,7 +1810,10 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingSmall, vertical: AppTheme.spacingSmall),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.spacingSmall,
+                  vertical: AppTheme.spacingSmall,
+                ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return Row(
@@ -1790,7 +1821,10 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                         // Rankings - Outlined secondary action
                         Expanded(
                           child: OutlinedButton.icon(
-                            icon: const Icon(Icons.emoji_events_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.emoji_events_outlined,
+                              size: 18,
+                            ),
                             label: const Text(
                               'RANKINGS',
                               style: TextStyle(
@@ -1802,7 +1836,10 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                             onPressed: _showRankings,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppTheme.primaryTeal,
-                              side: const BorderSide(color: AppTheme.primaryTeal, width: 2),
+                              side: const BorderSide(
+                                color: AppTheme.primaryTeal,
+                                width: 2,
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -1810,89 +1847,109 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                             ),
                           ),
                         ),
-                          // Only show Extend/End buttons for Admin/Editor
-                          if (_canEdit) ...[
-                            const SizedBox(width: AppTheme.spacingSmall),
-                            // Extend - Gradient primary action with outline
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: AppTheme.winGradient(AppTheme.primaryTeal),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.5), width: 1),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppTheme.primaryTeal.withOpacity(0.25),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
+                        // Only show Extend/End buttons for Admin/Editor
+                        if (_canEdit) ...[
+                          const SizedBox(width: AppTheme.spacingSmall),
+                          // Extend - Gradient primary action with outline
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: AppTheme.winGradient(
+                                  AppTheme.primaryTeal,
                                 ),
-                                child: ElevatedButton.icon(
-                                  icon: const Icon(Icons.add_circle_outline, size: 18),
-                                  label: const Text(
-                                    'EXTEND',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
-                                      shadows: [
-                                        Shadow(
-                                          color: Colors.black26,
-                                          blurRadius: 2,
-                                          offset: Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  onPressed: _confirmExtendTournament,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                                  width: 1,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.primaryTeal.withOpacity(
+                                      0.25,
+                                    ),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: AppTheme.spacingSmall),
-                            // End - Outlined destructive action
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                              child: ElevatedButton.icon(
+                                icon: const Icon(
+                                  Icons.add_circle_outline,
+                                  size: 18,
+                                ),
                                 label: const Text(
-                                  'END',
+                                  'EXTEND',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.5,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black26,
+                                        blurRadius: 2,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                onPressed: _confirmEndTournament,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppTheme.errorRed,
-                                  side: const BorderSide(color: AppTheme.errorRed, width: 2),
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                onPressed: _confirmExtendTournament,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
                               ),
                             ),
-                          ],
+                          ),
+                          const SizedBox(width: AppTheme.spacingSmall),
+                          // End - Outlined destructive action
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              icon: const Icon(
+                                Icons.stop_circle_outlined,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'END',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              onPressed: _confirmEndTournament,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppTheme.errorRed,
+                                side: const BorderSide(
+                                  color: AppTheme.errorRed,
+                                  width: 2,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
-                      );
+                      ],
+                    );
                   },
                 ),
               ),
             ],
           ),
           // Floating Action Buttons positioned above bottom bar on the right
-          // Only show for Admin/Editor roles
-          if (_canEdit)
+          // Only show for Admin/Editor roles AND when no match is being edited
+          if (_canEdit && !(state?.schedule.any((m) => m.isEditing) ?? false))
             Positioned(
               right: 16,
               bottom: 96, // Above the bottom button bar with more spacing
@@ -1903,7 +1960,10 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withOpacity(0.3), width: 2),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.3),
+                        width: 2,
+                      ),
                     ),
                     child: FloatingActionButton(
                       heroTag: 'addSet',
@@ -1916,7 +1976,11 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                         Icons.add_rounded,
                         size: 28,
                         shadows: [
-                          Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
+                          Shadow(
+                            color: Colors.black54,
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
                         ],
                       ),
                     ),
@@ -1927,29 +1991,33 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _isFilterActive 
-                            ? AppTheme.primaryTeal.withOpacity(0.5)
-                            : Colors.white.withOpacity(0.3), 
+                        color:
+                            _isFilterActive
+                                ? AppTheme.primaryTeal.withOpacity(0.5)
+                                : Colors.white.withOpacity(0.3),
                         width: 2,
                       ),
                     ),
                     child: FloatingActionButton(
                       heroTag: 'filter',
-                      onPressed: _isFilterActive ? _clearFilter : _showFilterDialog,
+                      onPressed:
+                          _isFilterActive ? _clearFilter : _showFilterDialog,
                       backgroundColor:
-                          _isFilterActive
-                              ? Colors.white
-                              : AppTheme.primaryTeal,
+                          _isFilterActive ? Colors.white : AppTheme.primaryTeal,
                       foregroundColor:
-                          _isFilterActive
-                              ? AppTheme.primaryTeal
-                              : Colors.white,
+                          _isFilterActive ? AppTheme.primaryTeal : Colors.white,
                       elevation: 6,
                       tooltip: _isFilterActive ? 'Clear filter' : 'Filter sets',
                       child: Icon(
-                        _isFilterActive ? Icons.filter_alt_off_rounded : Icons.filter_alt_rounded,
+                        _isFilterActive
+                            ? Icons.filter_alt_off_rounded
+                            : Icons.filter_alt_rounded,
                         shadows: const [
-                          Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
+                          Shadow(
+                            color: Colors.black54,
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
                         ],
                       ),
                     ),

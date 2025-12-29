@@ -292,11 +292,12 @@ class AppTheme {
   }
 
   // Input Decoration - Theme-aware version
-  static InputDecoration inputDecorationThemed(BuildContext context, {String? label, String? hint}) {
+  static InputDecoration inputDecorationThemed(BuildContext context, {String? label, String? hint, String? errorText}) {
     final isDarkMode = isDark(context);
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      errorText: errorText,
       filled: true,
       fillColor: isDarkMode ? surfaceDark : cardLight,
       border: OutlineInputBorder(
@@ -327,10 +328,11 @@ class AppTheme {
   }
 
   // Input Decoration - Legacy (for backward compatibility)
-  static InputDecoration inputDecoration({String? label, String? hint}) {
+  static InputDecoration inputDecoration({String? label, String? hint, String? errorText}) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      errorText: errorText,
       filled: true,
       fillColor: surfaceDark,
       border: OutlineInputBorder(

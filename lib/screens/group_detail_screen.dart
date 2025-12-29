@@ -19,6 +19,8 @@ class GroupDetailScreen extends StatefulWidget {
   final bool canEditSchedule;
   /// Can edit results - true for editors when tournament started
   final bool canEditResults;
+  /// Is tournament in draft mode
+  final bool isDraft;
 
   const GroupDetailScreen({
     Key? key,
@@ -29,6 +31,7 @@ class GroupDetailScreen extends StatefulWidget {
     required this.onGroupUpdated,
     this.canEditSchedule = false,
     this.canEditResults = false,
+    this.isDraft = false,
   }) : super(key: key);
 
   /// Effective schedule edit permission (viewers get false)
@@ -444,6 +447,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       context: context,
       builder: (context) => MatchEditDialog(
         match: match,
+        isDraft: widget.isDraft,
         onSave: (updatedMatch) {
           _updateMatchInGroup(updatedMatch);
         },

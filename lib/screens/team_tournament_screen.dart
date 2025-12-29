@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/team_tournament_models.dart';
 import '../app_theme.dart';
 import '../services/team_tournament_storage.dart';
@@ -12,6 +13,7 @@ import '../services/status_calculation_service.dart';
 
 import '../widgets/match_card_widget.dart';
 import '../widgets/tournament_completion_dialog.dart';
+import '../services/report_service.dart';
 import '../widgets/round_card_widget.dart';
 import '../widgets/stage_card_widget.dart';
 import '../widgets/group_card_widget.dart';
@@ -203,12 +205,52 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               tooltip: 'Final Standings',
             ),
           if (!widget.isOffline)
-            IconButton(
-              icon: const Icon(Icons.share, color: AppTheme.primaryTeal),
-              onPressed: _shareTournament,
-              tooltip: 'Share',
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, color: AppTheme.textLight),
+              onSelected: (value) {
+                if (value == 'share') {
+                  _shareTournament();
+                } else if (value == 'report') {
+                  final userId = FirebaseAuth.instance.currentUser?.uid;
+                  // Use tournament code if available, otherwise ID
+                  final targetId =
+                      _tournament.tournamentCode ??
+                      _tournament.tournamentId.toString();
+                  ReportService.showReportDialog(
+                    context,
+                    targetId: targetId,
+                    type: 'tournament_team',
+                    reportedByUserId: userId,
+                  );
+                }
+              },
+              itemBuilder:
+                  (context) => [
+                    const PopupMenuItem(
+                      value: 'share',
+                      child: Row(
+                        children: [
+                          Icon(Icons.share, size: 20),
+                          SizedBox(width: 8),
+                          Text('Share Code'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'report',
+                      child: Row(
+                        children: [
+                          Icon(Icons.flag, size: 20, color: AppTheme.errorRed),
+                          SizedBox(width: 8),
+                          Text(
+                            'Report Tournament',
+                            style: TextStyle(color: AppTheme.errorRed),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
             ),
-          // Note: Settings and Swap/DQ are now in tabs, no longer in app bar
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -234,7 +276,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               (_canEdit) &&
               TournamentCompletionService.areAllMatchesCompleted(_tournament))
             FinalizeTournamentButton(onPressed: _showFinalizeDialog),
-            
+
           // Show start button at bottom if in DRAFT mode
           if (_isDraft && _canEdit)
             DraftModeBottomBar(
@@ -263,11 +305,12 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   void _showCompletedStandings() {
     showDialog(
       context: context,
-      builder: (context) => TournamentResultsDialog(
-        tournament: _tournament,
-        canUndo: widget.userRole == 'Admin',
-        onUndo: widget.userRole == 'Admin' ? _undoFinalization : null,
-      ),
+      builder:
+          (context) => TournamentResultsDialog(
+            tournament: _tournament,
+            canUndo: widget.userRole == 'Admin',
+            onUndo: widget.userRole == 'Admin' ? _undoFinalization : null,
+          ),
     );
   }
 
@@ -364,59 +407,71 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   }
 
   // ==================== DRAFT MODE - START TOURNAMENT ====================
-  
+
   /// Show confirmation dialog before starting tournament
   void _showStartConfirmation() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceDark,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.play_circle_outline, color: AppTheme.primaryTeal),
-            const SizedBox(width: 12),
-            const Text('Start Tournament?', style: TextStyle(color: AppTheme.textLight)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Once started, you won\'t be able to:',
-              style: TextStyle(color: AppTheme.textSecondary),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.surfaceDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 12),
-            _buildWarningRow(Icons.group_remove, 'Add or remove teams'),
-            _buildWarningRow(Icons.swap_vert, 'Change team order (seeding)'),
-            _buildWarningRow(Icons.settings, 'Change tournament settings'),
-            const SizedBox(height: 16),
-            Text(
-              'You can still swap teams for unplayed matches and disqualify teams during the tournament.',
-              style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+            title: Row(
+              children: [
+                Icon(Icons.play_circle_outline, color: AppTheme.primaryTeal),
+                const SizedBox(width: 12),
+                const Text(
+                  'Start Tournament?',
+                  style: TextStyle(color: AppTheme.textLight),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Once started, you won\'t be able to:',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                _buildWarningRow(Icons.group_remove, 'Add or remove teams'),
+                _buildWarningRow(
+                  Icons.swap_vert,
+                  'Change team order (seeding)',
+                ),
+                _buildWarningRow(Icons.settings, 'Change tournament settings'),
+                const SizedBox(height: 16),
+                Text(
+                  'You can still swap teams for unplayed matches and disqualify teams during the tournament.',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _startTournament();
+                },
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Start'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryTeal,
+                  foregroundColor: AppTheme.backgroundDark,
+                ),
+              ),
+            ],
           ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pop(context);
-              _startTournament();
-            },
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Start'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryTeal,
-              foregroundColor: AppTheme.backgroundDark,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -439,7 +494,9 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
 
     try {
       // Update tournament status
-      final startedTournament = TournamentEditService.startTournament(_tournament);
+      final startedTournament = TournamentEditService.startTournament(
+        _tournament,
+      );
 
       // Save updated tournament
       await _storage.saveActiveTournament(startedTournament);
@@ -459,7 +516,11 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle, color: AppTheme.textLight, size: 18),
+              const Icon(
+                Icons.check_circle,
+                color: AppTheme.textLight,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -509,6 +570,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               canEditSchedule: _canEdit,
               // Result entry only allowed when tournament is started (not draft)
               canEditResults: _canEdit && !_isDraft,
+              isDraft: _isDraft, // Pass draft status for status filtering
               onRoundUpdated: (updatedRound) {
                 _updateRound(updatedRound);
               },
@@ -520,11 +582,15 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   /// Update round in tournament
   void _updateRound(Round updatedRound) {
     // Use centralized service for status calculation
-    final roundWithStatus = StatusCalculationService.updateRoundWithStatus(updatedRound);
+    final roundWithStatus = StatusCalculationService.updateRoundWithStatus(
+      updatedRound,
+    );
 
     final updatedRounds =
         _tournament.rounds!.map((r) {
-          return r.roundNumber == roundWithStatus.roundNumber ? roundWithStatus : r;
+          return r.roundNumber == roundWithStatus.roundNumber
+              ? roundWithStatus
+              : r;
         }).toList();
 
     final updatedTournament = _tournament.copyWith(rounds: updatedRounds);
@@ -544,7 +610,6 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     }
   }
 
-
   // ==================== MATCHES TAB ====================
   Widget _buildMatchesTab() {
     return TeamTournamentMatchesTab(
@@ -559,10 +624,6 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       onRefresh: _refreshTournament,
     );
   }
-
-
-
-
 
   void _openMatchDetail(TeamMatch match) async {
     await Navigator.push(
@@ -615,6 +676,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               canEditSchedule: _canEdit,
               // Result entry only allowed when tournament is started (not draft)
               canEditResults: _canEdit && !_isDraft,
+              isDraft: _isDraft, // Pass draft status for status filtering
               onStageUpdated: (updatedStage) {
                 _updateStage(updatedStage);
               },
@@ -658,7 +720,11 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         );
 
         // If semi-final, also advance loser to third place
-        if (WinnerAdvancementService.isSemiFinal(updatedStage)) {
+        // Use robust detection with all stages for position-based fallback
+        if (WinnerAdvancementService.isSemiFinal(
+          updatedStage,
+          allStages: updatedStages,
+        )) {
           updatedStages = WinnerAdvancementService.advanceLoserToThirdPlace(
             updatedStages,
             updatedMatch,
@@ -668,7 +734,9 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     }
 
     // Recalculate status for all stages using centralized service
-    updatedStages = StatusCalculationService.updateAllStagesWithStatus(updatedStages);
+    updatedStages = StatusCalculationService.updateAllStagesWithStatus(
+      updatedStages,
+    );
 
     final updatedTournament = _tournament.copyWith(stages: updatedStages);
 
@@ -692,25 +760,30 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => GroupDetailScreen(
-          group: group,
-          tournament: _tournament,
-          setsPerMatch: _tournament.setsPerMatch,
-          gamesFormat: _tournament.gamesFormat,
-          // Schedule editing always allowed for editors (even in draft)
-          canEditSchedule: _canEdit,
-          // Result entry only allowed when tournament is started (not draft)
-          canEditResults: _canEdit && !_isDraft,
-          onGroupUpdated: (updatedGroup, updatedTournament) {
-            _updateGroupFromDetail(updatedGroup, updatedTournament);
-          },
-        ),
+        builder:
+            (context) => GroupDetailScreen(
+              group: group,
+              tournament: _tournament,
+              setsPerMatch: _tournament.setsPerMatch,
+              gamesFormat: _tournament.gamesFormat,
+              // Schedule editing always allowed for editors (even in draft)
+              canEditSchedule: _canEdit,
+              // Result entry only allowed when tournament is started (not draft)
+              canEditResults: _canEdit && !_isDraft,
+              isDraft: _isDraft, // Pass draft status for status filtering
+              onGroupUpdated: (updatedGroup, updatedTournament) {
+                _updateGroupFromDetail(updatedGroup, updatedTournament);
+              },
+            ),
       ),
     );
   }
 
   /// Update group from GroupDetailScreen (receives full updated tournament)
-  void _updateGroupFromDetail(Group updatedGroup, TeamTournamentState updatedTournament) {
+  void _updateGroupFromDetail(
+    Group updatedGroup,
+    TeamTournamentState updatedTournament,
+  ) {
     setState(() {
       _tournament = updatedTournament;
     });
@@ -731,13 +804,16 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
 
   /// Update group in tournament (legacy method for other callers)
   void _updateGroup(Group updatedGroup) {
-
     // Use centralized service for status calculation (updates both rounds and group status)
-    final groupWithStatus = StatusCalculationService.updateGroupWithStatus(updatedGroup);
+    final groupWithStatus = StatusCalculationService.updateGroupWithStatus(
+      updatedGroup,
+    );
 
     final updatedGroups =
         _tournament.groups!.map((g) {
-          return g.groupLetter == groupWithStatus.groupLetter ? groupWithStatus : g;
+          return g.groupLetter == groupWithStatus.groupLetter
+              ? groupWithStatus
+              : g;
         }).toList();
 
     final updatedTournament = _tournament.copyWith(groups: updatedGroups);
@@ -774,7 +850,8 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     // Check if already qualified (avoid re-qualifying)
     final firstStage = _tournament.stages!.first;
     final alreadyQualified = firstStage.matches.any(
-      (m) => m.teamHome.teamId > 0 && !m.teamHome.teamName.contains('Waiting...'),
+      (m) =>
+          m.teamHome.teamId > 0 && !m.teamHome.teamName.contains('Waiting...'),
     );
 
     if (alreadyQualified) return; // Already qualified
@@ -992,7 +1069,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         ],
       );
     }
-    
+
     // In ACTIVE mode, show normal teams tab with swap/DQ actions
     return TeamTournamentTeamsTab(
       tournament: _tournament,
@@ -1007,22 +1084,22 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   void _onTeamsReordered(int oldIndex, int newIndex) {
     // Adjust newIndex for ReorderableListView behavior
     if (newIndex > oldIndex) newIndex--;
-    
+
     setState(() {
       // Reorder teams list
       final team = _tournament.teams[oldIndex];
       final newTeams = List<Team>.from(_tournament.teams);
       newTeams.removeAt(oldIndex);
       newTeams.insert(newIndex, team);
-      
+
       // Update seed ranks
       for (int i = 0; i < newTeams.length; i++) {
         newTeams[i] = newTeams[i].copyWith(seedRank: i + 1);
       }
-      
+
       _tournament = _tournament.copyWith(teams: newTeams);
     });
-    
+
     // Regenerate matches with new team order
     _regenerateMatches();
   }
@@ -1031,13 +1108,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   void _showAddTeamDialog() {
     // Use teams.length + 1 for sequential numbering
     final nextTeamNumber = _tournament.teams.length + 1;
-    
+
     showDialog(
       context: context,
-      builder: (context) => AddTeamDialog(
-        nextTeamNumber: nextTeamNumber,
-        onAdd: _onTeamAdded,
-      ),
+      builder:
+          (context) => AddTeamDialog(
+            nextTeamNumber: nextTeamNumber,
+            onAdd: _onTeamAdded,
+          ),
     );
   }
 
@@ -1055,45 +1133,55 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     // Show confirmation dialog
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surfaceDark,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber, color: AppTheme.warningAmber),
-            const SizedBox(width: 12),
-            const Text('Remove Team?', style: TextStyle(color: AppTheme.textLight)),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to remove "${team.teamName}" from the tournament?\n\nThis will regenerate all matches.',
-          style: const TextStyle(color: AppTheme.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _performTeamRemoval(team);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.errorRed,
-              foregroundColor: AppTheme.textLight,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.surfaceDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: const Text('Remove'),
+            title: Row(
+              children: [
+                Icon(Icons.warning_amber, color: AppTheme.warningAmber),
+                const SizedBox(width: 12),
+                const Text(
+                  'Remove Team?',
+                  style: TextStyle(color: AppTheme.textLight),
+                ),
+              ],
+            ),
+            content: Text(
+              'Are you sure you want to remove "${team.teamName}" from the tournament?\n\nThis will regenerate all matches.',
+              style: const TextStyle(color: AppTheme.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _performTeamRemoval(team);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.errorRed,
+                  foregroundColor: AppTheme.textLight,
+                ),
+                child: const Text('Remove'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   /// Perform the actual team removal
   void _performTeamRemoval(Team team) {
     setState(() {
-      final newTeams = _tournament.teams.where((t) => t.teamId != team.teamId).toList();
+      final newTeams =
+          _tournament.teams.where((t) => t.teamId != team.teamId).toList();
       // Update seed ranks
       for (int i = 0; i < newTeams.length; i++) {
         newTeams[i] = newTeams[i].copyWith(seedRank: i + 1);
@@ -1101,7 +1189,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       _tournament = _tournament.copyWith(teams: newTeams);
     });
     _regenerateMatches();
-    
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${team.teamName} removed'),
@@ -1126,7 +1214,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             doubleRound: _tournament.matchesPerPairing == 2,
           );
           // Preserve schedules from old rounds
-          final updatedRounds = _preserveRoundSchedules(rounds, _tournament.rounds);
+          final updatedRounds = _preserveRoundSchedules(
+            rounds,
+            _tournament.rounds,
+          );
           regenerated = _tournament.copyWith(rounds: updatedRounds);
           break;
 
@@ -1136,7 +1227,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             seeded: true,
           );
           // Preserve schedules from old stages
-          final updatedStages = _preserveStageSchedules(stages, _tournament.stages);
+          final updatedStages = _preserveStageSchedules(
+            stages,
+            _tournament.stages,
+          );
           regenerated = _tournament.copyWith(stages: updatedStages);
           break;
 
@@ -1153,8 +1247,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           // Preserve schedules from old groups and stages
           final newGroups = result['groups'] as List<Group>;
           final newStages = result['knockout_stages'] as List<Stage>;
-          final updatedGroups = _preserveGroupSchedules(newGroups, _tournament.groups);
-          final updatedStages = _preserveStageSchedules(newStages, _tournament.stages);
+          final updatedGroups = _preserveGroupSchedules(
+            newGroups,
+            _tournament.groups,
+          );
+          final updatedStages = _preserveStageSchedules(
+            newStages,
+            _tournament.stages,
+          );
           regenerated = _tournament.copyWith(
             groups: updatedGroups,
             stages: updatedStages,
@@ -1187,35 +1287,40 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       }
     }
   }
-  
+
   /// Preserve round schedules/status and apply to new matches
-  List<Round>? _preserveRoundSchedules(List<Round>? newRounds, List<Round>? oldRounds) {
+  List<Round>? _preserveRoundSchedules(
+    List<Round>? newRounds,
+    List<Round>? oldRounds,
+  ) {
     if (newRounds == null) return null;
     if (oldRounds == null || oldRounds.isEmpty) return newRounds;
-    
+
     return newRounds.asMap().entries.map((entry) {
       final index = entry.key;
       final newRound = entry.value;
-      
+
       // Find matching old round by index
       if (index < oldRounds.length) {
         final oldRound = oldRounds[index];
         // Preserve round schedule AND status, apply to new matches
-        final updatedMatches = newRound.matches.map((match) {
-          // Determine match status based on old round status
-          MatchStatus matchStatus = match.status;
-          if (oldRound.scheduledDate != null && oldRound.scheduledTime != null) {
-            if (oldRound.status == RoundStatus.scheduled) {
-              matchStatus = MatchStatus.scheduled;
-            }
-          }
-          return match.copyWith(
-            scheduledDate: oldRound.scheduledDate,
-            scheduledTime: oldRound.scheduledTime,
-            status: matchStatus,
-          );
-        }).toList();
-        
+        final updatedMatches =
+            newRound.matches.map((match) {
+              // Determine match status based on old round status
+              MatchStatus matchStatus = match.status;
+              if (oldRound.scheduledDate != null &&
+                  oldRound.scheduledTime != null) {
+                if (oldRound.status == RoundStatus.scheduled) {
+                  matchStatus = MatchStatus.scheduled;
+                }
+              }
+              return match.copyWith(
+                scheduledDate: oldRound.scheduledDate,
+                scheduledTime: oldRound.scheduledTime,
+                status: matchStatus,
+              );
+            }).toList();
+
         return newRound.copyWith(
           scheduledDate: oldRound.scheduledDate,
           scheduledTime: oldRound.scheduledTime,
@@ -1226,28 +1331,37 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       return newRound;
     }).toList();
   }
-  
+
   /// Preserve group schedules/status and apply to new rounds/matches
-  List<Group>? _preserveGroupSchedules(List<Group>? newGroups, List<Group>? oldGroups) {
+  List<Group>? _preserveGroupSchedules(
+    List<Group>? newGroups,
+    List<Group>? oldGroups,
+  ) {
     if (newGroups == null) return null;
     if (oldGroups == null || oldGroups.isEmpty) return newGroups;
-    
+
     return newGroups.asMap().entries.map((entry) {
       final index = entry.key;
       final newGroup = entry.value;
-      
+
       // Find matching old group by index or name
       Group? oldGroup;
       if (index < oldGroups.length) {
         oldGroup = oldGroups[index];
       } else {
-        oldGroup = oldGroups.where((g) => g.groupName == newGroup.groupName).firstOrNull;
+        oldGroup =
+            oldGroups
+                .where((g) => g.groupName == newGroup.groupName)
+                .firstOrNull;
       }
-      
+
       if (oldGroup != null) {
         // Preserve group schedule AND status
-        final updatedRounds = _preserveRoundSchedules(newGroup.rounds, oldGroup.rounds);
-        
+        final updatedRounds = _preserveRoundSchedules(
+          newGroup.rounds,
+          oldGroup.rounds,
+        );
+
         return newGroup.copyWith(
           scheduledDate: oldGroup.scheduledDate,
           scheduledTime: oldGroup.scheduledTime,
@@ -1258,41 +1372,49 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       return newGroup;
     }).toList();
   }
-  
+
   /// Preserve stage schedules/status and apply to new matches
-  List<Stage>? _preserveStageSchedules(List<Stage>? newStages, List<Stage>? oldStages) {
+  List<Stage>? _preserveStageSchedules(
+    List<Stage>? newStages,
+    List<Stage>? oldStages,
+  ) {
     if (newStages == null) return null;
     if (oldStages == null || oldStages.isEmpty) return newStages;
-    
+
     return newStages.asMap().entries.map((entry) {
       final index = entry.key;
       final newStage = entry.value;
-      
+
       // Find matching old stage by index or name
       Stage? oldStage;
       if (index < oldStages.length) {
         oldStage = oldStages[index];
       } else {
-        oldStage = oldStages.where((s) => s.stageName == newStage.stageName).firstOrNull;
+        oldStage =
+            oldStages
+                .where((s) => s.stageName == newStage.stageName)
+                .firstOrNull;
       }
-      
+
       if (oldStage != null) {
         // Preserve stage schedule AND status, apply to new matches
-        final updatedMatches = newStage.matches.map((match) {
-          // Determine match status based on old stage status
-          MatchStatus matchStatus = match.status;
-          if (oldStage!.scheduledDate != null && oldStage.scheduledTime != null) {
-            if (oldStage.status == RoundStatus.scheduled) {
-              matchStatus = MatchStatus.scheduled;
-            }
-          }
-          return match.copyWith(
-            scheduledDate: oldStage.scheduledDate,
-            scheduledTime: oldStage.scheduledTime,
-            status: matchStatus,
-          );
-        }).toList();
-        
+        final updatedMatches =
+            newStage.matches.map((match) {
+              // Determine match status based on old stage status
+              MatchStatus matchStatus = match.status;
+              if (oldStage!.scheduledDate != null &&
+                  oldStage.scheduledTime != null) {
+                if (oldStage.status == RoundStatus.scheduled) {
+                  matchStatus = MatchStatus.scheduled;
+                }
+              }
+              return match.copyWith(
+                scheduledDate: oldStage.scheduledDate,
+                scheduledTime: oldStage.scheduledTime,
+                status: matchStatus,
+              );
+            }).toList();
+
         return newStage.copyWith(
           scheduledDate: oldStage.scheduledDate,
           scheduledTime: oldStage.scheduledTime,
@@ -1304,7 +1426,6 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     }).toList();
   }
 
-
   // ==================== SETTINGS TAB ====================
   Widget _buildSettingsTab() {
     return TournamentSettingsTab(
@@ -1312,14 +1433,20 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       canEdit: _canEdit,
       isDraft: _isDraft,
       onSave: (updatedTournament) async {
-        final bool typeChanged = _tournament.tournamentType != updatedTournament.tournamentType;
-        final bool groupConfigChanged = 
-            (updatedTournament.tournamentType == TeamTournamentType.groupKnockout) &&
-            ((_tournament.groupSizePreference != updatedTournament.groupSizePreference) ||
-             (_tournament.teamsAdvancePerGroup != updatedTournament.teamsAdvancePerGroup));
+        final bool typeChanged =
+            _tournament.tournamentType != updatedTournament.tournamentType;
+        final bool groupConfigChanged =
+            (updatedTournament.tournamentType ==
+                TeamTournamentType.groupKnockout) &&
+            ((_tournament.groupSizePreference !=
+                    updatedTournament.groupSizePreference) ||
+                (_tournament.teamsAdvancePerGroup !=
+                    updatedTournament.teamsAdvancePerGroup));
         final bool roundsConfigChanged =
-            (updatedTournament.tournamentType == TeamTournamentType.roundRobin) &&
-            (_tournament.matchesPerPairing != updatedTournament.matchesPerPairing);
+            (updatedTournament.tournamentType ==
+                TeamTournamentType.roundRobin) &&
+            (_tournament.matchesPerPairing !=
+                updatedTournament.matchesPerPairing);
 
         setState(() => _tournament = updatedTournament);
 
@@ -1329,7 +1456,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
           // Save to storage
           await _storage.saveActiveTournament(updatedTournament);
           await _storage.saveToHistory(updatedTournament);
-        
+
           // Notify parent for Firebase sync
           widget.onTournamentUpdate?.call(updatedTournament);
         }
@@ -1337,59 +1464,67 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
     );
   }
 
-/// Show disqualify dialog pre-selecting a specific team
-void _showDisqualifyDialogForTeam(Team team) {
-  showDialog(
-    context: context,
-    builder: (context) => DisqualifyTeamDialog(
-      tournament: _tournament,
-      initialTeam: team,
-      onDisqualify: (dqTeam) async {
-        try {
-          final updated = TournamentEditService.disqualifyTeam(_tournament, dqTeam);
-          
-          // Save updated tournament
-          await _storage.saveActiveTournament(updated);
-          await _storage.saveToHistory(updated);
-          
-          if (mounted) {
-            setState(() => _tournament = updated);
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    const Icon(Icons.warning, color: AppTheme.textLight, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${dqTeam.teamName} has been disqualified',
-                        style: const TextStyle(color: AppTheme.textLight),
+  /// Show disqualify dialog pre-selecting a specific team
+  void _showDisqualifyDialogForTeam(Team team) {
+    showDialog(
+      context: context,
+      builder:
+          (context) => DisqualifyTeamDialog(
+            tournament: _tournament,
+            initialTeam: team,
+            onDisqualify: (dqTeam) async {
+              try {
+                final updated = TournamentEditService.disqualifyTeam(
+                  _tournament,
+                  dqTeam,
+                );
+
+                // Save updated tournament
+                await _storage.saveActiveTournament(updated);
+                await _storage.saveToHistory(updated);
+
+                if (mounted) {
+                  setState(() => _tournament = updated);
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Icon(
+                            Icons.warning,
+                            color: AppTheme.textLight,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${dqTeam.teamName} has been disqualified',
+                              style: const TextStyle(color: AppTheme.textLight),
+                            ),
+                          ),
+                        ],
                       ),
+                      backgroundColor: AppTheme.warningAmber,
+                      behavior: SnackBarBehavior.floating,
                     ),
-                  ],
-                ),
-                backgroundColor: AppTheme.warningAmber,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-            
-            // Notify parent for Firebase sync
-            widget.onTournamentUpdate?.call(updated);
-          }
-        } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              SnackBar(
-                content: Text('Error disqualifying team: $e'),
-                backgroundColor: AppTheme.errorRed,
-              ),
-            );
-          }
-        }
-      },
-    ),
-  );
-}
+                  );
+
+                  // Notify parent for Firebase sync
+                  widget.onTournamentUpdate?.call(updated);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error disqualifying team: $e'),
+                      backgroundColor: AppTheme.errorRed,
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+    );
+  }
 
   /// Open team detail screen
   void _openTeamDetail(Team team) async {
@@ -1415,54 +1550,65 @@ void _showDisqualifyDialogForTeam(Team team) {
                 }
 
                 // Create new immutable teams list
-                final newTeams = _tournament.teams.map((t) {
-                  return t.teamId == updatedTeam.teamId ? updatedTeam : t;
-                }).toList();
+                final newTeams =
+                    _tournament.teams.map((t) {
+                      return t.teamId == updatedTeam.teamId ? updatedTeam : t;
+                    }).toList();
 
                 // Create new immutable rounds list (for round robin)
                 List<Round>? newRounds;
                 if (_tournament.rounds != null) {
-                  newRounds = _tournament.rounds!.map((round) {
-                    final newMatches = round.matches.map((match) {
-                      return updateMatchTeams(match, updatedTeam);
-                    }).toList();
-                    return round.copyWith(matches: newMatches);
-                  }).toList();
+                  newRounds =
+                      _tournament.rounds!.map((round) {
+                        final newMatches =
+                            round.matches.map((match) {
+                              return updateMatchTeams(match, updatedTeam);
+                            }).toList();
+                        return round.copyWith(matches: newMatches);
+                      }).toList();
                 }
 
                 // Create new immutable stages list (for knockout)
                 List<Stage>? newStages;
                 if (_tournament.stages != null) {
-                  newStages = _tournament.stages!.map((stage) {
-                    final newMatches = stage.matches.map((match) {
-                      return updateMatchTeams(match, updatedTeam);
-                    }).toList();
-                    return stage.copyWith(matches: newMatches);
-                  }).toList();
+                  newStages =
+                      _tournament.stages!.map((stage) {
+                        final newMatches =
+                            stage.matches.map((match) {
+                              return updateMatchTeams(match, updatedTeam);
+                            }).toList();
+                        return stage.copyWith(matches: newMatches);
+                      }).toList();
                 }
 
                 // Create new immutable groups list (for group+knockout)
                 List<Group>? newGroups;
                 if (_tournament.groups != null) {
-                  newGroups = _tournament.groups!.map((group) {
-                    // Update team in group's teams list
-                    final newGroupTeams = group.teams.map((t) {
-                      return t.teamId == updatedTeam.teamId ? updatedTeam : t;
-                    }).toList();
+                  newGroups =
+                      _tournament.groups!.map((group) {
+                        // Update team in group's teams list
+                        final newGroupTeams =
+                            group.teams.map((t) {
+                              return t.teamId == updatedTeam.teamId
+                                  ? updatedTeam
+                                  : t;
+                            }).toList();
 
-                    // Update team in group's rounds/matches
-                    final newGroupRounds = group.rounds.map((round) {
-                      final newMatches = round.matches.map((match) {
-                        return updateMatchTeams(match, updatedTeam);
+                        // Update team in group's rounds/matches
+                        final newGroupRounds =
+                            group.rounds.map((round) {
+                              final newMatches =
+                                  round.matches.map((match) {
+                                    return updateMatchTeams(match, updatedTeam);
+                                  }).toList();
+                              return round.copyWith(matches: newMatches);
+                            }).toList();
+
+                        return group.copyWith(
+                          teams: newGroupTeams,
+                          rounds: newGroupRounds,
+                        );
                       }).toList();
-                      return round.copyWith(matches: newMatches);
-                    }).toList();
-
-                    return group.copyWith(
-                      teams: newGroupTeams,
-                      rounds: newGroupRounds,
-                    );
-                  }).toList();
                 }
 
                 // Create updated tournament with new immutable collections
@@ -1493,8 +1639,36 @@ void _showDisqualifyDialogForTeam(Team team) {
   }
 
   Future<void> _refreshTournament() async {
-    // TODO: Implement refresh logic
-    await Future.delayed(const Duration(seconds: 1));
+    // Refresh logic: Reload from local storage to ensure UI is in sync
+    try {
+      if (widget.isOffline) {
+        final saved = await _storage.loadActiveTournament();
+        if (saved != null && saved.tournamentId == _tournament.tournamentId) {
+          // If we have a saved version of THIS tournament, load it
+          setState(() {
+            _tournament = saved;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tournament refreshed'),
+              backgroundColor: AppTheme.successGreen,
+              duration: Duration(seconds: 1),
+            ),
+          );
+          return;
+        }
+      }
+      // If online or no local change, just show a quick feedback
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Up to date'),
+          backgroundColor: AppTheme.primaryTeal,
+          duration: Duration(seconds: 1),
+        ),
+      );
+    } catch (e) {
+      print('Error refreshing: $e');
+    }
   }
 
   void _shareTournament() {
@@ -1537,104 +1711,121 @@ void _showDisqualifyDialogForTeam(Team team) {
   void _showSwapDialog() {
     showDialog(
       context: context,
-      builder: (context) => TeamSwapDialog(
-        tournament: _tournament,
-        onSwap: (teamA, teamB) async {
-          try {
-            final updated = TournamentEditService.swapTeams(_tournament, teamA, teamB);
-            
-            // Save updated tournament
-            await _storage.saveActiveTournament(updated);
-            await _storage.saveToHistory(updated);
-            
-            if (mounted) {
-              setState(() => _tournament = updated);
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(Icons.check_circle, color: AppTheme.textLight, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Swapped ${teamA.teamName} with ${teamB.teamName}',
-                          style: const TextStyle(color: AppTheme.textLight),
-                        ),
+      builder:
+          (context) => TeamSwapDialog(
+            tournament: _tournament,
+            onSwap: (teamA, teamB) async {
+              try {
+                final updated = TournamentEditService.swapTeams(
+                  _tournament,
+                  teamA,
+                  teamB,
+                );
+
+                // Save updated tournament
+                await _storage.saveActiveTournament(updated);
+                await _storage.saveToHistory(updated);
+
+                if (mounted) {
+                  setState(() => _tournament = updated);
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle,
+                            color: AppTheme.textLight,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Swapped ${teamA.teamName} with ${teamB.teamName}',
+                              style: const TextStyle(color: AppTheme.textLight),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  backgroundColor: AppTheme.successGreen,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-              
-              // Notify parent for Firebase sync
-              widget.onTournamentUpdate?.call(updated);
-            }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(
-                  content: Text('Error swapping teams: $e'),
-                  backgroundColor: AppTheme.errorRed,
-                ),
-              );
-            }
-          }
-        },
-      ),
+                      backgroundColor: AppTheme.successGreen,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+
+                  // Notify parent for Firebase sync
+                  widget.onTournamentUpdate?.call(updated);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error swapping teams: $e'),
+                      backgroundColor: AppTheme.errorRed,
+                    ),
+                  );
+                }
+              }
+            },
+          ),
     );
   }
 
   void _showDisqualifyDialog() {
     showDialog(
       context: context,
-      builder: (context) => DisqualifyTeamDialog(
-        tournament: _tournament,
-        onDisqualify: (team) async {
-          try {
-            final updated = TournamentEditService.disqualifyTeam(_tournament, team);
-            
-            // Save updated tournament
-            await _storage.saveActiveTournament(updated);
-            await _storage.saveToHistory(updated);
-            
-            if (mounted) {
-              setState(() => _tournament = updated);
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(Icons.warning, color: AppTheme.textLight, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${team.teamName} has been disqualified',
-                          style: const TextStyle(color: AppTheme.textLight),
-                        ),
+      builder:
+          (context) => DisqualifyTeamDialog(
+            tournament: _tournament,
+            onDisqualify: (team) async {
+              try {
+                final updated = TournamentEditService.disqualifyTeam(
+                  _tournament,
+                  team,
+                );
+
+                // Save updated tournament
+                await _storage.saveActiveTournament(updated);
+                await _storage.saveToHistory(updated);
+
+                if (mounted) {
+                  setState(() => _tournament = updated);
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Icon(
+                            Icons.warning,
+                            color: AppTheme.textLight,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${team.teamName} has been disqualified',
+                              style: const TextStyle(color: AppTheme.textLight),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  backgroundColor: AppTheme.warningAmber,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-              
-              // Notify parent for Firebase sync
-              widget.onTournamentUpdate?.call(updated);
-            }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(
-                  content: Text('Error disqualifying team: $e'),
-                  backgroundColor: AppTheme.errorRed,
-                ),
-              );
-            }
-          }
-        },
-      ),
+                      backgroundColor: AppTheme.warningAmber,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+
+                  // Notify parent for Firebase sync
+                  widget.onTournamentUpdate?.call(updated);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error disqualifying team: $e'),
+                      backgroundColor: AppTheme.errorRed,
+                    ),
+                  );
+                }
+              }
+            },
+          ),
     );
   }
 }

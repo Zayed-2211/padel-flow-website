@@ -11,11 +11,15 @@ import '../services/auth_service.dart';
 import '../models/mixer_tournament_models.dart';
 import 'package:provider/provider.dart';
 import '../providers/pro_provider.dart';
+import '../services/dynamic_mixer_generator.dart';
 
 class MixerSetupScreen extends StatefulWidget {
   final TournamentType tournamentType;
 
-  const MixerSetupScreen({super.key, this.tournamentType = TournamentType.mixer});
+  const MixerSetupScreen({
+    super.key,
+    this.tournamentType = TournamentType.mixer,
+  });
 
   @override
   State<MixerSetupScreen> createState() => _MixerSetupScreenState();
@@ -194,7 +198,9 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                             const SizedBox(height: AppTheme.spacingMedium),
                             Text(
                               'Creating online tournament...',
-                              style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                              style: TextStyle(
+                                color: AppTheme.getTextPrimary(context),
+                              ),
                             ),
                           ],
                         ),
@@ -282,7 +288,12 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
-                margin: const EdgeInsets.all(16),
+                margin: const EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                  bottom: 80,
+                ),
                 duration: const Duration(seconds: 3),
               ),
             );
@@ -298,7 +309,11 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(Icons.warning, color: AppTheme.textLight, size: 20),
+                    const Icon(
+                      Icons.warning,
+                      color: AppTheme.textLight,
+                      size: 20,
+                    ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
@@ -316,7 +331,12 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
-                margin: const EdgeInsets.all(16),
+                margin: const EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                  bottom: 80,
+                ),
                 duration: const Duration(seconds: 3),
               ),
             );
@@ -347,7 +367,12 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
-              margin: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: 80,
+              ),
               duration: const Duration(seconds: 3),
             ),
           );
@@ -358,7 +383,9 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const MixerTournamentScreen()),
+          MaterialPageRoute(
+            builder: (context) => const MixerTournamentScreen(),
+          ),
         );
       }
       print('✅ Navigation complete');
@@ -399,154 +426,39 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
   }) {
     final players = playerNames.map((name) => Player(name: name)).toList();
 
-    // For 5 players: 15 total matches with fair rotational schedule
-    // Each player sits out exactly 3 times
-    // Rotation pattern: Alice, Bob, Carol, Dave, Eve (repeats 3 times)
-
-    final p =
-        playerNames; // Shorthand: p[0]=Alice, p[1]=Bob, p[2]=Carol, p[3]=Dave, p[4]=Eve
-
-    // Fair rotational schedule - each player sits in order, cycling 3 times
-    final matchups = [
-      // Game 1 (Alice sits): (Bob & Carol) vs. (Dave & Eve)
-      {
-        'team1': [p[1], p[2]],
-        'team2': [p[3], p[4]],
-        'sitting': p[0],
-      },
-      // Game 2 (Bob sits): (Alice & Dave) vs. (Carol & Eve)
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': p[1],
-      },
-      // Game 3 (Carol sits): (Alice & Eve) vs. (Bob & Dave)
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[1], p[3]],
-        'sitting': p[2],
-      },
-      // Game 4 (Dave sits): (Alice & Bob) vs. (Carol & Eve)
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[4]],
-        'sitting': p[3],
-      },
-      // Game 5 (Eve sits): (Alice & Carol) vs. (Bob & Dave)
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[3]],
-        'sitting': p[4],
-      },
-
-      // Game 6 (Alice sits): (Bob & Eve) vs. (Carol & Dave)
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': p[0],
-      },
-      // Game 7 (Bob sits): (Alice & Carol) vs. (Dave & Eve)
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[3], p[4]],
-        'sitting': p[1],
-      },
-      // Game 8 (Carol sits): (Alice & Dave) vs. (Bob & Eve)
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[4]],
-        'sitting': p[2],
-      },
-      // Game 9 (Dave sits): (Alice & Eve) vs. (Bob & Carol)
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[1], p[2]],
-        'sitting': p[3],
-      },
-      // Game 10 (Eve sits): (Alice & Bob) vs. (Carol & Dave)
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[3]],
-        'sitting': p[4],
-      },
-
-      // Game 11 (Alice sits): (Bob & Dave) vs. (Carol & Eve)
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': p[0],
-      },
-      // Game 12 (Bob sits): (Alice & Eve) vs. (Carol & Dave)
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': p[1],
-      },
-      // Game 13 (Carol sits): (Alice & Bob) vs. (Dave & Eve)
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[3], p[4]],
-        'sitting': p[2],
-      },
-      // Game 14 (Dave sits): (Alice & Carol) vs. (Bob & Eve)
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[4]],
-        'sitting': p[3],
-      },
-      // Game 15 (Eve sits): (Alice & Dave) vs. (Bob & Carol)
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': p[4],
-      },
-    ];
-
-    final schedule = <PadelMatch>[];
-    for (var i = 0; i < matchups.length; i++) {
-      final match = matchups[i];
-      schedule.add(
-        PadelMatch(
-          team1: List<String>.from(match['team1'] as List),
-          team2: List<String>.from(match['team2'] as List),
-          sittingOut: match['sitting'] as String,
-          originalIndex: i,
-          status: 'upcoming',
-        ),
-      );
-    }
-
-    // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = MixerSortingEngine.sortSchedule(
-      allSets: schedule,
-      allPlayers: playerNames,
-      forcedCurrentSet: null,
+    // Use dynamic generator for balanced matchups
+    final schedule = DynamicMixerGenerator.generateMixerSchedule(
+      players: playerNames,
+      existingMatches: [],
+      blockSize: 15, // 15 matches for 5 players (C(5,4) * 3 = 15)
     );
 
-    // Set first match as current and calculate serving order
-    if (sortedSchedule.isNotEmpty) {
-      sortedSchedule[0].status = 'current';
-      // Calculate serving order for first set
-      sortedSchedule[0].servingOrder = _calculateServingOrderForNewTournament(
-        sortedSchedule[0],
+    // Set first match as current
+    if (schedule.isNotEmpty) {
+      schedule[0].status = 'current';
+      schedule[0].servingOrder = _calculateServingOrderForNewTournament(
+        schedule[0],
         playerNames,
       );
     }
 
-    // Assign set names after sorting: "Set 1", "Set 2", etc.
-    for (var i = 0; i < sortedSchedule.length; i++) {
-      sortedSchedule[i].setName = 'Set ${i + 1}';
+    // Assign set names
+    for (var i = 0; i < schedule.length; i++) {
+      schedule[i].setName = 'Set ${i + 1}';
     }
 
     return TournamentState(
       players: players,
-      schedule: sortedSchedule,
+      schedule: schedule,
       currentSetIndex: 0,
       isTournamentActive: true,
       id: DateTime.now().millisecondsSinceEpoch,
       servingHistoryOrder: List<String>.from(playerNames),
       autoSort: autoSort,
       gameFormat: gameFormat,
+      isDynamic: true,
+      sitOutQueue:
+          playerNames.length == 5 ? List<String>.from(playerNames) : [],
     );
   }
 
@@ -576,52 +488,31 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
   }) {
     final players = playerNames.map((name) => Player(name: name)).toList();
 
-    // For 6 players: 3 groups of 15 matches each (45 total)
-    // Groups rotate on extend to provide variety
-
-    final matchups = _get6PlayerGroup(playerNames, groupIndex);
-
-    final schedule = <PadelMatch>[];
-    for (var i = 0; i < matchups.length; i++) {
-      final match = matchups[i];
-      schedule.add(
-        PadelMatch(
-          team1: List<String>.from(match['team1'] as List),
-          team2: List<String>.from(match['team2'] as List),
-          sittingOut: match['sitting'] as String,
-          originalIndex: i,
-          status: 'upcoming',
-        ),
-      );
-    }
-
-    // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = MixerSortingEngine.sortSchedule(
-      allSets: schedule,
-      allPlayers: playerNames,
-      forcedCurrentSet: null,
+    // Use dynamic generator for 6 players (Block size 15)
+    final schedule = DynamicMixerGenerator.generateMixerSchedule(
+      players: playerNames,
+      existingMatches: [],
+      blockSize: 15,
     );
 
-    // Set first match as current
-    if (sortedSchedule.isNotEmpty) {
-      sortedSchedule[0].status = 'current';
-    }
+    if (schedule.isNotEmpty) schedule[0].status = 'current';
 
-    // Assign set names after sorting: "Set 1", "Set 2", etc.
-    for (var i = 0; i < sortedSchedule.length; i++) {
-      sortedSchedule[i].setName = 'Set ${i + 1}';
+    for (var i = 0; i < schedule.length; i++) {
+      schedule[i].setName = 'Set ${i + 1}';
     }
 
     return TournamentState(
       players: players,
-      schedule: sortedSchedule,
+      schedule: schedule,
       currentSetIndex: 0,
       isTournamentActive: true,
       id: DateTime.now().millisecondsSinceEpoch,
       servingHistoryOrder: List<String>.from(playerNames),
-      currentRotationGroup: groupIndex, // Track which group was used
+      currentRotationGroup: 0,
       autoSort: autoSort,
       gameFormat: gameFormat,
+      isDynamic: true,
+      sitOutQueue: [],
     );
   }
 
@@ -633,288 +524,32 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
   }) {
     final players = playerNames.map((name) => Player(name: name)).toList();
 
-    // For 7 players: 3 groups of 14 matches each (42 total)
-    // Groups rotate on extend to provide variety
-    final matchups = _get7PlayerGroup(playerNames, groupIndex);
-
-    final schedule = <PadelMatch>[];
-    for (var i = 0; i < matchups.length; i++) {
-      final match = matchups[i];
-      schedule.add(
-        PadelMatch(
-          team1: List<String>.from(match['team1'] as List),
-          team2: List<String>.from(match['team2'] as List),
-          sittingOut: match['sitting'] as String,
-          originalIndex: i,
-          status: 'upcoming',
-        ),
-      );
-    }
-
-    // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = MixerSortingEngine.sortSchedule(
-      allSets: schedule,
-      allPlayers: playerNames,
-      forcedCurrentSet: null,
+    // Use dynamic generator for 7 players (Block size 14)
+    final schedule = DynamicMixerGenerator.generateMixerSchedule(
+      players: playerNames,
+      existingMatches: [],
+      blockSize: 14,
     );
 
-    // Set first match as current
-    if (sortedSchedule.isNotEmpty) {
-      sortedSchedule[0].status = 'current';
-    }
+    if (schedule.isNotEmpty) schedule[0].status = 'current';
 
-    // Assign set names after sorting: "Set 1", "Set 2", etc.
-    for (var i = 0; i < sortedSchedule.length; i++) {
-      sortedSchedule[i].setName = 'Set ${i + 1}';
+    for (var i = 0; i < schedule.length; i++) {
+      schedule[i].setName = 'Set ${i + 1}';
     }
 
     return TournamentState(
       players: players,
-      schedule: sortedSchedule,
+      schedule: schedule,
       currentSetIndex: 0,
       isTournamentActive: true,
       id: DateTime.now().millisecondsSinceEpoch,
       servingHistoryOrder: List<String>.from(playerNames),
-      currentRotationGroup: groupIndex, // Track which group was used
+      currentRotationGroup: 0,
       autoSort: autoSort,
       gameFormat: gameFormat,
+      isDynamic: true,
+      sitOutQueue: [],
     );
-  }
-
-  /// Get matchups for a specific 7-player group (0, 1, or 2)
-  List<Map<String, dynamic>> _get7PlayerGroup(
-    List<String> playerNames,
-    int groupIndex,
-  ) {
-    final p = playerNames; // p[0..6] = Player1..Player7
-
-    // GROUP 1: Sets 1-14
-    final group0 = [
-      {
-        'team1': [p[3], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // GROUP 2: Sets 15-28
-    final group1 = [
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[3]],
-        'team2': [p[2], p[4]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // GROUP 3: Sets 29-42
-    final group2 = [
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[4]],
-        'team2': [p[3], p[5]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[1], p[6]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[4]],
-        'team2': [p[5], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[2]],
-        'team2': [p[1], p[3]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-      {
-        'team1': [p[3], p[6]],
-        'team2': [p[4], p[5]],
-        'sitting': '${p[0]}, ${p[1]}, ${p[2]}',
-      },
-      {
-        'team1': [p[0], p[1]],
-        'team2': [p[2], p[6]],
-        'sitting': '${p[3]}, ${p[4]}, ${p[5]}',
-      },
-      {
-        'team1': [p[2], p[5]],
-        'team2': [p[3], p[4]],
-        'sitting': '${p[6]}, ${p[0]}, ${p[1]}',
-      },
-      {
-        'team1': [p[0], p[6]],
-        'team2': [p[1], p[5]],
-        'sitting': '${p[2]}, ${p[3]}, ${p[4]}',
-      },
-      {
-        'team1': [p[1], p[4]],
-        'team2': [p[2], p[3]],
-        'sitting': '${p[5]}, ${p[6]}, ${p[0]}',
-      },
-      {
-        'team1': [p[0], p[5]],
-        'team2': [p[4], p[6]],
-        'sitting': '${p[1]}, ${p[2]}, ${p[3]}',
-      },
-      {
-        'team1': [p[0], p[3]],
-        'team2': [p[1], p[2]],
-        'sitting': '${p[4]}, ${p[5]}, ${p[6]}',
-      },
-    ];
-
-    // Return the appropriate group based on index
-    final selectedGroupIndex = groupIndex % 3;
-    if (selectedGroupIndex == 1) return group1;
-    if (selectedGroupIndex == 2) return group2;
-    return group0; // Default to group 0
   }
 
   /// Get matchups for a specific 6-player group (0, 1, or 2)
@@ -1311,11 +946,19 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
             .toList();
 
     // Use new sorting algorithm for optimal initial order
-    final sortedSchedule = MixerSortingEngine.sortSchedule(
+    // Initialize sit-out queue for 5-player tournaments
+    final sitOutQueue =
+        playerNames.length == 5 ? List<String>.from(playerNames) : <String>[];
+
+    final sortingResult = MixerSortingEngine.sortSchedule(
       allSets: schedule,
       allPlayers: playerNames,
       forcedCurrentSet: null,
+      persistedSitOutQueue: sitOutQueue.isNotEmpty ? sitOutQueue : null,
     );
+
+    final sortedSchedule = sortingResult.sortedSchedule;
+    final updatedQueue = sortingResult.updatedSitOutQueue;
 
     // Set first match as current
     if (sortedSchedule.isNotEmpty) {
@@ -1336,6 +979,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
       servingHistoryOrder: List<String>.from(playerNames),
       autoSort: autoSort,
       gameFormat: gameFormat,
+      sitOutQueue: updatedQueue,
     );
   }
 
@@ -1444,7 +1088,9 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                               context,
                               hint: 'Player ${index + 1}',
                             ),
-                            style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                            style: TextStyle(
+                              color: AppTheme.getTextPrimary(context),
+                            ),
                           ),
                         );
                       },
@@ -1472,14 +1118,18 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                         isExpanded: true,
                         underline: const SizedBox(),
                         dropdownColor: AppTheme.getCard(context),
-                        style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                        style: TextStyle(
+                          color: AppTheme.getTextPrimary(context),
+                        ),
                         items:
                             GameFormat.values.map((format) {
                               return DropdownMenuItem(
                                 value: format,
                                 child: Text(
                                   getGameFormatDisplayName(format),
-                                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                                  style: TextStyle(
+                                    color: AppTheme.getTextPrimary(context),
+                                  ),
                                 ),
                               );
                             }).toList(),
@@ -1491,6 +1141,26 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingLarge),
+                    // Dynamic Generation Toggle (Beta)
+                    Card(
+                      color: AppTheme.getCard(context),
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.borderRadiusSmall,
+                        ),
+                        side: BorderSide(
+                          color: AppTheme.primaryTeal.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(children: [
+
+
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
                     // Allow guests to edit checkbox
                     Card(
                       color: AppTheme.getCard(context),
@@ -1507,7 +1177,9 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                       child: CheckboxListTile(
                         title: Text(
                           'Automatically reorder sets for optimal balance',
-                          style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                          style: TextStyle(
+                            color: AppTheme.getTextPrimary(context),
+                          ),
                           overflow: TextOverflow.visible,
                           softWrap: true,
                         ),
@@ -1524,85 +1196,88 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                     const SizedBox(height: AppTheme.spacingSmall),
                     // Online tournament container - only for Pro/Admin users
                     if (context.watch<ProProvider>().canCreateOnlineTournament)
-                    Card(
-                      color: AppTheme.getCard(context),
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.borderRadiusSmall,
-                        ),
-                        side: BorderSide(
-                          color: AppTheme.primaryTeal.withOpacity(0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          CheckboxListTile(
-                            title: Text(
-                              'Create as online tournament',
-                              style: TextStyle(color: AppTheme.getTextPrimary(context)),
-                              overflow: TextOverflow.visible,
-                              softWrap: true,
-                            ),
-                            subtitle: const Text(
-                              'Enable sharing with game code and real-time sync',
-                              style: AppTheme.smallText,
-                              overflow: TextOverflow.visible,
-                              softWrap: true,
-                            ),
-                            value: createOnline,
-                            onChanged: (value) {
-                              setState(() {
-                                createOnline = value ?? false;
-                              });
-                            },
-                            activeColor: AppTheme.primaryTeal,
-                            checkColor: AppTheme.backgroundDark,
+                      Card(
+                        color: AppTheme.getCard(context),
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.borderRadiusSmall,
                           ),
+                          side: BorderSide(
+                            color: AppTheme.primaryTeal.withOpacity(0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            CheckboxListTile(
+                              title: Text(
+                                'Create as online tournament',
+                                style: TextStyle(
+                                  color: AppTheme.getTextPrimary(context),
+                                ),
+                                overflow: TextOverflow.visible,
+                                softWrap: true,
+                              ),
+                              subtitle: const Text(
+                                'Enable sharing with game code and real-time sync',
+                                style: AppTheme.smallText,
+                                overflow: TextOverflow.visible,
+                                softWrap: true,
+                              ),
+                              value: createOnline,
+                              onChanged: (value) {
+                                setState(() {
+                                  createOnline = value ?? false;
+                                });
+                              },
+                              activeColor: AppTheme.primaryTeal,
+                              checkColor: AppTheme.backgroundDark,
+                            ),
 
-                          // Access Mode Selection (conditional - only for online)
-                          if (createOnline) ...[
-                            // Divider line
-                            Container(
-                              height: 1,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                            // Access Mode Selection (conditional - only for online)
+                            if (createOnline) ...[
+                              // Divider line
+                              Container(
+                                height: 1,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                color: AppTheme.borderGray.withOpacity(0.3),
                               ),
-                              color: AppTheme.borderGray.withOpacity(0.3),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Editor Password (Optional)',
-                                    style: AppTheme.titleText,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Leave empty: Everyone joins as editor\nSet password: Guests need password to edit, otherwise they join as viewer',
-                                    style: AppTheme.smallText,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _editorPasswordController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Password',
-                                      hintText: 'Optional - for editor access',
-                                      border: OutlineInputBorder(),
-                                      prefixIcon: Icon(Icons.lock_outline),
+                              Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Editor Password (Optional)',
+                                      style: AppTheme.titleText,
                                     ),
-                                    obscureText: true,
-                                  ),
-                                ],
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      'Leave empty: Everyone joins as editor\nSet password: Guests need password to edit, otherwise they join as viewer',
+                                      style: AppTheme.smallText,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: _editorPasswordController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Password',
+                                        hintText:
+                                            'Optional - for editor access',
+                                        border: OutlineInputBorder(),
+                                        prefixIcon: Icon(Icons.lock_outline),
+                                      ),
+                                      obscureText: true,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
                     const SizedBox(height: AppTheme.spacingLarge),
                     Row(
                       children: [

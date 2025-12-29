@@ -25,158 +25,197 @@ class ProOfferScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: proProvider.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    // Header Icon
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryTeal.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.workspace_premium,
-                        size: 64,
-                        color: AppTheme.primaryTeal,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Title
-                    Text(
-                      'Upgrade to Pro',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.getTextPrimary(context),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Unlock the full potential of Padel Manager',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppTheme.getTextSecondary(context),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 40),
-
-                    // Features List
-                    _buildFeatureRow(context, Icons.cloud_queue, 'Create Online Tournaments'),
-                    _buildFeatureRow(context, Icons.group_add, 'Host Remote Mixers & Team Events'),
-                    _buildFeatureRow(context, Icons.bar_chart, 'Advanced Player Statistics'),
-                    _buildFeatureRow(context, Icons.sync, 'Cloud Sync Across Devices'),
-
-                    const SizedBox(height: 40),
-
-                    // Price Card / Subscribe Button
-                    if (package != null)
+        child:
+            proProvider.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      // Header Icon
                       Container(
-                        width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: AppTheme.getCard(context),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppTheme.primaryTeal, width: 2),
+                          color: AppTheme.primaryTeal.withOpacity(0.1),
+                          shape: BoxShape.circle,
                         ),
-                        child: Column(
+                        child: const Icon(
+                          Icons.stars_rounded,
+                          size: 64,
+                          color: AppTheme.primaryTeal,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Title
+                      Text(
+                        'Upgrade to Pro',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.getTextPrimary(context),
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Unlock the full potential of Padel Flow',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: AppTheme.getTextSecondary(context),
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 40),
+
+                      // Features List
+                      _buildFeatureRow(
+                        context,
+                        Icons.emoji_events,
+                        'Team Tournaments (Round Robin, Knockout, Groups)',
+                      ),
+                      _buildFeatureRow(
+                        context,
+                        Icons.cloud_queue,
+                        'Create Online Tournaments',
+                      ),
+                      _buildFeatureRow(
+                        context,
+                        Icons.groups,
+                        'Up to 16 Players (vs 7 in Free)',
+                      ),
+                      _buildFeatureRow(
+                        context,
+                        Icons.event,
+                        '20 Tournaments/Month (vs 3 in Free)',
+                      ),
+                      _buildFeatureRow(
+                        context,
+                        Icons.sync,
+                        'Multi-Device Cloud Sync',
+                      ),
+
+                      const SizedBox(height: 40),
+
+                      // Price Card / Subscribe Button
+                      if (package != null)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: AppTheme.getCard(context),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppTheme.primaryTeal,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Pro Access',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.getTextPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                package.storeProduct.priceString,
+                                style: const TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.primaryTeal,
+                                ),
+                              ),
+                              Text(
+                                'per month',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.getTextSecondary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: () async {
+                                    final success = await proProvider
+                                        .purchasePro(package);
+                                    if (success && context.mounted) {
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Welcome to Pro!'),
+                                          backgroundColor:
+                                              AppTheme.successGreen,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  style: AppTheme.primaryButton(),
+                                  child: const Text('Subscribe Now'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const Text(
+                          'No products available. Please check configuration.',
+                          style: TextStyle(color: AppTheme.errorRed),
+                        ),
+
+                      const SizedBox(height: 24),
+
+                      // Restore Purchases
+                      TextButton(
+                        onPressed: () async {
+                          final success = await proProvider.restorePurchases();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  success
+                                      ? 'Purchases restored!'
+                                      : 'No active subscriptions found.',
+                                ),
+                                backgroundColor:
+                                    success
+                                        ? AppTheme.successGreen
+                                        : AppTheme.textSecondary,
+                              ),
+                            );
+                            if (success) Navigator.pop(context);
+                          }
+                        },
+                        child: const Text('Restore Purchases'),
+                      ),
+
+                      const SizedBox(height: 16),
+                      Center(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 16,
+                          runSpacing: 8,
                           children: [
-                            Text(
-                              'Pro Access',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.getTextPrimary(context),
-                              ),
+                            _buildLink(
+                              'Privacy Policy',
+                              'https://padel-flow.web.app/privacy_policy.html',
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              package.storeProduct.priceString,
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.primaryTeal,
-                              ),
-                            ),
-                            Text(
-                              'per month',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppTheme.getTextSecondary(context),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                onPressed: () async {
-                                  final success = await proProvider.purchasePro(package);
-                                  if (success && context.mounted) {
-                                    Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Welcome to Pro!'),
-                                        backgroundColor: AppTheme.successGreen,
-                                      ),
-                                    );
-                                  }
-                                },
-                                style: AppTheme.primaryButton(),
-                                child: const Text('Subscribe Now'),
-                              ),
+                            _buildLink(
+                              'Terms of Service',
+                              'https://padel-flow.web.app/privacy_policy.html',
                             ),
                           ],
                         ),
-                      )
-                    else
-                      const Text(
-                        'No products available. Please check configuration.',
-                        style: TextStyle(color: AppTheme.errorRed),
                       ),
-
-                    const SizedBox(height: 24),
-
-                    // Restore Purchases
-                    TextButton(
-                      onPressed: () async {
-                        final success = await proProvider.restorePurchases();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(success 
-                                ? 'Purchases restored!' 
-                                : 'No active subscriptions found.'),
-                              backgroundColor: success ? AppTheme.successGreen : AppTheme.textSecondary,
-                            ),
-                          );
-                          if (success) Navigator.pop(context);
-                        }
-                      },
-                      child: const Text('Restore Purchases'),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Legal Links
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildLink('Privacy Policy', 'https://your-privacy-policy-url.com'),
-                        const SizedBox(width: 16),
-                        const Text('•', style: TextStyle(color: AppTheme.textSecondary)),
-                        const SizedBox(width: 16),
-                        _buildLink('Terms of Service', 'https://your-terms-url.com'),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
       ),
     );
   }

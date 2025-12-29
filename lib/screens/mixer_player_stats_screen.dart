@@ -20,13 +20,15 @@ class MixerPlayerStatsScreen extends StatelessWidget {
     int wins = 0;
     int losses = 0;
     final opponentStats = <String, Map<String, int>>{};
+    final teammateStats = <String, Map<String, int>>{}; // NEW: Track wins/losses WITH teammates
     final List<Map<String, dynamic>> wonMatches = [];
     final List<Map<String, dynamic>> lostMatches = [];
 
-    // Initialize opponent stats for all other players
+    // Initialize stats for all other players
     for (var player in allPlayers) {
       if (player.name != playerName) {
         opponentStats[player.name] = {'wins': 0, 'losses': 0};
+        teammateStats[player.name] = {'wins': 0, 'losses': 0}; // NEW
       }
     }
 
@@ -71,7 +73,7 @@ class MixerPlayerStatsScreen extends StatelessWidget {
         lostMatches.add(matchInfo);
       }
 
-      // Track stats: wins/losses ONLY against opposing team
+      // Track stats: wins/losses AGAINST opposing team
       for (var opponent in opponentTeam) {
         if (opponentStats.containsKey(opponent)) {
           if (won) {
@@ -79,6 +81,15 @@ class MixerPlayerStatsScreen extends StatelessWidget {
           } else {
             opponentStats[opponent]!['losses'] = (opponentStats[opponent]!['losses'] ?? 0) + 1;
           }
+        }
+      }
+
+      // NEW: Track stats: wins/losses WITH teammate
+      if (teammate.isNotEmpty && teammateStats.containsKey(teammate)) {
+        if (won) {
+          teammateStats[teammate]!['wins'] = (teammateStats[teammate]!['wins'] ?? 0) + 1;
+        } else {
+          teammateStats[teammate]!['losses'] = (teammateStats[teammate]!['losses'] ?? 0) + 1;
         }
       }
     }
@@ -91,6 +102,7 @@ class MixerPlayerStatsScreen extends StatelessWidget {
       'losses': losses,
       'winRate': winRate,
       'opponentStats': opponentStats,
+      'teammateStats': teammateStats, // NEW
       'wonMatches': wonMatches,
       'lostMatches': lostMatches,
     };
@@ -276,6 +288,7 @@ class MixerPlayerStatsScreen extends StatelessWidget {
     final losses = stats['losses'] as int;
     final winRate = stats['winRate'] as double;
     final opponentStats = stats['opponentStats'] as Map<String, Map<String, int>>;
+    final teammateStats = stats['teammateStats'] as Map<String, Map<String, int>>; // NEW
     final wonMatches = stats['wonMatches'] as List<Map<String, dynamic>>;
     final lostMatches = stats['lostMatches'] as List<Map<String, dynamic>>;
 
@@ -376,9 +389,13 @@ class MixerPlayerStatsScreen extends StatelessWidget {
             const SizedBox(height: AppTheme.spacingLarge),
 
             // Opponent Stats Table (moved before match details)
-            Text(
-              'Performance vs Other Players',
-              style: AppTheme.titleText,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Performance vs Other Players',
+                style: AppTheme.titleText.copyWith(fontSize: 16),
+              ),
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             Card(
@@ -401,7 +418,7 @@ class MixerPlayerStatsScreen extends StatelessWidget {
                           Expanded(
                             flex: 2,
                             child: Text(
-                              'Player',
+                              'Opponent',
                               style: AppTheme.labelText.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -486,15 +503,136 @@ class MixerPlayerStatsScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppTheme.spacingLarge),
 
+            // NEW: Teammate Stats Table (Performance WITH)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Performance WITH Other Players',
+                style: AppTheme.titleText.copyWith(fontSize: 16),
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingMedium),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppTheme.spacingMedium),
+                child: Column(
+                  children: [
+                    // Table Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppTheme.spacingSmall,
+                        horizontal: AppTheme.spacingMedium,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.getCard(context),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              'Teammate',
+                              style: AppTheme.labelText.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Won',
+                              style: AppTheme.labelText.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.successGreen,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Lost',
+                              style: AppTheme.labelText.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.errorRed,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    // Table Rows
+                    ...teammateStats.entries.map((entry) {
+                      final teammateName = entry.key;
+                      final teammateWins = entry.value['wins'] ?? 0;
+                      final teammateLosses = entry.value['losses'] ?? 0;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: AppTheme.spacingXSmall),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppTheme.spacingSmall,
+                          horizontal: AppTheme.spacingMedium,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.getSurface(context),
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                teammateName,
+                                style: AppTheme.bodyText,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                '$teammateWins',
+                                style: AppTheme.bodyText.copyWith(
+                                  color: AppTheme.successGreen,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                '$teammateLosses',
+                                style: AppTheme.bodyText.copyWith(
+                                  color: AppTheme.errorRed,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingLarge),
+
             // Matches Won Section (moved to end)
             if (wonMatches.isNotEmpty) ...[
               Row(
                 children: [
                   const Icon(Icons.emoji_events, color: AppTheme.successGreen, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    'Matches Won ($wins)',
-                    style: AppTheme.titleText.copyWith(color: AppTheme.successGreen),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Matches Won ($wins)',
+                        style: AppTheme.titleText.copyWith(color: AppTheme.successGreen, fontSize: 16),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -509,9 +647,15 @@ class MixerPlayerStatsScreen extends StatelessWidget {
                 children: [
                   const Icon(Icons.cancel, color: AppTheme.errorRed, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    'Matches Lost ($losses)',
-                    style: AppTheme.titleText.copyWith(color: AppTheme.errorRed),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Matches Lost ($losses)',
+                        style: AppTheme.titleText.copyWith(color: AppTheme.errorRed, fontSize: 16),
+                      ),
+                    ),
                   ),
                 ],
               ),

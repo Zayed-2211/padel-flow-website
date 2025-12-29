@@ -64,29 +64,31 @@ class UnifiedTournament {
 
     // Count from rounds (round robin)
     for (var round in team.rounds ?? <Round>[]) {
-      totalMatches = totalMatches + round.matches.length;
-      completedMatches =
-          completedMatches +
-          round.matches.where((m) => m.status == MatchStatus.completed).length;
+      for (var match in round.matches) {
+        if (match.isBye) continue; // Skip BYE matches
+        totalMatches++;
+        // Use isDone helper which includes finished, completed, walkover
+        if (match.status.isDone) completedMatches++;
+      }
     }
 
     // Count from stages (knockout)
     for (var stage in team.stages ?? <Stage>[]) {
-      totalMatches = totalMatches + stage.matches.length;
-      completedMatches =
-          completedMatches +
-          stage.matches.where((m) => m.status == MatchStatus.completed).length;
+      for (var match in stage.matches) {
+        if (match.isBye) continue; // Skip BYE matches
+        totalMatches++;
+        if (match.status.isDone) completedMatches++;
+      }
     }
 
     // Count from groups (group stage)
     for (var group in team.groups ?? <Group>[]) {
       for (var round in group.rounds) {
-        totalMatches = totalMatches + round.matches.length;
-        completedMatches =
-            completedMatches +
-            round.matches
-                .where((m) => m.status == MatchStatus.completed)
-                .length;
+        for (var match in round.matches) {
+          if (match.isBye) continue; // Skip BYE matches
+          totalMatches++;
+          if (match.status.isDone) completedMatches++;
+        }
       }
     }
 

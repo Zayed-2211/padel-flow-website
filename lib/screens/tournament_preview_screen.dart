@@ -164,13 +164,7 @@ class _TournamentPreviewScreenState extends State<TournamentPreviewScreen>
         ],
       ),
       actions: [
-        // Settings button (future: open settings tab)
-        IconButton(
-          icon: const Icon(Icons.settings, color: AppTheme.textSecondary, size: 20),
-          onPressed: () {
-            // TODO: Open settings sheet
-          },
-        ),
+        // Settings button removed as it was non-functional
       ],
     );
   }

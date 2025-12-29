@@ -9,8 +9,10 @@ import '../app_theme.dart';
 import '../main.dart';
 import '../models/mixer_tournament_models.dart';
 import '../services/mixer_firebase_service.dart';
+import '../widgets/tournament_expiry_banner.dart';
 import 'mixer_tournament_screen.dart';
 import 'mixer_player_stats_screen.dart';
+import '../services/report_service.dart';
 
 /// Live tournament screen with real-time updates from Firestore
 class LiveMixerScreen extends StatefulWidget {
@@ -31,8 +33,7 @@ class LiveMixerScreen extends StatefulWidget {
 }
 
 class _LiveMixerScreenState extends State<LiveMixerScreen> {
-  final MixerFirebaseService _tournamentService =
-      MixerFirebaseService();
+  final MixerFirebaseService _tournamentService = MixerFirebaseService();
 
   TournamentState? state;
   bool isLoading = true;
@@ -41,6 +42,11 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
 
   // Creator ID for determining admin status
   String? creatorId;
+
+  // Expiry and connection tracking
+  DateTime? _expiresAt;
+  int _maxConnections = 10;
+  bool _hasIncrementedConnection = false;
 
   @override
   void initState() {
@@ -111,6 +117,21 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
         final data = doc.data()!;
 
         creatorId = data['creatorId'] as String?;
+
+        // Extract expiry and connection info
+        final expiresAtTimestamp = data['expiresAt'] as Timestamp?;
+        _expiresAt = expiresAtTimestamp?.toDate();
+        _maxConnections = (data['maxConnections'] as int?) ?? 10;
+
+        // Check if tournament has expired
+        if (_tournamentService.isTournamentExpired(data)) {
+          return _buildExpiredScreen();
+        }
+
+        // Increment connection count (only once)
+        if (!_hasIncrementedConnection) {
+          _incrementConnection();
+        }
 
         // Parse tournament state
         final tournamentData = data['tournamentData'] as Map<String, dynamic>?;
@@ -310,8 +331,82 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
     }
   }
 
+  Future<void> _incrementConnection() async {
+    final success = await _tournamentService.incrementConnection(
+      widget.gameCode,
+    );
+    if (success) {
+      _hasIncrementedConnection = true;
+    } else {
+      // Connection limit reached
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (context) =>
+                  ConnectionLimitDialog(maxConnections: _maxConnections),
+        ).then((_) => Navigator.pop(context));
+      }
+    }
+  }
+
+  Widget _buildExpiredScreen() {
+    return Scaffold(
+      backgroundColor: AppTheme.getBackground(context),
+      appBar: AppBar(
+        title: const Text('Tournament Expired'),
+        backgroundColor: AppTheme.getBackground(context),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.timer_off,
+                size: 64,
+                color: AppTheme.warningAmber,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'This online tournament has expired',
+                style: TextStyle(
+                  color: AppTheme.getTextPrimary(context),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Online tournaments are valid for 48 hours after creation.',
+                style: TextStyle(color: AppTheme.getTextSecondary(context)),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryTeal,
+                ),
+                child: const Text('Go Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    // Decrement connection count when leaving
+    if (_hasIncrementedConnection && state?.gameCode != null) {
+      _tournamentService.decrementConnection(state!.gameCode!);
+    }
+
     // Save to history when leaving
     _saveToHistory();
     super.dispose();
@@ -469,7 +564,9 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
                                     Text(
                                       ' | ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
+                                        color: AppTheme.getTextSecondary(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                     Text(
@@ -482,7 +579,9 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
                                     Text(
                                       ' (Serving: ',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
+                                        color: AppTheme.getTextSecondary(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                     Text(
@@ -495,7 +594,9 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
                                     Text(
                                       ')',
                                       style: AppTheme.smallText.copyWith(
-                                        color: AppTheme.getTextSecondary(context),
+                                        color: AppTheme.getTextSecondary(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -798,79 +899,155 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
   Widget _buildViewOnlyTournament() {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tournament (View Only)'),
+        title: const Text('Tournament'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.share),
-            onPressed: () => _showGameCodeDialog(context),
-            tooltip: 'Share game code',
-          ),
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Icon(Icons.visibility, color: AppTheme.textSecondary),
+          // Report Button
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'report') {
+                // Determine current user ID if available
+                final userId = FirebaseAuth.instance.currentUser?.uid;
+                ReportService.showReportDialog(
+                  context,
+                  targetId: widget.gameCode,
+                  type: 'tournament_mixer',
+                  reportedByUserId: userId,
+                );
+              } else if (value == 'share') {
+                _showGameCodeDialog(context);
+              }
+            },
+            itemBuilder:
+                (context) => [
+                  const PopupMenuItem(
+                    value: 'share',
+                    child: Row(
+                      children: [
+                        Icon(Icons.share, size: 20),
+                        SizedBox(width: 8),
+                        Text('Share Code'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'report',
+                    child: Row(
+                      children: [
+                        Icon(Icons.flag, size: 20, color: AppTheme.errorRed),
+                        SizedBox(width: 8),
+                        Text(
+                          'Report Tournament',
+                          style: TextStyle(color: AppTheme.errorRed),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppTheme.spacingMedium),
-            child: Column(
-              children: [
-                Text(
-                  '${state!.players.length} Players · ${state!.schedule.length} Total Sets',
-                  style: AppTheme.bodyTextSecondary,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        child: Column(
+          children: [
+            // Header with game code
+            Container(
+              padding: const EdgeInsets.all(AppTheme.spacingMedium),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryTeal.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(
+                  AppTheme.borderRadiusMedium,
                 ),
-                const SizedBox(height: AppTheme.spacingSmall),
-                // Permission indicator
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spacingSmall,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.textSecondary.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(
-                      AppTheme.borderRadiusSmall,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                border: Border.all(
+                  color: AppTheme.primaryTeal.withOpacity(0.5),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.visibility,
-                        size: 16,
-                        color: AppTheme.getTextSecondary(context),
-                      ),
-                      SizedBox(width: 4),
                       Text(
-                        'View Only - Updates automatically',
-                        style: TextStyle(
-                          color: AppTheme.getTextSecondary(context),
-                          fontSize: 12,
+                        'TOURNAMENT CODE',
+                        style: AppTheme.smallText.copyWith(
+                          color: AppTheme.primaryTeal,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.gameCode,
+                        style: AppTheme.heroText.copyWith(
+                          color: AppTheme.getTextPrimary(context),
+                          fontSize: 24,
                         ),
                       ),
                     ],
                   ),
+                  IconButton(
+                    icon: const Icon(Icons.copy, color: AppTheme.primaryTeal),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: widget.gameCode));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Code copied!'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingMedium),
+
+            // Rankings Button
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showRankings,
+                icon: const Icon(Icons.leaderboard),
+                label: const Text('View Rankings'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
                 ),
-              ],
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(AppTheme.spacingMedium),
-              itemCount: state!.schedule.length,
-              itemBuilder: (context, index) {
-                return _buildViewOnlyMatchCard(state!.schedule[index], index);
-              },
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showRankings,
-        backgroundColor: AppTheme.primaryTeal,
-        child: const Icon(Icons.leaderboard),
+            const SizedBox(height: AppTheme.spacingLarge),
+
+            // Match List
+            if (state != null && state!.schedule.isNotEmpty) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Matches',
+                  style: AppTheme.titleText.copyWith(
+                    color: AppTheme.getTextPrimary(context),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingMedium),
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: state!.schedule.length,
+                itemBuilder: (context, index) {
+                  final match = state!.schedule[index];
+                  return _buildViewOnlyMatchCard(match, index);
+                },
+              ),
+            ] else ...[
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32.0),
+                  child: Text('No matches scheduled yet'),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -168,6 +168,9 @@ class TournamentState {
   currentRotationGroup; // For 6-player format: tracks which group (0, 1, or 2) to use on extend
   bool autoSort; // Whether to automatically resort schedule during tournament
   GameFormat gameFormat; // Game format for the tournament
+  bool isDynamic; // Whether this tournament uses dynamic generation logic
+  List<String>
+  sitOutQueue; // Sit-out rotation queue for 5-player format (persisted)
 
   TournamentState({
     this.players = const [],
@@ -187,6 +190,8 @@ class TournamentState {
     this.currentRotationGroup = 0,
     this.autoSort = true, // Default to true for new tournaments
     this.gameFormat = GameFormat.mix, // Default to mix for flexibility
+    this.isDynamic = false, // Default to legacy (false)
+    this.sitOutQueue = const [], // Initialize empty sit-out queue
   });
 
   Map<String, dynamic> toJson() => {
@@ -207,6 +212,8 @@ class TournamentState {
     'currentRotationGroup': currentRotationGroup,
     'autoSort': autoSort,
     'gameFormat': gameFormat.index,
+    'isDynamic': isDynamic,
+    'sitOutQueue': sitOutQueue,
   };
 
   factory TournamentState.fromJson(
@@ -240,8 +247,16 @@ class TournamentState {
     currentRotationGroup: json['currentRotationGroup'] ?? 0,
     autoSort: json['autoSort'] ?? true,
     gameFormat:
-        json['gameFormat'] != null
+        json['gameFormat'] != null &&
+                json['gameFormat'] is int &&
+                json['gameFormat'] >= 0 &&
+                json['gameFormat'] < GameFormat.values.length
             ? GameFormat.values[json['gameFormat']]
-            : GameFormat.mix, // Default for old tournaments
+            : GameFormat.mix, // Safe default for old/invalid tournaments
+    isDynamic: json['isDynamic'] ?? false,
+    sitOutQueue:
+        json['sitOutQueue'] != null
+            ? List<String>.from(json['sitOutQueue'])
+            : [],
   );
 }

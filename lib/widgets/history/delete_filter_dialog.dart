@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app_theme.dart';
 import '../../models/unified_tournament.dart';
 import '../../models/mixer_tournament_models.dart';
+import '../../services/team_tournament_storage.dart';
 
 class DeleteFilterDialog extends StatefulWidget {
   final List<UnifiedTournament> allTournaments;
@@ -434,48 +435,79 @@ class _DeleteFilterDialogState extends State<DeleteFilterDialog> {
   ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final idsToDelete =
-          toDelete.map((t) => t.id).where((id) => id != null).toSet();
 
-      // Load history
-      final historyStr = prefs.getString('padelTournamentsHistory');
-      if (historyStr != null) {
-        final historyJson = jsonDecode(historyStr) as List;
-        final remainingHistory =
-            historyJson.where((item) {
-              try {
-                // We need to check if the item's ID is in idsToDelete.
-                // The item is a JSON map.
-                // We can try to parse it as TournamentState to get the ID.
-                final t = TournamentState.fromJson(item);
-                return t.id == null || !idsToDelete.contains(t.id);
-              } catch (e) {
-                return true; // Keep if error parsing
-              }
-            }).toList();
+      // Separate mixer and team tournaments
+      final mixerToDelete = toDelete.where((t) => t.type == 'mixer').toList();
+      final teamToDelete = toDelete.where((t) => t.type == 'team').toList();
 
-        if (remainingHistory.isEmpty) {
-          await prefs.remove('padelTournamentsHistory');
-        } else {
-          await prefs.setString(
-            'padelTournamentsHistory',
-            jsonEncode(remainingHistory),
-          );
+      final mixerIdsToDelete =
+          mixerToDelete.map((t) => t.id).where((id) => id != null).toSet();
+      final teamIdsToDelete =
+          teamToDelete
+              .map((t) => t.id as int?)
+              .where((id) => id != null)
+              .cast<int>()
+              .toSet();
+
+      // Delete mixer tournaments from history
+      if (mixerIdsToDelete.isNotEmpty) {
+        final historyStr = prefs.getString('padelTournamentsHistory');
+        if (historyStr != null) {
+          final historyJson = jsonDecode(historyStr) as List;
+          final remainingHistory =
+              historyJson.where((item) {
+                try {
+                  final t = TournamentState.fromJson(item);
+                  return t.id == null || !mixerIdsToDelete.contains(t.id);
+                } catch (e) {
+                  return true; // Keep if error parsing
+                }
+              }).toList();
+
+          if (remainingHistory.isEmpty) {
+            await prefs.remove('padelTournamentsHistory');
+          } else {
+            await prefs.setString(
+              'padelTournamentsHistory',
+              jsonEncode(remainingHistory),
+            );
+          }
+        }
+
+        // Check if active mixer tournament should be deleted
+        final activeStr = prefs.getString('padelTournamentState');
+        if (activeStr != null) {
+          try {
+            final activeJson = jsonDecode(activeStr);
+            final activeTournament = TournamentState.fromJson(activeJson);
+            if (activeTournament.id != null &&
+                mixerIdsToDelete.contains(activeTournament.id)) {
+              await prefs.remove('padelTournamentState');
+            }
+          } catch (e) {
+            if (kDebugMode) print('Error checking active mixer tournament: $e');
+          }
         }
       }
 
-      // Check if active tournament should be deleted
-      final activeStr = prefs.getString('padelTournamentState');
-      if (activeStr != null) {
-        try {
-          final activeJson = jsonDecode(activeStr);
-          final activeTournament = TournamentState.fromJson(activeJson);
-          if (activeTournament.id != null &&
-              idsToDelete.contains(activeTournament.id)) {
-            await prefs.remove('padelTournamentState');
+      // Delete team tournaments from history
+      if (teamIdsToDelete.isNotEmpty) {
+        final teamStorage = TeamTournamentStorage();
+
+        for (final id in teamIdsToDelete) {
+          try {
+            await teamStorage.deleteFromHistory(id);
+          } catch (e) {
+            if (kDebugMode) print('Error deleting team tournament $id: $e');
           }
-        } catch (e) {
-          if (kDebugMode) print('Error checking active tournament: $e');
+        }
+
+        // Check if active team tournament should be deleted
+        final activeTeam = await teamStorage.loadActiveTournament();
+        if (activeTeam != null &&
+            activeTeam.tournamentId != null &&
+            teamIdsToDelete.contains(activeTeam.tournamentId)) {
+          await teamStorage.clearActiveTournament();
         }
       }
 

@@ -849,7 +849,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
                 maxLength: maxPlayerNameLength,
                 decoration: InputDecoration(
-                  hintText: 'P1',
+                  hintText: 'Player 1',
                   hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
                   counterText: '', // Hide counter
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -895,7 +895,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
                 maxLength: maxPlayerNameLength,
                 decoration: InputDecoration(
-                  hintText: 'P2',
+                  hintText: 'Player 2',
                   hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
                   counterText: '', // Hide counter
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1140,18 +1140,18 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         teamName = combined.length > 35 ? combined.substring(0, 35) : combined;
       } else if (hasP1) {
         // Only P1: "Name +1"
-        teamName = '$p1Display +1';
+        teamName = '$p1Display + 1';
       } else if (hasP2) {
         // Only P2: "Name +1"
-        teamName = '$p2Display +1';
+        teamName = '$p2Display + 1';
       } else {
         // No players: use "Team N" format
         teamName = 'Team ${i + 1}';
       }
       
       // For player fields, use display name or default
-      final p1Final = p1Display.isEmpty ? 'P1' : p1Display;
-      final p2Final = p2Display.isEmpty ? 'P2' : p2Display;
+      final p1Final = p1Display;
+      final p2Final = p2Display;
       
       teams.add(
         Team(
@@ -1370,7 +1370,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
-            margin: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
             duration: const Duration(seconds: 3),
           ),
         );

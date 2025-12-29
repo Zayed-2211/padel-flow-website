@@ -27,12 +27,13 @@ class TieBreakerService {
       return TieBreakerAnalysis(needsTieBreaker: false);
     }
 
-    // Sort standings by points, sets won, games won
+    // Sort standings using consistent order: Points → Sets Won → Games Won → Team Name
     final sorted = List<Standing>.from(standings);
     sorted.sort((a, b) {
       if (a.points != b.points) return b.points.compareTo(a.points);
       if (a.setsWon != b.setsWon) return b.setsWon.compareTo(a.setsWon);
-      return b.gamesWon.compareTo(a.gamesWon);
+      if (a.gamesWon != b.gamesWon) return b.gamesWon.compareTo(a.gamesWon);
+      return a.teamName.compareTo(b.teamName);
     });
 
     // Check for 3-way tie (1st = 2nd = 3rd)
@@ -239,11 +240,12 @@ class TieBreakerService {
           );
         }).toList();
 
-    // Sort updated standings
+    // Sort updated standings using consistent order: Points → Sets Won → Games Won → Team Name
     updatedStandings.sort((a, b) {
       if (a.points != b.points) return b.points.compareTo(a.points);
       if (a.setsWon != b.setsWon) return b.setsWon.compareTo(a.setsWon);
-      return b.gamesWon.compareTo(a.gamesWon);
+      if (a.gamesWon != b.gamesWon) return b.gamesWon.compareTo(a.gamesWon);
+      return a.teamName.compareTo(b.teamName);
     });
 
     return updatedStandings;
@@ -258,7 +260,8 @@ class TieBreakerService {
     sorted.sort((a, b) {
       if (a.points != b.points) return b.points.compareTo(a.points);
       if (a.setsWon != b.setsWon) return b.setsWon.compareTo(a.setsWon);
-      return b.gamesWon.compareTo(a.gamesWon);
+      if (a.gamesWon != b.gamesWon) return b.gamesWon.compareTo(a.gamesWon);
+      return a.teamName.compareTo(b.teamName);
     });
 
     return {

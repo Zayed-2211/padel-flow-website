@@ -17,6 +17,8 @@ class RoundDetailScreen extends StatefulWidget {
   final bool canEditSchedule;
   /// Can edit results - true for editors when tournament is started
   final bool canEditResults;
+  /// Is tournament in draft mode
+  final bool isDraft;
 
   const RoundDetailScreen({
     Key? key,
@@ -26,6 +28,7 @@ class RoundDetailScreen extends StatefulWidget {
     required this.onRoundUpdated,
     this.canEditSchedule = false,
     this.canEditResults = false,
+    this.isDraft = false,
   }) : super(key: key);
 
   /// Effective schedule edit permission (viewers get false)
@@ -350,7 +353,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        match.teamHome.player1,
+                        match.teamHome.player1DisplayName,
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.textSecondary,
@@ -398,7 +401,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        match.teamAway?.player1 ?? '',
+                        match.teamAway?.player1DisplayName ?? '',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.textSecondary,
@@ -528,6 +531,7 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
       builder:
           (context) => MatchEditDialog(
             match: match,
+            isDraft: widget.isDraft,
             onSave: (updatedMatch) {
               _updateMatch(updatedMatch);
             },

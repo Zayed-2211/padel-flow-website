@@ -172,14 +172,20 @@ class TournamentHistoryCard extends StatelessWidget {
                               gradient: LinearGradient(
                                 colors: [
                                   AppTheme.withOpacity(AppTheme.finalGold, 0.2),
-                                  AppTheme.withOpacity(AppTheme.finalGold, 0.05),
+                                  AppTheme.withOpacity(
+                                    AppTheme.finalGold,
+                                    0.05,
+                                  ),
                                 ],
                               ),
                               borderRadius: BorderRadius.circular(
                                 AppTheme.borderRadiusSmall,
                               ),
                               border: Border.all(
-                                color: AppTheme.withOpacity(AppTheme.finalGold, 0.5),
+                                color: AppTheme.withOpacity(
+                                  AppTheme.finalGold,
+                                  0.5,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -507,76 +513,86 @@ class TournamentHistoryCard extends StatelessWidget {
                         },
                       );
                     } else {
-                      // Show team names for team tournaments
+                      // Show team rankings for team tournaments
                       final tournament =
                           unified.tournament as TeamTournamentState;
-                      return tournament.teams
-                          .take(3)
-                          .toList()
-                          .asMap()
-                          .entries
-                          .map((entry) {
-                            final index = entry.key;
-                            final team = entry.value;
 
-                            IconData? medalIcon;
-                            Color medalColor = AppTheme.textSecondary;
+                      // If tournament has final standings, use those
+                      // Otherwise, just show first 3 teams (draft order)
+                      List<Team> rankedTeams;
+                      if (tournament.finalStandings != null &&
+                          tournament.finalStandings!.isNotEmpty) {
+                        rankedTeams =
+                            tournament.finalStandings!
+                                .take(3)
+                                .map((s) => s.team)
+                                .toList();
+                      } else {
+                        rankedTeams = tournament.teams.take(3).toList();
+                      }
 
-                            if (index == 0) {
-                              medalIcon = Icons.emoji_events;
-                              medalColor = AppTheme.finalGold; // Gold
-                            } else if (index == 1) {
-                              medalIcon = Icons.emoji_events;
-                              medalColor = AppTheme.semiSilver; // Silver
-                            } else if (index == 2) {
-                              medalIcon = Icons.emoji_events;
-                              medalColor = AppTheme.thirdPlaceBronze; // Bronze
-                            }
+                      return rankedTeams.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final team = entry.value;
 
-                            return Container(
-                              margin: const EdgeInsets.only(
-                                bottom: AppTheme.spacingXSmall,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppTheme.spacingSmall,
-                                vertical: AppTheme.spacingXSmall,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.getCard(context),
-                                borderRadius: BorderRadius.circular(
-                                  AppTheme.borderRadiusSmall,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  if (medalIcon != null)
-                                    Icon(medalIcon, color: medalColor, size: 16)
-                                  else
-                                    SizedBox(
-                                      width: 18,
-                                      child: Text(
-                                        '${index + 1}.',
-                                        style: AppTheme.smallText.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      team.teamName,
-                                      style: AppTheme.smallText.copyWith(
-                                        fontSize: 11,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
+                        IconData? medalIcon;
+                        Color medalColor = AppTheme.textSecondary;
+
+                        if (index == 0) {
+                          medalIcon = Icons.emoji_events;
+                          medalColor = AppTheme.finalGold; // Gold
+                        } else if (index == 1) {
+                          medalIcon = Icons.emoji_events;
+                          medalColor = AppTheme.semiSilver; // Silver
+                        } else if (index == 2) {
+                          medalIcon = Icons.emoji_events;
+                          medalColor = AppTheme.thirdPlaceBronze; // Bronze
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.only(
+                            bottom: AppTheme.spacingXSmall,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.spacingSmall,
+                            vertical: AppTheme.spacingXSmall,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.getCard(context),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.borderRadiusSmall,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              if (medalIcon != null)
+                                Icon(medalIcon, color: medalColor, size: 16)
+                              else
+                                SizedBox(
+                                  width: 18,
+                                  child: Text(
+                                    '${index + 1}.',
+                                    style: AppTheme.smallText.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
                                     ),
                                   ),
-                                ],
+                                ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  team.teamName,
+                                  style: AppTheme.smallText.copyWith(
+                                    fontSize: 11,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
                               ),
-                            );
-                          });
+                            ],
+                          ),
+                        );
+                      });
                     }
                   })().toList(),
                 ],

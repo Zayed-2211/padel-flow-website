@@ -1,44 +1,26 @@
 {
   "project_info": {
-    "project_number": "1047920570933",
-    "project_id": "padel-manager-47248",
-    "storage_bucket": "padel-manager-47248.firebasestorage.app"
+    "project_number": "1018949565832",
+    "project_id": "padel-flow",
+    "storage_bucket": "padel-flow.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1047920570933:android:776ed39106f3003d63777c",
+        "mobilesdk_app_id": "1:1018949565832:android:af453fc074453269d44e3d",
         "android_client_info": {
           "package_name": "com.padelmanager.padel_manager"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "1047920570933-l5se759n61dqc79ht0fpojf6eheeul49.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.padelmanager.padel_manager",
-            "certificate_hash": "ace8faf7a18dd11c5e06736c7707c6c8b8b7f89f"
-          }
-        },
-        {
-          "client_id": "1047920570933-dh9n1upb60igteqild0m2oi035o0i9d7.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCgMjjKquCRMV59neHYcOuvCfQzK60Amho"
+          "current_key": "AIzaSyABhk_jhNXcTPZoqXGIDd1s1m2cYATxwTc"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "1047920570933-dh9n1upb60igteqild0m2oi035o0i9d7.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

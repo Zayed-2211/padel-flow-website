@@ -8,24 +8,33 @@ import '../models/team_tournament_models.dart';
 class StatusCalculationService {
   /// Calculate status for a round/stage based on match statuses
   ///
-  /// Logic:
-  /// - If all matches are finished/completed/cancelled → finished
-  /// - If any match is playing now/in progress → playingNow
-  /// - If any match is scheduled (and some finished) → playingNow
-  /// - If any match is scheduled (none finished) → scheduled
-  /// - Otherwise → tbd
+  /// Logic (in priority order):
+  /// 1. If any match is playing now/in progress → playingNow
+  /// 2. If all non-BYE matches are done (finished/completed/walkover/cancelled) → finished
+  /// 3. If some matches are done AND some are scheduled/pending/TBD → playingNow (in progress)
+  /// 4. If any match is scheduled (but none done) → scheduled
+  /// 5. If any match is pending (knockout waiting for winners) → tbd
+  /// 6. Otherwise → tbd
   static RoundStatus calculateFromMatches(List<TeamMatch> matches) {
     if (matches.isEmpty) return RoundStatus.tbd;
 
+    int tbdCount = 0;
     int scheduledCount = 0;
     int playingCount = 0;
     int finishedCount = 0;
     int pendingCount = 0;
+    int byeCount = 0;
 
     for (var match in matches) {
+      // BYE matches don't count towards status calculation
+      if (match.isBye) {
+        byeCount++;
+        continue;
+      }
+
       switch (match.status) {
         case MatchStatus.tbd:
-          // TBD matches don't affect status calculation directly
+          tbdCount++;
           break;
         case MatchStatus.pending:
           pendingCount++;
@@ -46,33 +55,36 @@ class StatusCalculationService {
       }
     }
 
-    final total = matches.length;
+    // Total non-BYE matches
+    final activeTotal = matches.length - byeCount;
 
-    // All matches finished
-    if (finishedCount == total) {
+    // If all matches are BYE, consider finished
+    if (activeTotal == 0) {
       return RoundStatus.finished;
     }
 
-    // Any match actively playing
+    // Priority 1: Any match actively playing → playingNow
     if (playingCount > 0) {
       return RoundStatus.playingNow;
     }
 
-    // Mixed state: some scheduled, some finished → still in progress
-    if (scheduledCount > 0 && finishedCount > 0) {
+    // Priority 2: All non-BYE matches are done → finished
+    if (finishedCount == activeTotal) {
+      return RoundStatus.finished;
+    }
+
+    // Priority 3: Some matches done, some not → playingNow (round is in progress)
+    if (finishedCount > 0 &&
+        (scheduledCount > 0 || pendingCount > 0 || tbdCount > 0)) {
       return RoundStatus.playingNow;
     }
 
-    // All/some scheduled, none finished
+    // Priority 4: Some scheduled, none done → scheduled
     if (scheduledCount > 0) {
       return RoundStatus.scheduled;
     }
 
-    // Some pending (knockout matches waiting for previous round)
-    if (pendingCount > 0 && finishedCount > 0) {
-      return RoundStatus.playingNow;
-    }
-
+    // Priority 5: Only TBD and/or pending matches → tbd
     return RoundStatus.tbd;
   }
 
@@ -134,9 +146,10 @@ class StatusCalculationService {
   /// Update a Group with calculated status (also updates inner rounds)
   static Group updateGroupWithStatus(Group group) {
     // First update all round statuses
-    final updatedRounds = group.rounds.map((round) {
-      return updateRoundWithStatus(round);
-    }).toList();
+    final updatedRounds =
+        group.rounds.map((round) {
+          return updateRoundWithStatus(round);
+        }).toList();
 
     // Then calculate group status from all matches
     final groupWithRounds = Group(

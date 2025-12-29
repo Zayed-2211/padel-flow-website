@@ -86,55 +86,154 @@ class TournamentCompletionService {
     }
   }
 
-  /// Round Robin: Use existing standings sorted by points, GD, GW
+  /// Round Robin: Calculate standings from all matches
   static List<FinalStanding> _calculateRoundRobinStandings(
     TeamTournamentState tournament,
   ) {
     final standings = <FinalStanding>[];
 
-    // Get standings from the tournament
-    if (tournament.standings != null &&
-        tournament.standings!.containsKey('overall')) {
-      final overallStandings = tournament.standings!['overall']!;
+    if (tournament.rounds == null || tournament.rounds!.isEmpty) {
+      return standings;
+    }
 
-      // Sort by points, then goal difference, then games won
-      final sorted = List<Standing>.from(overallStandings)..sort((a, b) {
-        if (b.points != a.points) return b.points.compareTo(a.points);
-        if (b.goalDifference != a.goalDifference) {
-          return b.goalDifference.compareTo(a.goalDifference);
-        }
-        return b.gamesWon.compareTo(a.gamesWon);
-      });
+    // Collect all matches from all rounds
+    final allMatches = <TeamMatch>[];
+    for (final round in tournament.rounds!) {
+      allMatches.addAll(round.matches);
+    }
 
-      for (int i = 0; i < sorted.length; i++) {
-        final standing = sorted[i];
-        // Find the team object from tournament teams
-        final team = tournament.teams.firstWhere(
-          (t) => t.teamId == standing.teamId,
-          orElse:
-              () => Team(
-                teamId: standing.teamId,
-                teamName: standing.teamName,
-                player1: '',
-                player2: '',
-              ),
-        );
+    // Calculate standings using StandingsCalculator for consistency
+    final calculatedStandings = _calculateStandingsFromMatches(
+      tournament.teams,
+      allMatches,
+    );
 
-        standings.add(
-          FinalStanding(
-            position: i + 1,
-            team: team,
-            source: 'round_robin',
-            totalWins: standing.matchesWon,
-            totalLosses: standing.matchesLost,
-            totalPoints: standing.points,
-            goalDifference: standing.goalDifference,
-          ),
-        );
-      }
+    // Convert to FinalStanding
+    for (int i = 0; i < calculatedStandings.length; i++) {
+      final standing = calculatedStandings[i];
+      // Find the team object from tournament teams
+      final team = tournament.teams.firstWhere(
+        (t) => t.teamId == standing.teamId,
+        orElse:
+            () => Team(
+              teamId: standing.teamId,
+              teamName: standing.teamName,
+              player1: '',
+              player2: '',
+            ),
+      );
+
+      standings.add(
+        FinalStanding(
+          position: i + 1,
+          team: team,
+          source: 'round_robin',
+          totalWins: standing.matchesWon,
+          totalLosses: standing.matchesLost,
+          totalPoints: standing.points,
+          goalDifference: standing.setsWon - standing.setsLost, // Use sets diff
+        ),
+      );
     }
 
     return standings;
+  }
+
+  /// Calculate standings from matches (internal helper matching StandingsCalculator)
+  static List<Standing> _calculateStandingsFromMatches(
+    List<Team> teams,
+    List<TeamMatch> matches,
+  ) {
+    final standingsMap = <int, Standing>{};
+
+    // Initialize standings for all teams
+    for (final team in teams) {
+      standingsMap[team.teamId] = Standing(
+        teamId: team.teamId,
+        teamName: team.teamName,
+      );
+    }
+
+    // Process completed matches
+    for (final match in matches) {
+      if (match.isBye || !match.status.isDone || match.result == null) {
+        continue;
+      }
+
+      final homeId = match.teamHome.teamId;
+      final awayId = match.teamAway?.teamId;
+      if (awayId == null) continue;
+
+      if (!standingsMap.containsKey(homeId) ||
+          !standingsMap.containsKey(awayId)) {
+        continue;
+      }
+
+      final homeStanding = standingsMap[homeId]!;
+      final awayStanding = standingsMap[awayId]!;
+      final result = match.result!;
+
+      // Update matches played
+      homeStanding.matchesPlayed++;
+      awayStanding.matchesPlayed++;
+
+      // Update sets
+      homeStanding.setsWon += result.setsWonHome;
+      homeStanding.setsLost += result.setsWonAway;
+      awayStanding.setsWon += result.setsWonAway;
+      awayStanding.setsLost += result.setsWonHome;
+
+      // Update games
+      homeStanding.gamesWon += result.totalGamesHome;
+      homeStanding.gamesLost += result.totalGamesAway;
+      awayStanding.gamesWon += result.totalGamesAway;
+      awayStanding.gamesLost += result.totalGamesHome;
+
+      // Determine match winner and update points
+      if (result.winner == 'home') {
+        homeStanding.matchesWon++;
+        awayStanding.matchesLost++;
+        homeStanding.points += 3;
+      } else if (result.winner == 'away') {
+        awayStanding.matchesWon++;
+        homeStanding.matchesLost++;
+        awayStanding.points += 3;
+      } else {
+        // Draw (rare)
+        homeStanding.matchesDrawn++;
+        awayStanding.matchesDrawn++;
+        homeStanding.points++;
+        awayStanding.points++;
+      }
+    }
+
+    // Build DQ status map
+    final teamDqStatus = <int, bool>{};
+    for (final team in teams) {
+      teamDqStatus[team.teamId] = team.isDisqualified;
+    }
+
+    // Sort using consistent order: Points → Sets Won → Games Won → Team Name
+    final sortedStandings = standingsMap.values.toList();
+    sortedStandings.sort((a, b) {
+      // DQ teams rank last
+      final aDq = teamDqStatus[a.teamId] ?? false;
+      final bDq = teamDqStatus[b.teamId] ?? false;
+      if (aDq && !bDq) return 1;
+      if (!aDq && bDq) return -1;
+
+      if (a.points != b.points) return b.points.compareTo(a.points);
+      if (a.setsWon != b.setsWon) return b.setsWon.compareTo(a.setsWon);
+      if (a.gamesWon != b.gamesWon) return b.gamesWon.compareTo(a.gamesWon);
+      return a.teamName.compareTo(b.teamName);
+    });
+
+    // Assign ranks
+    for (int i = 0; i < sortedStandings.length; i++) {
+      sortedStandings[i].rank = i + 1;
+    }
+
+    return sortedStandings;
   }
 
   /// Knockout: Position determined by stage reached

@@ -63,7 +63,7 @@ class MatchCardWidget extends StatelessWidget {
               // Team Home
               _buildTeamRow(
                 match.teamHome.teamName,
-                [match.teamHome.player1, match.teamHome.player2].where((p) => p.isNotEmpty).join(' & '),
+                [match.teamHome.player1DisplayName, match.teamHome.player2DisplayName].where((p) => p.isNotEmpty).join(' & '),
                 match.result?.setsWonHome,
                 isCompleted && match.result?.winner == 'home',
               ),
@@ -86,7 +86,7 @@ class MatchCardWidget extends StatelessWidget {
               if (match.teamAway != null && !match.isBye)
                 _buildTeamRow(
                   match.teamAway!.teamName,
-                  [match.teamAway!.player1, match.teamAway!.player2].where((p) => p?.isNotEmpty == true).join(' & '),
+                  [match.teamAway!.player1DisplayName, match.teamAway!.player2DisplayName].where((p) => p.isNotEmpty).join(' & '),
                   match.result?.setsWonAway,
                   isCompleted && match.result?.winner == 'away',
                 )

@@ -1,3 +1,18 @@
+# ⚠️ CRITICAL SECURITY FILES - NEVER COMMIT THESE! ⚠️
+# Losing these files means you CANNOT update your app on Play Store!
+android/key.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore
+key.properties
+
+# Firebase sensitive files
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+
 # Miscellaneous
 *.class
 *.log
@@ -43,12 +58,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-
-# Keystore files - NEVER commit these!
-*.jks
-*.keystore
-android/key.properties
-key.properties
 
 # Old docs
 old_docs/

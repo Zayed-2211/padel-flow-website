@@ -352,7 +352,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              team.player1,
+              team.player1DisplayName,
               style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
               textAlign: TextAlign.center,
             ),

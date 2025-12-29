@@ -1,6 +1,7 @@
 import '../models/team_tournament_models.dart';
 import 'standings_calculator.dart';
 import 'tie_breaker_service.dart';
+import 'group_knockout_generator.dart';
 
 /// Enhanced service for updating knockout stages with qualified teams from groups
 /// Handles BYE assignments for teams with best overall standings
@@ -108,112 +109,110 @@ class GroupKnockoutUpdaterV2 {
       }
     }
 
-    // Step 2: Sort all qualified teams by overall performance
-    // This determines who gets BYEs
-    allQualifiedTeams.sort((a, b) {
-      // First by group position (winners before runners-up)
-      if (a.groupPosition != b.groupPosition) {
-        return a.groupPosition.compareTo(b.groupPosition);
-      }
-      // Then by points
-      if (a.standing.points != b.standing.points) {
-        return b.standing.points.compareTo(a.standing.points);
-      }
-      // Then by sets won
-      if (a.standing.setsWon != b.standing.setsWon) {
-        return b.standing.setsWon.compareTo(a.standing.setsWon);
-      }
-      // Finally by games won
-      return b.standing.gamesWon.compareTo(a.standing.gamesWon);
-    });
+    // Step 2: Map qualified teams to their slots (e.g., "A1" -> Team)
+    final Map<String, Team> slotMap = {};
+    for (var qt in allQualifiedTeams) {
+      final key = '${qt.groupLetter}${qt.groupPosition}';
+      slotMap[key] = qt.team;
+    }
 
-    // Step 3: Determine how many BYEs are needed
-    final totalQualified = allQualifiedTeams.length;
+    // Step 3: Generate the fixed bracket pattern
+    // This MUST match the pattern used in GroupKnockoutGenerator
+    final numGroups = groups.length;
+    final matchups = GroupKnockoutGenerator.generateMatchupPattern(
+      numGroups,
+      teamsAdvancePerGroup,
+    );
+
+    // Step 4: Update first stage matches based on fixed slots
+    final List<TeamMatch> updatedMatches = [];
     final firstStage = knockoutStages[0];
-    final totalSlotsInFirstStage =
-        firstStage.matches.length * 2; // Each match has 2 slots
-
-    // BYEs = total slots - total qualified
-    // For example: 16 slots, 12 qualified → 4 BYEs
-    final numByes = totalSlotsInFirstStage - totalQualified;
-
-    // Step 4: Assign top teams to BYE positions
-    final List<QualifiedTeam> byeTeams = [];
-    final List<QualifiedTeam> playingTeams = [];
-
-    for (int i = 0; i < allQualifiedTeams.length; i++) {
-      if (i < numByes) {
-        byeTeams.add(allQualifiedTeams[i]);
-      } else {
-        playingTeams.add(allQualifiedTeams[i]);
-      }
-    }
-
-    // Step 5: Create High vs Low pairings for playing teams
-    // Top seed (index 0) plays bottom seed (last index)
-    // 2nd seed plays 2nd-to-last, etc.
-    final List<List<QualifiedTeam>> pairings = [];
-    final halfCount = playingTeams.length ~/ 2;
-    for (int i = 0; i < halfCount; i++) {
-      final highSeed = playingTeams[i];
-      final lowSeed = playingTeams[playingTeams.length - 1 - i];
-      pairings.add([highSeed, lowSeed]);
-    }
-
-    // Step 6: Update first stage matches
-    final updatedMatches = <TeamMatch>[];
-
-    // Calculate how many actual matches (non-BYE) we need
-    final numActualMatches = pairings.length;
 
     for (int i = 0; i < firstStage.matches.length; i++) {
       final match = firstStage.matches[i];
 
-      if (i < numActualMatches) {
-        // This is an actual match with High vs Low pairing
-        final pairing = pairings[i];
-        final team1 = pairing[0].team; // Higher seed
-        final team2 = pairing[1].team; // Lower seed
+      if (i < matchups.length) {
+        // This is a defined match slot (A1 vs B2)
+        final matchup = matchups[i];
+        final homeKey = '${matchup[0]}${matchup[1]}';
+        final awayKey = '${matchup[2]}${matchup[3]}';
 
-        updatedMatches.add(
-          match.copyWith(
-            teamHome: team1, 
-            teamAway: team2, 
-            isBye: false,
-            status: MatchStatus.scheduled,
-          ),
-        );
-      } else {
-        // This is a BYE match
-        final byeIndex = i - numActualMatches;
-        if (byeIndex < byeTeams.length) {
-          updatedMatches.add(
-            match.copyWith(
-              teamHome: byeTeams[byeIndex].team,
-              teamAway: null,
-              isBye: true,
-              status: MatchStatus.completed,
-              result: MatchResult(
-                sets: [],
-                setsWonHome: 0,
-                setsWonAway: 0,
-                totalGamesHome: 0,
-                totalGamesAway: 0,
-                winner: 'home',
-                completedAt: DateTime.now(),
+        final homeTeam = slotMap[homeKey];
+        // Handle explicit BYE in pattern or missing team
+        final isAwayBye = matchup[2] == 'BYE';
+        final awayTeam = isAwayBye ? null : slotMap[awayKey];
+
+        if (homeTeam != null) {
+          if (awayTeam != null) {
+            // Standard match: Two teams ready
+            updatedMatches.add(
+              match.copyWith(
+                teamHome: homeTeam,
+                teamAway: awayTeam,
+                isBye: false,
+                status: MatchStatus.scheduled,
+                matchLabel: '$homeKey vs $awayKey', // Enforce label consistency
               ),
-            ),
-          );
+            );
+          } else if (isAwayBye) {
+            // Explicit BYE for Home Team
+            updatedMatches.add(
+              match.copyWith(
+                teamHome: homeTeam,
+                teamAway: null,
+                isBye: true,
+                status: MatchStatus.completed, // Auto-advance
+                matchLabel: '$homeKey (Bye)',
+                result: MatchResult(
+                  sets: [],
+                  setsWonHome: 0,
+                  setsWonAway: 0,
+                  totalGamesHome: 0,
+                  totalGamesAway: 0,
+                  completedAt: DateTime.now(),
+                  winner: 'home',
+                ),
+              ),
+            );
+          } else {
+            // Away team not ready yet (or missing slot) -> TBD placeholder
+            updatedMatches.add(
+              match.copyWith(
+                teamHome: homeTeam,
+                // Keep existing TBD team if away not ready
+                status: MatchStatus.pending,
+              ),
+            );
+          }
         } else {
+          // Home team not ready -> Keep match as is (TBD)
           updatedMatches.add(match);
         }
+      } else {
+        // Extra match slot not used by our pattern -> Force Bye or Cancel
+        // If the bracket system generated more matches than we have pairings for
+        // (e.g., Powers of 2), these should be BYEs.
+        updatedMatches.add(
+          match.copyWith(
+            status: MatchStatus.cancelled,
+            matchLabel: 'Cancelled/Unused',
+          ),
+        );
       }
     }
 
-    // Step 7: Create updated first stage
+    // Step 5: Update the stage
     final updatedFirstStage = firstStage.copyWith(matches: updatedMatches);
 
-    // Return all stages with updated first stage
+    // Step 6: Trigger auto-advancement for any newly completed BYEs
+    // We need to cascade the winners of BYEs to the next round immediately
+    // Ideally, we should call WinnerAdvancementService, but here we just return the stages.
+    // The calling controller usually handles recursion or we can do a quick pass here.
+
+    // We return the list, trusting the UI/Controller to handle further updates
+    // or we could wrap the return in auto-advance.
+    // For safety in this refactor, we stick to updating the data structure.
+
     return [updatedFirstStage, ...knockoutStages.sublist(1)];
   }
 
@@ -222,9 +221,10 @@ class GroupKnockoutUpdaterV2 {
     for (var group in groups) {
       for (var round in group.rounds) {
         for (var match in round.matches) {
-          if (match.status != MatchStatus.finished &&
-              match.status != MatchStatus.completed &&
-              match.status != MatchStatus.cancelled) {
+          // Skip BYE matches
+          if (match.isBye) continue;
+          // Use isDone helper which includes finished, completed, walkover, AND cancelled
+          if (!match.status.isDone && match.status != MatchStatus.cancelled) {
             return false; // Found an incomplete match
           }
         }

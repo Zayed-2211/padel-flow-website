@@ -124,12 +124,7 @@ class TeamTournamentValidator {
       if (team.teamName.trim().isEmpty) {
         errors.add('Team ${i + 1}: Team name cannot be empty');
       }
-      if (team.player1.trim().isEmpty) {
-        errors.add('Team ${i + 1}: Player 1 name cannot be empty');
-      }
-      if (team.player2.trim().isEmpty) {
-        errors.add('Team ${i + 1}: Player 2 name cannot be empty');
-      }
+      // Player names can be empty (defaults to Player 1/2)
     }
 
     return errors;

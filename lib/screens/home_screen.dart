@@ -7,6 +7,7 @@ import 'tournament_history_screen.dart';
 import 'settings_screen.dart';
 import 'team_tournament_setup_screen.dart';
 import '../services/auth_service.dart';
+import '../services/session_management_service.dart';
 import 'mixer_setup_screen.dart';
 import '../models/mixer_tournament_models.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +16,8 @@ import '../models/sponsor_model.dart';
 import '../services/sponsor_service.dart';
 import 'sponsor_management_screen.dart';
 import 'sponsor_detail_screen.dart';
+import 'pro_details_screen.dart';
+import '../widgets/subscription/pro_info_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,15 +26,97 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final AuthService _authService = AuthService();
   final SponsorService _sponsorService = SponsorService();
   final PageController _sponsorPageController = PageController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Check session validity on startup
+    _validateSession();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sponsorPageController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Validate session when app comes back to foreground
+    if (state == AppLifecycleState.resumed) {
+      _validateSession();
+    }
+  }
+
+  Future<void> _validateSession() async {
+    if (!_authService.isSignedIn) return;
+
+    final result = await _authService.validateSession();
+
+    if (result == SessionValidationResult.invalidatedByAnotherDevice) {
+      // Force logout and show message
+      await _authService.forceLogout();
+      if (mounted) {
+        _showSessionInvalidatedDialog();
+      }
+    }
+  }
+
+  void _showSessionInvalidatedDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.getCard(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.devices, color: AppTheme.warningAmber),
+                const SizedBox(width: 8),
+                const Flexible(
+                  child: Text('Signed Out', style: AppTheme.titleText),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your account was signed in on another device.',
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'For security reasons, only one active session is allowed per account. Please sign in again if you want to use this device.',
+                  style: TextStyle(
+                    color: AppTheme.getTextSecondary(context),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() {}); // Refresh UI
+                },
+                style: AppTheme.primaryButton(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+    );
   }
 
   void _showLoginDialog() {
@@ -72,6 +157,38 @@ class _HomeScreenState extends State<HomeScreen> {
         leadingWidth: 200,
         leading: _buildAppBarAccountButton(),
         actions: [
+          // Pro icon button
+          Consumer<ProProvider>(
+            builder: (context, proProvider, _) {
+              return IconButton(
+                icon: Icon(
+                  Icons.stars_rounded,
+                  color:
+                      proProvider.isPro || proProvider.isAdmin
+                          ? AppTheme.primaryTeal
+                          : AppTheme.textSecondary,
+                ),
+                onPressed: () {
+                  if (proProvider.isPro || proProvider.isAdmin) {
+                    // Navigate to Pro details page
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ProDetailsScreen(),
+                      ),
+                    );
+                  } else {
+                    // Show Pro info dialog for free users
+                    ProInfoDialog.show(context);
+                  }
+                },
+                tooltip:
+                    proProvider.isPro || proProvider.isAdmin
+                        ? 'Pro Subscription'
+                        : 'Upgrade to Pro',
+              );
+            },
+          ),
           // Settings button
           IconButton(
             icon: const Icon(Icons.settings, color: AppTheme.textSecondary),
@@ -101,7 +218,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(
                       AppTheme.borderRadiusLarge,
                     ),
-                    border: Border.all(color: AppTheme.getBorder(context), width: 1),
+                    border: Border.all(
+                      color: AppTheme.getBorder(context),
+                      width: 1,
+                    ),
                   ),
                   padding: const EdgeInsets.all(AppTheme.spacingMedium),
                   child: Column(
@@ -113,14 +233,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         label: 'Mixer Tournament',
                         gradientStart: AppTheme.mixerGradientStart,
                         gradientEnd: AppTheme.mixerGradientEnd,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const MixerSetupScreen(
-                              tournamentType: TournamentType.mixer,
+                        onTap:
+                            () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder:
+                                    (context) => const MixerSetupScreen(
+                                      tournamentType: TournamentType.mixer,
+                                    ),
+                              ),
                             ),
-                          ),
-                        ),
                       ),
                       const SizedBox(height: AppTheme.spacingMedium),
 
@@ -137,13 +259,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 label: 'Team Tournament',
                                 gradientStart: AppTheme.teamGradientStart,
                                 gradientEnd: AppTheme.teamGradientEnd,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const TeamTournamentSetupScreen(),
-                                  ),
-                                ),
+                                onTap:
+                                    () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder:
+                                            (context) =>
+                                                const TeamTournamentSetupScreen(),
+                                      ),
+                                    ),
                               ),
                               const SizedBox(height: AppTheme.spacingMedium),
                             ],
@@ -162,8 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               context,
                               MaterialPageRoute(
                                 builder:
-                                    (context) =>
-                                        const JoinTournamentScreen(),
+                                    (context) => const JoinTournamentScreen(),
                               ),
                             ),
                       ),
@@ -185,11 +308,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                       ),
-                      
+
                       // Admin: Manage Sponsors Button
                       Consumer<ProProvider>(
                         builder: (context, proProvider, _) {
-                          if (!proProvider.isAdmin) return const SizedBox.shrink();
+                          if (!proProvider.isAdmin)
+                            return const SizedBox.shrink();
                           return Column(
                             children: [
                               const SizedBox(height: AppTheme.spacingMedium),
@@ -198,12 +322,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 label: 'Manage Sponsors',
                                 gradientStart: const Color(0xFFE53935),
                                 gradientEnd: const Color(0xFFC62828),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const SponsorManagementScreen(),
-                                  ),
-                                ),
+                                onTap:
+                                    () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder:
+                                            (context) =>
+                                                const SponsorManagementScreen(),
+                                      ),
+                                    ),
                               ),
                             ],
                           );
@@ -212,7 +339,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Sponsors Section
                 const SizedBox(height: AppTheme.spacingLarge),
                 _buildSponsorsSection(),
@@ -282,6 +409,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                       : AppTheme.getTextSecondary(context),
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
+                              shadows: [
+                                Shadow(
+                                  offset: Offset(0, 1),
+                                  blurRadius: 2,
+                                  color: Colors.black.withOpacity(0.3),
+                                ),
+                              ],
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -293,10 +427,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 if (proProvider.isAdmin) {
                                   return Container(
                                     margin: const EdgeInsets.only(top: 2),
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       gradient: const LinearGradient(
-                                        colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                                        colors: [
+                                          Color(0xFFFFD700),
+                                          Color(0xFFFFA500),
+                                        ],
                                       ),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
@@ -312,7 +452,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 } else if (proProvider.isPro) {
                                   return Container(
                                     margin: const EdgeInsets.only(top: 2),
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: AppTheme.primaryTeal,
                                       borderRadius: BorderRadius.circular(4),
@@ -366,11 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.campaign,
-                      color: AppTheme.primaryTeal,
-                      size: 20,
-                    ),
+                    Icon(Icons.campaign, color: AppTheme.primaryTeal, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'Our Sponsors',
@@ -392,13 +531,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: () => setState(() {}), // Force rebuild
                   icon: const Icon(Icons.refresh, size: 16),
                   label: const Text('Retry'),
-                  style: TextButton.styleFrom(foregroundColor: AppTheme.primaryTeal),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.primaryTeal,
+                  ),
                 ),
               ],
             ),
           );
         }
-        
+
         // Show loading indicator while waiting for data
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
@@ -412,11 +553,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.campaign,
-                      color: AppTheme.primaryTeal,
-                      size: 20,
-                    ),
+                    Icon(Icons.campaign, color: AppTheme.primaryTeal, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'Our Sponsors',
@@ -431,15 +568,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: AppTheme.spacingLarge),
                 const SizedBox(
                   height: 40,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
               ],
             ),
           );
         }
-        
+
         final sponsors = snapshot.data ?? [];
-        
+
         return Container(
           decoration: BoxDecoration(
             color: AppTheme.getCard(context),
@@ -452,11 +591,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.campaign,
-                    color: AppTheme.primaryTeal,
-                    size: 20,
-                  ),
+                  Icon(Icons.campaign, color: AppTheme.primaryTeal, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'Our Sponsors',
@@ -469,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: AppTheme.spacingMedium),
-              
+
               if (sponsors.isEmpty)
                 Container(
                   width: double.infinity,
@@ -488,24 +623,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: const ValueKey('sponsor_carousel'),
                   sponsors: sponsors,
                   pageController: _sponsorPageController,
-                  onSponsorTap: (sponsor) => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => SponsorDetailScreen(sponsor: sponsor),
-                    ),
-                  ),
+                  onSponsorTap:
+                      (sponsor) => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (context) =>
+                                  SponsorDetailScreen(sponsor: sponsor),
+                        ),
+                      ),
                 ),
-              
+
               // Page Indicators (dots) - uses AnimatedBuilder to avoid setState
               if (sponsors.length > 1)
                 AnimatedBuilder(
                   animation: _sponsorPageController,
                   builder: (context, _) {
-                    final currentPage = _sponsorPageController.hasClients 
-                        ? (_sponsorPageController.page?.round() ?? 0)
-                        : 0;
+                    final currentPage =
+                        _sponsorPageController.hasClients
+                            ? (_sponsorPageController.page?.round() ?? 0)
+                            : 0;
                     return Padding(
-                      padding: const EdgeInsets.only(top: AppTheme.spacingSmall),
+                      padding: const EdgeInsets.only(
+                        top: AppTheme.spacingSmall,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(sponsors.length, (index) {
@@ -515,9 +656,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 8,
                             margin: const EdgeInsets.symmetric(horizontal: 3),
                             decoration: BoxDecoration(
-                              color: isActive
-                                  ? AppTheme.primaryTeal
-                                  : AppTheme.borderGray,
+                              color:
+                                  isActive
+                                      ? AppTheme.primaryTeal
+                                      : AppTheme.borderGray,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           );
@@ -535,12 +677,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSponsorCard(Sponsor sponsor) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => SponsorDetailScreen(sponsor: sponsor),
-        ),
-      ),
+      onTap:
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SponsorDetailScreen(sponsor: sponsor),
+            ),
+          ),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -554,9 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
-          border: Border.all(
-            color: AppTheme.primaryTeal.withOpacity(0.3),
-          ),
+          border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
         ),
         child: Stack(
           children: [
@@ -570,6 +711,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: AppTheme.getTextPrimary(context),
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
+                    shadows: [
+                      Shadow(
+                        offset: Offset(0, 1),
+                        blurRadius: 2,
+                        color: Colors.black.withOpacity(0.3),
+                      ),
+                    ],
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -577,13 +725,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 4),
                 Expanded(
                   child: Text(
-                    sponsor.summary.length > 100 
-                        ? '${sponsor.summary.substring(0, 100)}...' 
+                    sponsor.summary.length > 100
+                        ? '${sponsor.summary.substring(0, 100)}...'
                         : sponsor.summary,
                     style: TextStyle(
                       color: AppTheme.getTextSecondary(context),
                       fontSize: 12,
                       height: 1.3,
+                      shadows: [
+                        Shadow(
+                          offset: Offset(0, 1),
+                          blurRadius: 2,
+                          color: Colors.black.withOpacity(0.2),
+                        ),
+                      ],
                     ),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
@@ -597,7 +752,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 top: 0,
                 right: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.primaryTeal,
                     borderRadius: BorderRadius.circular(4),
@@ -667,6 +825,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppTheme.textLight,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
+                      shadows: [
+                        Shadow(
+                          offset: Offset(0, 1),
+                          blurRadius: 3,
+                          color: Colors.black38,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -692,7 +857,9 @@ class _HomeScreenState extends State<HomeScreen> {
           (context) => Container(
             decoration: BoxDecoration(
               color: AppTheme.getCard(context),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
             ),
             child: SafeArea(
               child: Padding(
@@ -706,7 +873,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 20),
                       decoration: BoxDecoration(
-                        color: AppTheme.getTextSecondary(context).withOpacity(0.3),
+                        color: AppTheme.getTextSecondary(
+                          context,
+                        ).withOpacity(0.3),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -874,10 +1043,44 @@ class _LoginDialogState extends State<_LoginDialog> {
     }
   }
 
+  Future<void> _handleForgotPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your email address to reset password'),
+          backgroundColor: AppTheme.warningAmber,
+        ),
+      );
+      return;
+    }
+
+    try {
+      await _authService.sendPasswordResetEmail(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password reset email sent! Check your inbox.'),
+            backgroundColor: AppTheme.successGreen,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
-    
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -891,9 +1094,10 @@ class _LoginDialogState extends State<_LoginDialog> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: AppTheme.isDark(context) 
-                  ? [AppTheme.cardDark, AppTheme.surfaceDark]
-                  : [AppTheme.surfaceLight, AppTheme.cardLight],
+              colors:
+                  AppTheme.isDark(context)
+                      ? [AppTheme.cardDark, AppTheme.surfaceDark]
+                      : [AppTheme.surfaceLight, AppTheme.cardLight],
             ),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
@@ -907,142 +1111,162 @@ class _LoginDialogState extends State<_LoginDialog> {
           child: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Header with icon
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppTheme.primaryTeal, AppTheme.primaryTealDark],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header with icon
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          AppTheme.primaryTeal,
+                          AppTheme.primaryTealDark,
+                        ],
+                      ),
+                      shape: BoxShape.circle,
                     ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    size: 40,
-                    color: AppTheme.textLight,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _isSignUp ? 'Create Account' : 'Welcome Back',
-                  style: AppTheme.heroText.copyWith(color: AppTheme.getTextPrimary(context)),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _isSignUp
-                      ? 'Join the Padel community'
-                      : 'Sign in to continue',
-                  style: TextStyle(
-                    color: AppTheme.getTextSecondary(context),
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Form fields
-                if (_isSignUp) ...[
-                  _buildTextField(
-                    controller: _nameController,
-                    label: 'Full Name',
-                    icon: Icons.person_outline,
-                    textCapitalization: TextCapitalization.words,
+                    child: const Icon(
+                      Icons.person,
+                      size: 40,
+                      color: AppTheme.textLight,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildTextField(
-                          controller: _ageController,
-                          label: 'Age',
-                          icon: Icons.cake_outlined,
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildGenderDropdown()),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                _buildTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(
-                  controller: _passwordController,
-                  label: 'Password',
-                  icon: Icons.lock_outline,
-                  obscureText: _obscurePassword,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: AppTheme.textSecondary,
+                  Text(
+                    _isSignUp ? 'Create Account' : 'Welcome Back',
+                    style: AppTheme.heroText.copyWith(
+                      color: AppTheme.getTextPrimary(context),
                     ),
-                    onPressed:
-                        () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
                   ),
-                ),
-                const SizedBox(height: 24),
-
-                // Submit button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryTeal,
-                      foregroundColor: AppTheme.textLight,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                    child:
-                        _isLoading
-                            ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppTheme.textLight,
-                              ),
-                            )
-                            : Text(
-                              _isSignUp ? 'Sign Up' : 'Sign In',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Toggle sign up/sign in
-                TextButton(
-                  onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                  child: Text(
+                  const SizedBox(height: 8),
+                  Text(
                     _isSignUp
-                        ? 'Already have an account? Sign In'
-                        : 'Don\'t have an account? Sign Up',
-                    style: const TextStyle(color: AppTheme.primaryTeal),
+                        ? 'Join the Padel community'
+                        : 'Sign in to continue',
+                    style: TextStyle(
+                      color: AppTheme.getTextSecondary(context),
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+
+                  // Form fields
+                  if (_isSignUp) ...[
+                    _buildTextField(
+                      controller: _nameController,
+                      label: 'Full Name',
+                      icon: Icons.person_outline,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTextField(
+                            controller: _ageController,
+                            label: 'Age',
+                            icon: Icons.cake_outlined,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildGenderDropdown()),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  _buildTextField(
+                    controller: _emailController,
+                    label: 'Email',
+                    icon: Icons.email_outlined,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _passwordController,
+                    label: 'Password',
+                    icon: Icons.lock_outline,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                        color: AppTheme.textSecondary,
+                      ),
+                      onPressed:
+                          () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                    ),
+                  ),
+                  if (!_isSignUp)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _handleForgotPassword,
+                        child: Text(
+                          'Forgot Password?',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal.withOpacity(0.8),
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 24),
+
+                  // Submit button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryTeal,
+                        foregroundColor: AppTheme.textLight,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child:
+                          _isLoading
+                              ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppTheme.textLight,
+                                ),
+                              )
+                              : Text(
+                                _isSignUp ? 'Sign Up' : 'Sign In',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Toggle sign up/sign in
+                  TextButton(
+                    onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                    child: Text(
+                      _isSignUp
+                          ? 'Already have an account? Sign In'
+                          : 'Don\'t have an account? Sign Up',
+                      style: const TextStyle(color: AppTheme.primaryTeal),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -1141,7 +1365,7 @@ class _SponsorCarousel extends StatefulWidget {
   State<_SponsorCarousel> createState() => _SponsorCarouselState();
 }
 
-class _SponsorCarouselState extends State<_SponsorCarousel> 
+class _SponsorCarouselState extends State<_SponsorCarousel>
     with AutomaticKeepAliveClientMixin {
   Timer? _autoScrollTimer;
 
@@ -1179,7 +1403,7 @@ class _SponsorCarouselState extends State<_SponsorCarousel>
   void _scrollToNextPage() {
     if (!mounted || widget.sponsors.isEmpty) return;
     if (!widget.pageController.hasClients) return;
-    
+
     final currentPage = widget.pageController.page?.round() ?? 0;
     final nextPage = (currentPage + 1) % widget.sponsors.length;
     widget.pageController.animateToPage(
@@ -1230,40 +1454,44 @@ class _SponsorCarouselState extends State<_SponsorCarousel>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                        Text(
-                          sponsor.name,
+                      Text(
+                        sponsor.name,
+                        style: TextStyle(
+                          color: AppTheme.getTextPrimary(context),
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Expanded(
+                        child: Text(
+                          sponsor.summary.length > 100
+                              ? '${sponsor.summary.substring(0, 100)}...'
+                              : sponsor.summary,
                           style: TextStyle(
-                            color: AppTheme.getTextPrimary(context),
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                            color: AppTheme.getTextSecondary(context),
+                            fontSize: 12,
+                            height: 1.3,
                           ),
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
-                        Expanded(
-                          child: Text(
-                            sponsor.summary.length > 100 
-                                ? '${sponsor.summary.substring(0, 100)}...' 
-                                : sponsor.summary,
-                            style: TextStyle(
-                              color: AppTheme.getTextSecondary(context),
-                              fontSize: 12,
-                              height: 1.3,
-                            ),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                   // Promo code badge
-                  if (sponsor.promoCode != null && sponsor.promoCode!.isNotEmpty)
+                  if (sponsor.promoCode != null &&
+                      sponsor.promoCode!.isNotEmpty)
                     Positioned(
                       top: 0,
                       right: 0,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: AppTheme.primaryTeal,
                           borderRadius: BorderRadius.circular(4),
@@ -1271,7 +1499,11 @@ class _SponsorCarouselState extends State<_SponsorCarousel>
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.local_offer, color: Colors.white, size: 10),
+                            Icon(
+                              Icons.local_offer,
+                              color: Colors.white,
+                              size: 10,
+                            ),
                             SizedBox(width: 2),
                             Text(
                               'PROMO',

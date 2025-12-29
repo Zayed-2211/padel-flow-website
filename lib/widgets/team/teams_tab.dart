@@ -316,7 +316,7 @@ class _TeamCard extends StatelessWidget {
   
   /// Get player names, filtering out duplicates of team name
   String _getPlayerNames(Team team) {
-    final players = [team.player1, team.player2]
+    final players = [team.player1DisplayName, team.player2DisplayName]
         .where((p) => p.isNotEmpty && p != team.teamName)
         .toList();
     return players.join(' & ');

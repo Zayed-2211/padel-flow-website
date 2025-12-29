@@ -69,7 +69,8 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
     }
     // Initialize preview when editing starts
     if (widget.match.isEditing && !oldWidget.match.isEditing) {
-      _previewWinner = widget.match.winner;
+      // If winner is null (e.g., skipped match), default to Team 1 so SWAP works
+      _previewWinner = widget.match.winner ?? 1;
     }
   }
 
@@ -98,7 +99,7 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
         statusBadge = _buildPremiumBadge('FINISHED', AppTheme.successGreen);
         break;
       case 'skipped':
-        statusBadge = _buildPremiumBadge('SKIPPED', AppTheme.warningAmber);
+        statusBadge = _buildPremiumBadge('SKIPPED', AppTheme.errorRed);
         break;
       default:
         if (isNextUp) {
@@ -145,8 +146,8 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
            // Finished sets - green tinted border to show completion
            border = Border.all(color: AppTheme.successGreen.withOpacity(0.5), width: 1.5);
         } else if (isSkipped) {
-           // Skipped sets - amber tinted border
-           border = Border.all(color: AppTheme.warningAmber.withOpacity(0.4), width: 1.5);
+           // Skipped sets - reddish tinted border
+           border = Border.all(color: AppTheme.errorRed.withOpacity(0.4), width: 1.5);
         }
 
         return Container(
@@ -267,11 +268,12 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                           AppTheme.team1Color, 
                           AppTheme.team1Bg,
                           // Use preview winner when editing (with fallback to actual winner), otherwise use actual winner
-                          isWinner: widget.match.status == 'done' && 
+                          // Include skipped status when editing to show preview highlighting
+                          isWinner: (widget.match.status == 'done' || (widget.match.status == 'skipped' && widget.match.isEditing)) && 
                               (widget.match.isEditing 
                                   ? (_previewWinner ?? widget.match.winner) == 1 
                                   : widget.match.winner == 1),
-                          isLoser: widget.match.status == 'done' && 
+                          isLoser: (widget.match.status == 'done' || (widget.match.status == 'skipped' && widget.match.isEditing)) && 
                               (widget.match.isEditing 
                                   ? (_previewWinner ?? widget.match.winner) == 2 
                                   : widget.match.winner == 2),
@@ -302,11 +304,11 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                           widget.match.team2, 
                           AppTheme.team2Color, 
                           AppTheme.team2Bg,
-                          isWinner: widget.match.status == 'done' && 
+                          isWinner: (widget.match.status == 'done' || (widget.match.status == 'skipped' && widget.match.isEditing)) && 
                               (widget.match.isEditing 
                                   ? (_previewWinner ?? widget.match.winner) == 2 
                                   : widget.match.winner == 2),
-                          isLoser: widget.match.status == 'done' && 
+                          isLoser: (widget.match.status == 'done' || (widget.match.status == 'skipped' && widget.match.isEditing)) && 
                               (widget.match.isEditing 
                                   ? (_previewWinner ?? widget.match.winner) == 1 
                                   : widget.match.winner == 1),
@@ -590,7 +592,7 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
       ),
       child: Column(
         children: [
-          // Score dropdown row
+          // Score dropdown row with SWAP button
           Row(
             children: [
               Icon(Icons.sports_score_rounded, size: 18, color: AppTheme.warningAmber),
@@ -626,17 +628,13 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Action buttons row
-          Row(
-            children: [
-              // Swap winner - toggles preview locally
-              Expanded(
+              const SizedBox(width: 8),
+              // Swap winner button - next to score
+              SizedBox(
+                height: 44,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                  label: const Text('SWAP', style: TextStyle(fontSize: 12)),
+                  label: const Text('SWAP', style: TextStyle(fontSize: 11)),
                   onPressed: () {
                     setState(() {
                       // Toggle preview winner between 1 and 2
@@ -646,6 +644,26 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.primaryTeal,
                     side: BorderSide(color: AppTheme.primaryTeal.withOpacity(0.5)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Action buttons row: SKIP, CANCEL, SAVE
+          Row(
+            children: [
+              // Skip button with confirmation
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.skip_next_rounded, size: 16),
+                  label: const Text('SKIP', style: TextStyle(fontSize: 12)),
+                  onPressed: () => _showSkipConfirmation(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.errorRed,
+                    side: BorderSide(color: AppTheme.errorRed.withOpacity(0.5)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -689,6 +707,42 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Show confirmation dialog before skipping a finished match
+  void _showSkipConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppTheme.errorRed),
+            SizedBox(width: 8),
+            Text('Skip Match?'),
+          ],
+        ),
+        content: const Text(
+          'This will mark the match as skipped and remove its result from player stats. Are you sure?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onAction(widget.index, 'skip');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorRed,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('SKIP MATCH'),
           ),
         ],
       ),

@@ -136,7 +136,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                         child: Column(
                           children: [
                             Text(
-                              widget.match.teamHome.player1,
+                              widget.match.teamHome.player1DisplayName,
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.textSecondary,
@@ -159,7 +159,7 @@ class _MatchResultsDialogState extends State<MatchResultsDialog> {
                         child: Column(
                           children: [
                             Text(
-                              widget.match.teamAway?.player1 ?? '',
+                              widget.match.teamAway?.player1DisplayName ?? '',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.textSecondary,

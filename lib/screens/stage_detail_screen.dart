@@ -16,6 +16,8 @@ class StageDetailScreen extends StatefulWidget {
   final bool canEditSchedule;
   /// Can edit results - true for editors when tournament started
   final bool canEditResults;
+  /// Is tournament in draft mode
+  final bool isDraft;
 
   const StageDetailScreen({
     Key? key,
@@ -25,6 +27,7 @@ class StageDetailScreen extends StatefulWidget {
     required this.onStageUpdated,
     this.canEditSchedule = false,
     this.canEditResults = false,
+    this.isDraft = false,
   }) : super(key: key);
 
   /// Effective schedule edit permission (viewers get false)
@@ -553,6 +556,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
       builder:
           (context) => MatchEditDialog(
             match: match,
+            isDraft: widget.isDraft,
             onSave: (updatedMatch) {
               _updateMatch(updatedMatch);
             },
@@ -770,7 +774,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${team.player1} & ${team.player2}',
+            '${team.player1DisplayName} & ${team.player2DisplayName}',
             style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
             textAlign: TextAlign.center,
           ),
@@ -846,7 +850,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
         ),
         const SizedBox(height: 2),
         Text(
-          team.player1,
+          team.player1DisplayName,
           style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
           textAlign: alignRight ? TextAlign.right : TextAlign.left,
         ),

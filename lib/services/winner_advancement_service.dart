@@ -14,7 +14,6 @@ class WinnerAdvancementService {
     return null; // Draw (shouldn't happen in knockout)
   }
 
-
   /// Get loser from a completed match
   static Team? getLoser(TeamMatch match) {
     if (match.result == null) return null;
@@ -141,9 +140,29 @@ class WinnerAdvancementService {
     return currentStages;
   }
 
+  /// Check if a stage is the semi-final stage
+  /// Uses robust detection: second-to-last stage OR stage name contains 'semi'
+  static bool isSemiFinal(Stage stage, {List<Stage>? allStages}) {
+    // Primary check: stage name (works for most cases)
+    if (stage.stageName.toLowerCase().contains('semi')) {
+      return true;
+    }
 
-  /// Check if a match is a semi-final
-  static bool isSemiFinal(Stage stage) {
+    // Secondary check: position-based (second-to-last stage with 2+ matches)
+    if (allStages != null && allStages.length >= 2) {
+      final secondToLastIndex = allStages.length - 2;
+      final secondToLastStage = allStages[secondToLastIndex];
+      if (stage.stageNumber == secondToLastStage.stageNumber &&
+          stage.matches.where((m) => !m.isThirdPlaceMatch).length >= 2) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Check if a stage is the semi-final using only the stage (legacy method)
+  static bool isSemiFinalByName(Stage stage) {
     return stage.stageName.toLowerCase().contains('semi');
   }
 }

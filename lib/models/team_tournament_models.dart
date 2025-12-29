@@ -71,7 +71,7 @@ extension TeamTournamentTypeExtension on TeamTournamentType {
     }
   }
 
-  static TeamTournamentType fromJson(String value) {
+  static TeamTournamentType fromJson(String? value) {
     switch (value) {
       case 'round_robin':
         return TeamTournamentType.roundRobin;
@@ -80,7 +80,7 @@ extension TeamTournamentTypeExtension on TeamTournamentType {
       case 'group_knockout':
         return TeamTournamentType.groupKnockout;
       default:
-        throw ArgumentError('Invalid tournament type: $value');
+        return TeamTournamentType.roundRobin; // Safe default
     }
   }
 }
@@ -101,7 +101,7 @@ extension GamesFormatExtension on GamesFormat {
     }
   }
 
-  static GamesFormat fromJson(String value) {
+  static GamesFormat fromJson(String? value) {
     switch (value) {
       case 'first_to_4':
         return GamesFormat.firstTo4;
@@ -114,7 +114,7 @@ extension GamesFormatExtension on GamesFormat {
       case 'mixed':
         return GamesFormat.mixed;
       default:
-        throw ArgumentError('Invalid games format: $value');
+        return GamesFormat.firstTo4; // Safe default
     }
   }
 
@@ -139,7 +139,7 @@ extension MatchStatusExtension on MatchStatus {
     return toString().split('.').last;
   }
 
-  static MatchStatus fromJson(String value) {
+  static MatchStatus fromJson(String? value) {
     switch (value) {
       case 'tbd':
         return MatchStatus.tbd;
@@ -160,7 +160,7 @@ extension MatchStatusExtension on MatchStatus {
       case 'completed':
         return MatchStatus.completed;
       default:
-        throw ArgumentError('Invalid match status: $value');
+        return MatchStatus.tbd; // Safe default
     }
   }
 
@@ -189,9 +189,9 @@ extension MatchStatusExtension on MatchStatus {
 
   /// Returns true if the match is done (finished, completed, or walkover)
   bool get isDone {
-    return this == MatchStatus.finished || 
-           this == MatchStatus.completed || 
-           this == MatchStatus.walkover;
+    return this == MatchStatus.finished ||
+        this == MatchStatus.completed ||
+        this == MatchStatus.walkover;
   }
 
   /// Returns true if the match is a walkover (DQ, locked scores)
@@ -270,6 +270,12 @@ class Team {
     this.seedRank,
     this.isDisqualified = false,
   });
+
+  /// Get player 1 display name (returns "Player 1" if empty)
+  String get player1DisplayName => player1.isEmpty ? 'Player 1' : player1;
+
+  /// Get player 2 display name (returns "Player 2" if empty)
+  String get player2DisplayName => player2.isEmpty ? 'Player 2' : player2;
 
   Map<String, dynamic> toJson() {
     return {
@@ -365,7 +371,6 @@ class SetResult {
     return null; // Draw - should not happen for valid sets
   }
 }
-
 
 /// Match result model
 class MatchResult {
@@ -682,7 +687,6 @@ class Round {
     return '$completed/${matches.length}';
   }
 
-
   /// Copy with method for Round
   Round copyWith({
     int? roundNumber,
@@ -834,10 +838,13 @@ class Stage {
 
   /// Get all matches for a specific team
   List<TeamMatch> getMatchesForTeam(Team team) {
-    return matches.where((m) => 
-      m.teamHome.teamId == team.teamId || 
-      m.teamAway?.teamId == team.teamId
-    ).toList();
+    return matches
+        .where(
+          (m) =>
+              m.teamHome.teamId == team.teamId ||
+              m.teamAway?.teamId == team.teamId,
+        )
+        .toList();
   }
 
   /// Get the next unplayed match (first match that is not done and not a BYE)
@@ -846,11 +853,12 @@ class Stage {
   }
 
   /// Check if this is the final stage
-  bool get isFinal => stageName.toLowerCase().contains('final') && 
-                      !stageName.toLowerCase().contains('semi') &&
-                      !stageName.toLowerCase().contains('quarter');
+  bool get isFinal =>
+      stageName.toLowerCase().contains('final') &&
+      !stageName.toLowerCase().contains('semi') &&
+      !stageName.toLowerCase().contains('quarter');
 
-  /// Check if this is a semi-final stage  
+  /// Check if this is a semi-final stage
   bool get isSemiFinal => stageName.toLowerCase().contains('semi');
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -873,7 +881,6 @@ class Stage {
     return dataHash == other.dataHash;
   }
 }
-
 
 /// Standing model
 class Standing {
@@ -1059,8 +1066,8 @@ class Group {
   // ═══════════════════════════════════════════════════════════════════════════
 
   /// Get all matches from all rounds as a flat list (ordered by round)
-  /// 
-  /// This provides simple access pattern: `group.allMatches` instead of 
+  ///
+  /// This provides simple access pattern: `group.allMatches` instead of
   /// having to iterate `group.rounds.expand((r) => r.matches)`
   List<TeamMatch> get allMatches {
     return rounds.expand((round) => round.matches).toList();
@@ -1114,10 +1121,13 @@ class Group {
 
   /// Get all matches for a specific team
   List<TeamMatch> getMatchesForTeam(Team team) {
-    return allMatches.where((m) => 
-      m.teamHome.teamId == team.teamId || 
-      m.teamAway?.teamId == team.teamId
-    ).toList();
+    return allMatches
+        .where(
+          (m) =>
+              m.teamHome.teamId == team.teamId ||
+              m.teamAway?.teamId == team.teamId,
+        )
+        .toList();
   }
 
   /// Get the next unplayed match (first match that is not done)
@@ -1238,8 +1248,10 @@ class TeamTournamentState {
   final DateTime? completedAt;
   final Team? winner;
   final List<FinalStanding>? finalStandings;
+
   /// Group size preference: 'prefer4', 'prefer3', 'mix' (auto-optimize)
   final String groupSizePreference;
+
   /// Number of teams that advance from each group (1 or 2)
   final int teamsAdvancePerGroup;
 
@@ -1396,7 +1408,8 @@ class TeamTournamentState {
                   .map((s) => FinalStanding.fromJson(s as Map<String, dynamic>))
                   .toList()
               : null,
-      groupSizePreference: json['group_size_preference'] as String? ?? 'prefer4',
+      groupSizePreference:
+          json['group_size_preference'] as String? ?? 'prefer4',
       teamsAdvancePerGroup: json['teams_advance_per_group'] as int? ?? 2,
     );
   }

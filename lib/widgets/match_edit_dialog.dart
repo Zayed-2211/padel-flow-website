@@ -7,9 +7,14 @@ import '../app_theme.dart';
 class MatchEditDialog extends StatefulWidget {
   final TeamMatch match;
   final Function(TeamMatch) onSave;
+  final bool isDraft; // New parameter to filter statuses
 
-  const MatchEditDialog({Key? key, required this.match, required this.onSave})
-    : super(key: key);
+  const MatchEditDialog({
+    Key? key,
+    required this.match,
+    required this.onSave,
+    this.isDraft = false,
+  }) : super(key: key);
 
   @override
   State<MatchEditDialog> createState() => _MatchEditDialogState();
@@ -87,8 +92,11 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
               items: [
                 MatchStatus.tbd,
                 MatchStatus.scheduled,
-                MatchStatus.playingNow,
-                MatchStatus.finished,
+                // Hide playing/finished options in draft mode
+                if (!widget.isDraft) ...[
+                  MatchStatus.playingNow,
+                  MatchStatus.finished,
+                ],
                 MatchStatus.cancelled,
               ].map((status) {
                 return DropdownMenuItem(
@@ -108,7 +116,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
 
             const SizedBox(height: 16),
 
-            // Date & Time in a row
+            // Date & Time in a Column (per user request)
             const Text(
               'Schedule',
               style: TextStyle(
@@ -118,93 +126,86 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                // Date picker
-                Expanded(
-                  flex: 3,
-                  child: InkWell(
-                    onTap: _pickDate,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.borderGray),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today,
-                            color: AppTheme.primaryTeal,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _selectedDate != null
-                                  ? DateFormat('EEE, d MMM yyyy').format(_selectedDate!)
-                                  : 'Date',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: _selectedDate != null
-                                    ? AppTheme.textPrimary
-                                    : AppTheme.textSecondary,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+            
+            // Date Picker (Full Width)
+            InkWell(
+              onTap: _pickDate,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardDark,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderGray),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today,
+                      color: AppTheme.primaryTeal,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _selectedDate != null
+                            ? DateFormat('EEE, d MMM yyyy').format(_selectedDate!)
+                            : 'Select Date',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: _selectedDate != null
+                              ? AppTheme.textPrimary
+                              : AppTheme.textSecondary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                // Time picker
-                Expanded(
-                  flex: 2,
-                  child: InkWell(
-                    onTap: _pickTime,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardDark,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.borderGray),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.access_time,
-                            color: AppTheme.primaryTeal,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _selectedTime != null
-                                ? _formatTimeOfDay(_selectedTime!)
-                                : 'Time',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: _selectedTime != null
-                                  ? AppTheme.textPrimary
-                                  : AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
+              ),
+            ),
+            
+            const SizedBox(height: 12),
+            
+            // Time Picker (Full Width)
+            InkWell(
+              onTap: _pickTime,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardDark,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderGray),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time,
+                      color: AppTheme.primaryTeal,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _selectedTime != null
+                          ? _formatTimeOfDay(_selectedTime!)
+                          : 'Select Time',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: _selectedTime != null
+                            ? AppTheme.textPrimary
+                            : AppTheme.textSecondary,
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ],
         ),

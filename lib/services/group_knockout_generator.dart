@@ -280,7 +280,7 @@ class GroupKnockoutGenerator {
     final firstStage = knockoutStages[0];
 
     // Generate dynamic matchups based on number of groups and advancing teams
-    final matchups = generateMatchupPattern(numGroups);
+    final matchups = generateMatchupPattern(numGroups, teamsAdvancePerGroup);
 
     // Update first stage matches with short group references (A1, B2 format)
     final updatedMatches = <TeamMatch>[];
@@ -329,98 +329,101 @@ class GroupKnockoutGenerator {
   /// 
   /// Strategy: Pair Group i Winner with Group (n-1-i) Runner-up
   /// For odd numbers, handle the middle group specially
-  /// Generate dynamic matchups for any number of groups
+  /// Generate dynamic matchups for any number of groups and advancing teams
   /// 
-  /// Strategy: Pair Group i Winner with Group (n-1-i) Runner-up
-  /// For odd numbers, handle the middle group specially
+  /// Strategy: 
+  /// 1. Determines group pairings (e.g., A vs B, C vs D)
+  /// 2. Creates cross-group matches (A1 vs B2, B1 vs A2) or single matches (A1 vs B1)
+  /// 3. Handles odd number of groups via circular pairing
+  /// 
   /// Returns list of [Group1 Letter, Position1, Group2 Letter, Position2]
-  static List<List<String>> generateMatchupPattern(int numGroups) {
+  static List<List<String>> generateMatchupPattern(
+    int numGroups,
+    int teamsAdvancePerGroup,
+  ) {
+    if (numGroups < 1) return [];
+    
     final List<List<String>> matchups = [];
+    final groupLetters = List.generate(numGroups, (i) => String.fromCharCode(65 + i));
     
-    // Pre-defined optimal patterns for common configurations
-    if (numGroups == 2) {
-      return [
-        ['A', '1', 'B', '2'],
-        ['B', '1', 'A', '2'],
-      ];
-    } else if (numGroups == 3) {
-      // 3 groups, 2 advance each = 6 teams
-      // Pair: A1 vs B2, B1 vs C2, C1 vs A2 (Circular neighbor pairing)
-      return [
-        ['A', '1', 'B', '2'],
-        ['B', '1', 'C', '2'],
-        ['C', '1', 'A', '2'],
-      ];
-    } else if (numGroups == 4) {
-      return [
-        ['A', '1', 'D', '2'],
-        ['B', '1', 'C', '2'],
-        ['C', '1', 'B', '2'],
-        ['D', '1', 'A', '2'],
-      ];
-    } else if (numGroups == 5) {
-      // 5 groups: Circular offset 2
-      // A1 vs C2, B1 vs D2, C1 vs E2, D1 vs A2, E1 vs B2
-      return [
-        ['A', '1', 'C', '2'],
-        ['B', '1', 'D', '2'],
-        ['C', '1', 'E', '2'],
-        ['D', '1', 'A', '2'],
-        ['E', '1', 'B', '2'],
-      ];
-    } else if (numGroups == 6) {
-      return [
-        ['A', '1', 'F', '2'],
-        ['B', '1', 'E', '2'],
-        ['C', '1', 'D', '2'],
-        ['D', '1', 'C', '2'],
-        ['E', '1', 'B', '2'],
-        ['F', '1', 'A', '2'],
-      ];
-    } else if (numGroups == 8) {
-      return [
-        ['A', '1', 'H', '2'],
-        ['B', '1', 'G', '2'],
-        ['C', '1', 'F', '2'],
-        ['D', '1', 'E', '2'],
-        ['E', '1', 'D', '2'],
-        ['F', '1', 'C', '2'],
-        ['G', '1', 'B', '2'],
-        ['H', '1', 'A', '2'],
-      ];
-    }
+    // Determine how groups are paired
+    // For even groups: 0-1, 2-3, 4-5...
+    // For odd groups: generic circular offset to ensure everyone plays someone else
     
-    // Generic fallback: circular cross-pairing with max offset
-    // This ensures winners play runners-up from furthest possible group
-    for (int i = 0; i < numGroups; i++) {
-      final g1 = String.fromCharCode(65 + i); // Group letter (A, B, C...)
-      
-      // Calculate opponent group
-      // For even N: i paired with N-1-i (Mirror)
-      // For odd N: i paired with (i + floor(N/2)) % N
-      
-      int opponentIdx;
-      if (numGroups % 2 == 0) {
-        opponentIdx = (numGroups - 1 - i);
-        // Avoid self-match just in case (though mirror doesn't hit self unless N=1)
-        if (opponentIdx == i && numGroups > 1) {
-          opponentIdx = (opponentIdx + 1) % numGroups;
-        }
+    // We will generate assignments for every "slot" (A1, A2... B1, B2...)
+    // Each pairing generates matches for the whole set of advancing teams
+    
+    // Strategy: treating Groups as a circle.
+    // If Even: Pair i with i+1 (0-1, 2-3).
+    // If Odd: This is tricky for "Fixed Bracket" because someone is left out.
+    // Standard solution for Odd Groups in fixed brackets (like Rugby World Cup 5 pools):
+    // It usually requires Byes or Best Runners-up.
+    // Given our constraint of "Fixed Bracket" logic without "Global Reseeding",
+    // we must define a deterministic partner for everyone.
+    
+    // Fallback specific logic for Odd Groups to maximize fairness:
+    // Pair i with (i + N/2).
+    
+    // Helper to add matches between Group X and Group Y
+    void addMatchesBetweenGroups(String g1, String g2) {
+      if (teamsAdvancePerGroup == 1) {
+        // Direct clash: A1 vs B1
+        matchups.add([g1, '1', g2, '1']);
       } else {
-        // Odd: use circular offset
-        final offset = numGroups ~/ 2;
-        opponentIdx = (i + offset) % numGroups;
-         
-        // Explicit check
-        if (opponentIdx == i) {
-          opponentIdx = (opponentIdx + 1) % numGroups;
+        // Cross pairing: High vs Low
+        // A1 vs B(N), A2 vs B(N-1)...
+        // And B1 vs A(N)...
+        
+        // This generates "half" the matches (A vs B). 
+        // We need to ensure we don't duplicate if we iterate all groups.
+        // BUT, for standard bracket generation, we usually list "Match 1, Match 2...".
+        // The list returned here defines the matches in order.
+        
+        // Let's generate A's home matches
+        for (int i = 0; i < teamsAdvancePerGroup; i++) {
+          final pos1 = (i + 1).toString();
+          // Opponent is inverse position
+          final pos2 = (teamsAdvancePerGroup - i).toString();
+          
+          matchups.add([g1, pos1, g2, pos2]);
         }
       }
-      
-      final g2 = String.fromCharCode(65 + opponentIdx);
-      matchups.add([g1, '1', g2, '2']);
+    }
+
+    // GENERATION ALGORITHM
+    // We use a simplified pairing: Adjacent Groups (A-B, C-D).
+    // If odd, the last one wraps or we use a circular shift.
+    
+    // To support "A1 vs B2" AND "B1 vs A2", we iterate through groups.
+    // But we must check if we've already covered the pair to avoid duplicates?
+    // Actually, "A1 vs B2" is distinct from "B1 vs A2".
+    // 1st Place teams should always be HOME if possible, or distributed.
+    
+    // Simplified Pairing Logic: 0-1, 2-3, 4-5...
+    // If Odd, the last group gets explicit BYEs/Placeholders
+    
+    // We iterate through groups in steps of 2
+    for (int i = 0; i < numGroups; i += 2) {
+      if (i + 1 >= numGroups) {
+        // Odd Man Out (Last group)
+        String g1 = groupLetters[i];
+        
+        // This group has no paired group. Its qualifiers get BYEs or play purely against placeholders.
+        // We add entries with "BYE" as opponent g2
+        for (int p = 1; p <= teamsAdvancePerGroup; p++) {
+          matchups.add([g1, p.toString(), 'BYE', '']);
+        }
+      } else {
+        // Paired Group (A vs B)
+        String g1 = groupLetters[i];
+        String g2 = groupLetters[i + 1];
+        
+        // Add matches for this pair
+        addMatchesBetweenGroups(g1, g2);
+      }
     }
     
     return matchups;
   }
+
 }

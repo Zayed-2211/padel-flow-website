@@ -105,28 +105,29 @@ class StandingsCalculator {
       teamDqStatus[team.teamId] = team.isDisqualified;
     }
 
-    // Sort standings
+    // Sort standings using consistent order across the app:
+    // Points → Sets Won → Games Won → Team Name (alphabetical)
     final sortedStandings = standingsMap.values.toList();
     sortedStandings.sort((a, b) {
       // 0. Disqualified teams ALWAYS rank last
       final aDq = teamDqStatus[a.teamId] ?? false;
       final bDq = teamDqStatus[b.teamId] ?? false;
-      if (aDq && !bDq) return 1;  // a is DQ, goes to bottom
+      if (aDq && !bDq) return 1; // a is DQ, goes to bottom
       if (!aDq && bDq) return -1; // b is DQ, goes to bottom
-      
+
       // 1. Higher points first
       if (a.points != b.points) {
         return b.points.compareTo(a.points);
       }
 
-      // 2. More games won
-      if (a.gamesWon != b.gamesWon) {
-        return b.gamesWon.compareTo(a.gamesWon);
+      // 2. More sets won
+      if (a.setsWon != b.setsWon) {
+        return b.setsWon.compareTo(a.setsWon);
       }
 
-      // 3. Better goal difference
-      if (a.goalDifference != b.goalDifference) {
-        return b.goalDifference.compareTo(a.goalDifference);
+      // 3. More games won
+      if (a.gamesWon != b.gamesWon) {
+        return b.gamesWon.compareTo(a.gamesWon);
       }
 
       // 4. Alphabetical by team name

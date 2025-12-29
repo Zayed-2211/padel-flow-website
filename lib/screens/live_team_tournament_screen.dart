@@ -8,6 +8,7 @@ import '../services/team_tournament_firebase_service.dart';
 import '../services/debounced_firebase_service.dart';
 import '../services/team_tournament_storage.dart';
 import '../app_theme.dart';
+import '../widgets/tournament_expiry_banner.dart';
 import 'team_tournament_screen.dart';
 
 /// Screen for viewing a live (online) team tournament
@@ -32,8 +33,7 @@ class LiveTeamTournamentScreen extends StatefulWidget {
 }
 
 class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
-  final TeamMixerFirebaseService _firebaseService =
-      TeamMixerFirebaseService();
+  final TeamMixerFirebaseService _firebaseService = TeamMixerFirebaseService();
   late final DebouncedFirebaseService _debouncedService;
   final TeamTournamentStorage _storage = TeamTournamentStorage();
   TeamTournamentState? _currentTournament;
@@ -45,7 +45,13 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   String? _lastDataHash; // Track last data hash to prevent duplicate rebuilds
   bool _isLocalUpdate =
       false; // Flag to skip StreamBuilder update after local change
-  
+
+  // Expiry tracking
+  DateTime? _expiresAt;
+  int _maxConnections = 10;
+  int _activeConnections = 0;
+  bool _hasIncrementedConnection = false;
+
   // Viewer polling - 30 second refresh instead of real-time
   Timer? _viewerPollingTimer;
   bool _isLoadingViewerData = false;
@@ -99,7 +105,12 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   void dispose() {
     // Cancel viewer polling timer
     _viewerPollingTimer?.cancel();
-    
+
+    // Decrement connection count when leaving
+    if (_hasIncrementedConnection) {
+      _firebaseService.decrementConnection(widget.tournamentCode);
+    }
+
     // Flush any pending writes before disposing
     _debouncedService.disposeAndFlush();
 
@@ -246,7 +257,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
     if (_determinedRole == 'Viewer' && _currentTournament != null) {
       return _buildViewerPollingMode();
     }
-    
+
     // Otherwise, use StreamBuilder for initial load and for Admin/Editor
     return StreamBuilder<DocumentSnapshot>(
       stream: _firebaseService.listenToTournament(widget.tournamentCode),
@@ -267,6 +278,23 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
 
         try {
           final data = snapshot.data!.data() as Map<String, dynamic>;
+
+          // Extract expiry and connection info
+          final expiresAtTimestamp = data['expiresAt'] as Timestamp?;
+          _expiresAt = expiresAtTimestamp?.toDate();
+          _maxConnections = (data['maxConnections'] as int?) ?? 10;
+          _activeConnections = (data['activeConnections'] as int?) ?? 0;
+
+          // Check if tournament has expired
+          if (_firebaseService.isTournamentExpired(data)) {
+            return _buildExpiredScreen();
+          }
+
+          // Increment connection count (only once)
+          if (!_hasIncrementedConnection) {
+            _incrementConnection();
+          }
+
           final tournamentData = data['tournamentData'] as Map<String, dynamic>;
           final tournament = TeamTournamentState.fromJson(tournamentData);
 
@@ -284,7 +312,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
           // Otherwise, ALWAYS process the update (important for real-time sync)
           final isBouncingBack = _isLocalUpdate && newDataHash == _lastDataHash;
           _isLocalUpdate = false; // Always reset the flag
-          
+
           if (isBouncingBack && _currentTournament != null) {
             // This is our own change bouncing back - use cached data
             return _buildTournamentScreen(
@@ -331,7 +359,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   Widget _buildViewerPollingMode() {
     // Ensure polling is running
     _startViewerPolling();
-    
+
     // Show current cached data
     return _buildTournamentScreen(_currentTournament!, 'Viewer');
   }
@@ -341,11 +369,11 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
     if (_viewerPollingTimer != null && _viewerPollingTimer!.isActive) {
       return; // Already running
     }
-    
+
     if (kDebugMode) {
       print('🔄 Starting viewer polling (30-second interval)');
     }
-    
+
     _viewerPollingTimer = Timer.periodic(_viewerPollingInterval, (_) {
       _fetchTournamentForViewer();
     });
@@ -360,33 +388,33 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
   /// Fetch tournament data for viewer (one-time read)
   Future<void> _fetchTournamentForViewer() async {
     if (!mounted || _isLoadingViewerData) return;
-    
+
     _isLoadingViewerData = true;
-    
+
     try {
       final data = await _firebaseService.getTournament(widget.tournamentCode);
-      
+
       if (!mounted || data == null) {
         _isLoadingViewerData = false;
         return;
       }
-      
+
       final tournamentData = data['tournamentData'] as Map<String, dynamic>;
       final tournament = TeamTournamentState.fromJson(tournamentData);
       final tournamentWithCode = tournament.copyWith(
         tournamentCode: widget.tournamentCode,
       );
-      
+
       // Check if data actually changed
       final newDataHash = tournamentWithCode.dataHash;
       if (newDataHash != _lastDataHash) {
         _lastDataHash = newDataHash;
         _currentTournament = tournamentWithCode;
-        
+
         if (kDebugMode) {
           print('🔄 Viewer: Tournament data updated');
         }
-        
+
         if (mounted) {
           setState(() {}); // Trigger rebuild
         }
@@ -400,29 +428,135 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
     }
   }
 
+  Future<void> _incrementConnection() async {
+    final success = await _firebaseService.incrementConnection(
+      widget.tournamentCode,
+    );
+    if (success) {
+      _hasIncrementedConnection = true;
+    } else {
+      // Connection limit reached
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (context) =>
+                  ConnectionLimitDialog(maxConnections: _maxConnections),
+        ).then((_) => Navigator.pop(context));
+      }
+    }
+  }
+
+  Widget _buildExpiredScreen() {
+    return Scaffold(
+      backgroundColor: AppTheme.getBackground(context),
+      appBar: AppBar(
+        title: const Text('Tournament Expired'),
+        backgroundColor: AppTheme.getBackground(context),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.timer_off,
+                size: 64,
+                color: AppTheme.warningAmber,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'This online tournament has expired',
+                style: TextStyle(
+                  color: AppTheme.getTextPrimary(context),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Online tournaments are valid for 48 hours after creation.',
+                style: TextStyle(color: AppTheme.getTextSecondary(context)),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryTeal,
+                ),
+                child: const Text('Go Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTournamentScreen(
     TeamTournamentState tournament,
     String userRole,
   ) {
     return Stack(
       children: [
-        TeamTournamentScreen(
-          tournament: tournament,
-          isOffline: false,
-          userRole: userRole,
-          onTournamentUpdate: (updatedTournament) async {
-            // Mark as local update to prevent bounce-back rebuild
-            _isLocalUpdate = true;
-            _lastDataHash = updatedTournament.dataHash;
-            _currentTournament = updatedTournament;
+        Column(
+          children: [
+            // Expiry warning banner
+            TournamentExpiryBanner(
+              expiresAt: _expiresAt,
+              onExpired: () {
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (context) => const TournamentExpiredDialog(),
+                  );
+                }
+              },
+            ),
+            // Main tournament screen
+            Expanded(
+              child: TeamTournamentScreen(
+                tournament: tournament,
+                isOffline: false,
+                userRole: userRole,
+                onTournamentUpdate: (updatedTournament) async {
+                  // Check if tournament just started (transitioned from draft to active)
+                  final wasInDraft =
+                      _currentTournament?.tournamentStatus.isDraft ?? false;
+                  final isNowActive =
+                      updatedTournament.tournamentStatus.isActive;
 
-            // Use debounced service for non-critical updates
-            // This reduces Firebase writes by batching rapid changes
-            _debouncedService.debouncedUpdate(
-              gameCode: widget.tournamentCode,
-              tournamentData: updatedTournament,
-            );
-          },
+                  if (wasInDraft && isNowActive) {
+                    // Tournament just started - set expiry timestamp
+                    try {
+                      await _firebaseService.setTournamentExpiry(
+                        widget.tournamentCode,
+                      );
+                    } catch (e) {
+                      // Log but don't block the update
+                      if (kDebugMode) print('Error setting expiry: $e');
+                    }
+                  }
+
+                  // Mark as local update to prevent bounce-back rebuild
+                  _isLocalUpdate = true;
+                  _lastDataHash = updatedTournament.dataHash;
+                  _currentTournament = updatedTournament;
+
+                  // Use debounced service for non-critical updates
+                  // This reduces Firebase writes by batching rapid changes
+                  _debouncedService.debouncedUpdate(
+                    gameCode: widget.tournamentCode,
+                    tournamentData: updatedTournament,
+                  );
+                },
+              ),
+            ),
+          ],
         ),
         // Sync status indicator
         if (_isSyncing)

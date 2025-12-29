@@ -63,18 +63,42 @@ class SponsorDetailScreen extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                borderRadius: BorderRadius.circular(
+                  AppTheme.borderRadiusMedium,
+                ),
                 border: Border.all(
                   color: AppTheme.primaryTeal.withOpacity(0.3),
                 ),
               ),
               child: Column(
                 children: [
-                  Icon(
-                    Icons.campaign,
-                    size: 40,
-                    color: AppTheme.primaryTeal,
+                  // Sponsored Label
+                  Container(
+                    margin: const EdgeInsets.only(
+                      bottom: AppTheme.spacingMedium,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.getBackground(context),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: AppTheme.textSecondary.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Text(
+                      'SPONSORED',
+                      style: AppTheme.smallText.copyWith(
+                        color: AppTheme.getTextSecondary(context),
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
                   ),
+                  Icon(Icons.campaign, size: 40, color: AppTheme.primaryTeal),
                   const SizedBox(height: AppTheme.spacingSmall),
                   Text(
                     sponsor.name,
@@ -88,9 +112,9 @@ class SponsorDetailScreen extends StatelessWidget {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: AppTheme.spacingLarge),
-            
+
             // Description
             _buildSection(
               context,
@@ -104,9 +128,9 @@ class SponsorDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: AppTheme.spacingLarge),
-            
+
             // Promo Code (if exists) - Click to copy
             if (sponsor.promoCode != null && sponsor.promoCode!.isNotEmpty) ...[
               _buildSection(
@@ -114,13 +138,17 @@ class SponsorDetailScreen extends StatelessWidget {
                 title: 'Promo Code (Tap to copy)',
                 child: InkWell(
                   onTap: () => _copyPromoCode(context),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusSmall,
+                  ),
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppTheme.spacingMedium),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryTeal.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.borderRadiusSmall,
+                      ),
                       border: Border.all(
                         color: AppTheme.primaryTeal.withOpacity(0.3),
                         style: BorderStyle.solid,
@@ -152,7 +180,7 @@ class SponsorDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.spacingLarge),
             ],
-            
+
             // Phone Number (if exists) - Click to copy
             if (sponsor.phone != null && sponsor.phone!.isNotEmpty) ...[
               _buildSection(
@@ -160,13 +188,17 @@ class SponsorDetailScreen extends StatelessWidget {
                 title: 'Phone Number (Tap to copy)',
                 child: InkWell(
                   onTap: () => _copyPhone(context),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusSmall,
+                  ),
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppTheme.spacingMedium),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryTeal.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.borderRadiusSmall,
+                      ),
                       border: Border.all(
                         color: AppTheme.primaryTeal.withOpacity(0.3),
                         style: BorderStyle.solid,
@@ -198,7 +230,7 @@ class SponsorDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.spacingLarge),
             ],
-            
+
             // Visit Website Button (only if link exists)
             if (sponsor.link != null && sponsor.link!.isNotEmpty)
               SizedBox(
@@ -216,20 +248,26 @@ class SponsorDetailScreen extends StatelessWidget {
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryTeal,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.borderRadiusMedium,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSection(BuildContext context, {required String title, required Widget child}) {
+  Widget _buildSection(
+    BuildContext context, {
+    required String title,
+    required Widget child,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -254,25 +292,29 @@ class SponsorDetailScreen extends StatelessWidget {
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
         urlToLaunch = 'https://$url';
       }
-      
+
       final uri = Uri.parse(urlToLaunch);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Could not open $url'),
-              backgroundColor: AppTheme.errorRed,
-            ),
-          );
-        }
+
+      // Try to launch directly without checking canLaunchUrl first
+      // as canLaunchUrl can sometimes return false even when the URL is valid
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open $url'),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error opening link: $e'),
+            content: Text('Could not open $url'),
             backgroundColor: AppTheme.errorRed,
           ),
         );
