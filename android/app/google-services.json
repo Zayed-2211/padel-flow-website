@@ -12,7 +12,12 @@
           "package_name": "com.padelmanager.padel_manager"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1018949565832-rne19k1ekgrespv0u12angvsrs10i3ee.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyABhk_jhNXcTPZoqXGIDd1s1m2cYATxwTc"
@@ -20,7 +25,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1018949565832-rne19k1ekgrespv0u12angvsrs10i3ee.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1018949565832-n6gjs5kclmmsg8ep0vaape49l9492e3b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.padelmanager.padelManager"
+              }
+            }
+          ]
         }
       }
     }
