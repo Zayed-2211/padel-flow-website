@@ -29,7 +29,9 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
   @override
   void initState() {
     super.initState();
-    _swappableTeams = TournamentEditService.getSwappableTeams(widget.tournament);
+    _swappableTeams = TournamentEditService.getSwappableTeams(
+      widget.tournament,
+    );
     _selectedTeamA = widget.initialTeam;
   }
 
@@ -46,7 +48,11 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
               color: AppTheme.primaryTeal.withAlpha(30),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.swap_horiz, color: AppTheme.primaryTeal, size: 22),
+            child: const Icon(
+              Icons.swap_horiz,
+              color: AppTheme.primaryTeal,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           const Text(
@@ -76,14 +82,17 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
                   Expanded(
                     child: Text(
                       'Only teams that haven\'t played yet can be swapped.',
-                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Team A selector
             const Text(
               'First Team',
@@ -96,9 +105,9 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
               onChanged: (team) => setState(() => _selectedTeamA = team),
               hint: 'Select team to swap',
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Swap icon
             Center(
               child: Container(
@@ -107,12 +116,16 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
                   color: AppTheme.getSurface(context),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.swap_vert, color: AppTheme.primaryTeal, size: 24),
+                child: const Icon(
+                  Icons.swap_vert,
+                  color: AppTheme.primaryTeal,
+                  size: 24,
+                ),
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Team B selector
             const Text(
               'Second Team',
@@ -125,7 +138,7 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
               onChanged: (team) => setState(() => _selectedTeamB = team),
               hint: 'Select team to swap with',
             ),
-            
+
             // No swappable teams warning
             if (_swappableTeams.length < 2)
               Container(
@@ -134,16 +147,25 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
                 decoration: BoxDecoration(
                   color: AppTheme.warningAmber.withAlpha(20),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.warningAmber.withAlpha(50)),
+                  border: Border.all(
+                    color: AppTheme.warningAmber.withAlpha(50),
+                  ),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.warning_amber, color: AppTheme.warningAmber, size: 18),
+                    Icon(
+                      Icons.warning_amber,
+                      color: AppTheme.warningAmber,
+                      size: 18,
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Not enough teams available for swap. Teams that have already played cannot be swapped.',
-                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -187,44 +209,54 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
         child: DropdownButton<Team>(
           value: value,
           isExpanded: true,
-          hint: Text(hint, style: const TextStyle(color: AppTheme.textSecondary)),
+          hint: Text(
+            hint,
+            style: TextStyle(color: AppTheme.getTextSecondary(context)),
+          ),
           dropdownColor: AppTheme.getCard(context),
-          icon: const Icon(Icons.arrow_drop_down, color: AppTheme.textSecondary),
-          items: items.map((team) {
-            return DropdownMenuItem<Team>(
-              value: team,
-              child: Row(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryTeal.withAlpha(50),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '#${team.seedRank ?? 0}',
-                        style: const TextStyle(
-                          color: AppTheme.primaryTeal,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+          icon: const Icon(
+            Icons.arrow_drop_down,
+            color: AppTheme.textSecondary,
+          ),
+          items:
+              items.map((team) {
+                return DropdownMenuItem<Team>(
+                  value: team,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryTeal.withAlpha(50),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Center(
+                          child: Text(
+                            '#${team.seedRank ?? 0}',
+                            style: const TextStyle(
+                              color: AppTheme.primaryTeal,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          team.teamName,
+                          style: const TextStyle(
+                            color: AppTheme.textLight,
+                            fontSize: 14,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      team.teamName,
-                      style: const TextStyle(color: AppTheme.textLight, fontSize: 14),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
+                );
+              }).toList(),
           onChanged: onChanged,
         ),
       ),
@@ -232,58 +264,73 @@ class _TeamSwapDialogState extends State<TeamSwapDialog> {
   }
 
   bool _canSwap() {
-    return _selectedTeamA != null && 
-           _selectedTeamB != null && 
-           _selectedTeamA != _selectedTeamB;
+    return _selectedTeamA != null &&
+        _selectedTeamB != null &&
+        _selectedTeamA != _selectedTeamB;
   }
 
   void _confirmSwap() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.getCard(ctx),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Confirm Swap',
-          style: TextStyle(color: AppTheme.textLight, fontSize: 16),
-        ),
-        content: RichText(
-          text: TextSpan(
-            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
-            children: [
-              const TextSpan(text: 'Swap '),
-              TextSpan(
-                text: _selectedTeamA!.teamName,
-                style: const TextStyle(color: AppTheme.primaryTeal, fontWeight: FontWeight.w600),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: AppTheme.getCard(ctx),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Confirm Swap',
+              style: TextStyle(color: AppTheme.textLight, fontSize: 16),
+            ),
+            content: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
+                  fontSize: 14,
+                ),
+                children: [
+                  const TextSpan(text: 'Swap '),
+                  TextSpan(
+                    text: _selectedTeamA!.teamName,
+                    style: const TextStyle(
+                      color: AppTheme.primaryTeal,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const TextSpan(text: ' with '),
+                  TextSpan(
+                    text: _selectedTeamB!.teamName,
+                    style: const TextStyle(
+                      color: AppTheme.primaryTeal,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const TextSpan(
+                    text:
+                        '?\n\nThis will swap their positions in all remaining matches.',
+                  ),
+                ],
               ),
-              const TextSpan(text: ' with '),
-              TextSpan(
-                text: _selectedTeamB!.teamName,
-                style: const TextStyle(color: AppTheme.primaryTeal, fontWeight: FontWeight.w600),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
               ),
-              const TextSpan(text: '?\n\nThis will swap their positions in all remaining matches.'),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx); // Close confirmation
+                  Navigator.pop(context); // Close swap dialog
+                  widget.onSwap(_selectedTeamA!, _selectedTeamB!);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryTeal,
+                  foregroundColor: AppTheme.textLight,
+                ),
+                child: const Text('Confirm Swap'),
+              ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx); // Close confirmation
-              Navigator.pop(context); // Close swap dialog
-              widget.onSwap(_selectedTeamA!, _selectedTeamB!);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryTeal,
-              foregroundColor: AppTheme.textLight,
-            ),
-            child: const Text('Confirm Swap'),
-          ),
-        ],
-      ),
     );
   }
 }

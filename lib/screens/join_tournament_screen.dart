@@ -9,12 +9,10 @@ class JoinTournamentScreen extends StatefulWidget {
   const JoinTournamentScreen({super.key});
 
   @override
-  State<JoinTournamentScreen> createState() =>
-      _JoinTournamentScreenState();
+  State<JoinTournamentScreen> createState() => _JoinTournamentScreenState();
 }
 
-class _JoinTournamentScreenState
-    extends State<JoinTournamentScreen> {
+class _JoinTournamentScreenState extends State<JoinTournamentScreen> {
   final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
@@ -144,7 +142,7 @@ class _JoinTournamentScreenState
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            AppTheme.textLight,
+                            Colors.white,
                           ),
                         ),
                       )

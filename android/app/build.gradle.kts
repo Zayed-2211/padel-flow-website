@@ -18,7 +18,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.padelmanager.padel_manager"
+    namespace = "com.padelflow.production"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
@@ -44,11 +44,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.padelmanager.padel_manager"
+        applicationId = "com.padelflow.production"
         minSdk = 23  // Updated to 23 for Firebase Authentication compatibility
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        multiDexEnabled = true
     }
 
     buildTypes {

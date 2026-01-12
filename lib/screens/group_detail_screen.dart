@@ -15,10 +15,13 @@ class GroupDetailScreen extends StatefulWidget {
   final int setsPerMatch;
   final GamesFormat gamesFormat;
   final Function(Group, TeamTournamentState) onGroupUpdated;
+
   /// Can edit schedule (date, time, status) - true for editors
   final bool canEditSchedule;
+
   /// Can edit results - true for editors when tournament started
   final bool canEditResults;
+
   /// Is tournament in draft mode
   final bool isDraft;
 
@@ -36,7 +39,7 @@ class GroupDetailScreen extends StatefulWidget {
 
   /// Effective schedule edit permission (viewers get false)
   bool get effectiveCanEditSchedule => canEditSchedule;
-  
+
   /// Effective results edit permission (viewers get false)
   bool get effectiveCanEditResults => canEditResults;
 
@@ -75,10 +78,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         elevation: 0,
         title: Text(
           _group.groupName,
-          style: const TextStyle(color: AppTheme.textPrimary),
+          style: TextStyle(color: AppTheme.getTextPrimary(context)),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          icon: Icon(Icons.arrow_back, color: AppTheme.getTextPrimary(context)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -101,10 +104,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               length: 2,
               child: Column(
                 children: [
-                  const TabBar(
+                  TabBar(
                     indicatorColor: AppTheme.primaryTeal,
                     labelColor: AppTheme.primaryTeal,
-                    unselectedLabelColor: AppTheme.textSecondary,
+                    unselectedLabelColor: AppTheme.getTextSecondary(context),
                     tabs: [
                       Tab(icon: Icon(Icons.sports_tennis), text: 'Matches'),
                       Tab(icon: Icon(Icons.leaderboard), text: 'Standings'),
@@ -150,8 +153,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               const Spacer(),
               Text(
                 '${_group.allMatches.length} matches • ${_group.teams.length} teams',
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
+                style: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
                   fontSize: 13,
                 ),
               ),
@@ -164,56 +167,62 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           Row(
             children: [
               if (_group.scheduledDate != null) ...[
-                const Icon(
+                Icon(
                   Icons.calendar_today,
                   size: 16,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   DateFormat('d MMMM yyyy').format(_group.scheduledDate!),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ] else ...[
-                const Icon(
+                Icon(
                   Icons.calendar_today,
                   size: 16,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
-                const SizedBox(width: 6),
-                const Text(
+                SizedBox(width: 6),
+                Text(
                   'No date set',
-                  style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppTheme.getTextSecondary(context),
+                  ),
                 ),
               ],
-              const SizedBox(width: 16),
+              SizedBox(width: 16),
               if (_group.scheduledTime != null) ...[
-                const Icon(
+                Icon(
                   Icons.access_time,
                   size: 16,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Text(
                   _group.scheduledTime!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ] else if (_group.scheduledDate != null) ...[
-                const Icon(
+                Icon(
                   Icons.access_time,
                   size: 16,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
-                const SizedBox(width: 6),
-                const Text(
+                SizedBox(width: 6),
+                Text(
                   'No time set',
-                  style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppTheme.getTextSecondary(context),
+                  ),
                 ),
               ],
             ],
@@ -229,7 +238,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   Widget _buildMatchesTab() {
     final matches = _group.allMatches;
-    
+
     if (matches.isEmpty) {
       return _buildEmptyState('No matches in this group');
     }
@@ -249,9 +258,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: isFinished
-          ? AppTheme.withOpacity(AppTheme.successGreen, 0.1)
-          : AppTheme.getCard(context),
+      color:
+          isFinished
+              ? AppTheme.withOpacity(AppTheme.successGreen, 0.1)
+              : AppTheme.getCard(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
@@ -272,7 +282,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 // Date/Time in styled container
                 if (match.scheduledDate != null || match.scheduledTime != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
                       borderRadius: BorderRadius.circular(6),
@@ -283,7 +296,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.schedule, size: 12, color: AppTheme.primaryTeal),
+                        const Icon(
+                          Icons.schedule,
+                          size: 12,
+                          color: AppTheme.primaryTeal,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           match.scheduledDate != null
@@ -294,8 +311,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                             color: AppTheme.textPrimary,
                           ),
                         ),
-                        if (match.scheduledDate != null && match.scheduledTime != null)
-                          const Text(' • ', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                        if (match.scheduledDate != null &&
+                            match.scheduledTime != null)
+                          Text(
+                            ' • ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.getTextSecondary(context),
+                            ),
+                          ),
                         Text(
                           match.scheduledTime ?? '',
                           style: const TextStyle(
@@ -330,22 +354,23 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 // Score or VS
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: match.result != null
-                      ? Text(
-                          '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryTeal,
+                  child:
+                      match.result != null
+                          ? Text(
+                            '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primaryTeal,
+                            ),
+                          )
+                          : Text(
+                            'vs',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.getTextSecondary(context),
+                            ),
                           ),
-                        )
-                      : const Text(
-                          'vs',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
                 ),
 
                 // Team 2
@@ -369,23 +394,25 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: match.result!.sets.map((set) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      '${set.gamesHome}-${set.gamesAway}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  );
-                }).toList(),
+                children:
+                    match.result!.sets.map((set) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '${set.gamesHome}-${set.gamesAway}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.getTextSecondary(context),
+                          ),
+                        ),
+                      );
+                    }).toList(),
               ),
             ],
 
             // Action buttons (compact)
-            if (widget.effectiveCanEditSchedule || widget.effectiveCanEditResults) ...[
+            if (widget.effectiveCanEditSchedule ||
+                widget.effectiveCanEditResults) ...[
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -393,7 +420,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   if (widget.effectiveCanEditSchedule)
                     TextButton(
                       onPressed: () => _editMatch(match),
-                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
                       child: const Text(
                         'EDIT',
                         style: TextStyle(
@@ -406,7 +435,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   if (widget.effectiveCanEditResults)
                     TextButton(
                       onPressed: () => _addResults(match),
-                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
                       child: const Text(
                         'RESULTS',
                         style: TextStyle(
@@ -445,13 +476,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void _editMatch(TeamMatch match) {
     showDialog(
       context: context,
-      builder: (context) => MatchEditDialog(
-        match: match,
-        isDraft: widget.isDraft,
-        onSave: (updatedMatch) {
-          _updateMatchInGroup(updatedMatch);
-        },
-      ),
+      builder:
+          (context) => MatchEditDialog(
+            match: match,
+            isDraft: widget.isDraft,
+            onSave: (updatedMatch) {
+              _updateMatchInGroup(updatedMatch);
+            },
+          ),
     );
   }
 
@@ -459,34 +491,40 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void _addResults(TeamMatch match) {
     showDialog(
       context: context,
-      builder: (context) => MatchResultsDialog(
-        match: match,
-        setsPerMatch: widget.setsPerMatch,
-        gamesFormat: widget.gamesFormat,
-        onSave: (updatedMatch) {
-          _updateMatchInGroup(updatedMatch);
-        },
-      ),
+      builder:
+          (context) => MatchResultsDialog(
+            match: match,
+            setsPerMatch: widget.setsPerMatch,
+            gamesFormat: widget.gamesFormat,
+            onSave: (updatedMatch) {
+              _updateMatchInGroup(updatedMatch);
+            },
+          ),
     );
   }
 
   /// Update a match within the group's rounds
   void _updateMatchInGroup(TeamMatch updatedMatch) {
-    final updatedRounds = _group.rounds.map((round) {
-      final updatedMatches = round.matches.map((m) {
-        return m.matchId == updatedMatch.matchId ? updatedMatch : m;
-      }).toList();
-      return round.copyWith(matches: updatedMatches);
-    }).toList();
+    final updatedRounds =
+        _group.rounds.map((round) {
+          final updatedMatches =
+              round.matches.map((m) {
+                return m.matchId == updatedMatch.matchId ? updatedMatch : m;
+              }).toList();
+          return round.copyWith(matches: updatedMatches);
+        }).toList();
 
     // Use centralized service for status calculation
     final updatedGroup = _group.copyWith(rounds: updatedRounds);
-    final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
+    final finalGroup = StatusCalculationService.updateGroupWithStatus(
+      updatedGroup,
+    );
 
     // Update tournament state
-    final updatedGroups = _tournament.groups?.map((g) {
-      return g.groupLetter == finalGroup.groupLetter ? finalGroup : g;
-    }).toList();
+    final updatedGroups =
+        _tournament.groups?.map((g) {
+          return g.groupLetter == finalGroup.groupLetter ? finalGroup : g;
+        }).toList();
     final updatedTournament = _tournament.copyWith(groups: updatedGroups);
 
     setState(() {
@@ -679,8 +717,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               DataCell(
                                 Text(
                                   '${standing.matchesDrawn}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
+                                  style: TextStyle(
+                                    color: AppTheme.getTextSecondary(context),
                                   ),
                                 ),
                               ),
@@ -703,8 +741,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               DataCell(
                                 Text(
                                   '${standing.setsLost}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
+                                  style: TextStyle(
+                                    color: AppTheme.getTextSecondary(context),
                                   ),
                                 ),
                               ),
@@ -719,8 +757,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               DataCell(
                                 Text(
                                   '${standing.gamesLost}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
+                                  style: TextStyle(
+                                    color: AppTheme.getTextSecondary(context),
                                   ),
                                 ),
                               ),
@@ -777,29 +815,36 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   void _editGroup() {
     showDialog(
       context: context,
-      builder: (context) => GroupEditDialog(
-        group: _group,
-        onSave: (updatedGroup) {
-          // Use centralized service for status calculation
-          final finalGroup = StatusCalculationService.updateGroupWithStatus(updatedGroup);
+      builder:
+          (context) => GroupEditDialog(
+            group: _group,
+            onSave: (updatedGroup) {
+              // Use centralized service for status calculation
+              final finalGroup = StatusCalculationService.updateGroupWithStatus(
+                updatedGroup,
+              );
 
-          // Update the group in the tournament state
-          final updatedGroups = _tournament.groups?.map((g) {
-            return g.groupLetter == finalGroup.groupLetter ? finalGroup : g;
-          }).toList();
-          final updatedTournament = _tournament.copyWith(groups: updatedGroups);
+              // Update the group in the tournament state
+              final updatedGroups =
+                  _tournament.groups?.map((g) {
+                    return g.groupLetter == finalGroup.groupLetter
+                        ? finalGroup
+                        : g;
+                  }).toList();
+              final updatedTournament = _tournament.copyWith(
+                groups: updatedGroups,
+              );
 
-          setState(() {
-            _group = finalGroup;
-            _tournament = updatedTournament;
-          });
-          
-          widget.onGroupUpdated(finalGroup, updatedTournament);
-        },
-      ),
+              setState(() {
+                _group = finalGroup;
+                _tournament = updatedTournament;
+              });
+
+              widget.onGroupUpdated(finalGroup, updatedTournament);
+            },
+          ),
     );
   }
-
 
   void _showStatusDropdown() {
     showDialog(
@@ -818,7 +863,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   return ListTile(
                     title: Text(
                       _getStatusText(status),
-                      style: const TextStyle(color: AppTheme.textPrimary),
+                      style: TextStyle(color: AppTheme.getTextPrimary(context)),
                     ),
                     leading: Icon(
                       _getStatusIcon(status),
@@ -868,18 +913,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   void _updateGroupStatus(RoundStatus newStatus) {
     final updatedGroup = _group.copyWith(status: newStatus);
-    
+
     // Update the group in the tournament state
-    final updatedGroups = _tournament.groups?.map((g) {
-      return g.groupLetter == updatedGroup.groupLetter ? updatedGroup : g;
-    }).toList();
+    final updatedGroups =
+        _tournament.groups?.map((g) {
+          return g.groupLetter == updatedGroup.groupLetter ? updatedGroup : g;
+        }).toList();
     final updatedTournament = _tournament.copyWith(groups: updatedGroups);
-    
+
     setState(() {
       _group = updatedGroup;
       _tournament = updatedTournament;
     });
-    
+
     widget.onGroupUpdated(updatedGroup, updatedTournament);
   }
 }

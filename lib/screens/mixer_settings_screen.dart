@@ -31,10 +31,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tournament Settings'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Tournament Settings'), elevation: 0),
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
         children: [
@@ -43,10 +40,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
             padding: const EdgeInsets.all(AppTheme.spacingLarge),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [
-                  AppTheme.primaryTeal,
-                  AppTheme.primaryTealDark,
-                ],
+                colors: [AppTheme.primaryTeal, AppTheme.primaryTealDark],
               ),
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
@@ -55,7 +49,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
                 const Icon(
                   Icons.sports_tennis,
                   size: AppTheme.iconSizeLarge,
-                  color: AppTheme.textLight,
+                  color: Colors.white,
                 ),
                 const SizedBox(width: AppTheme.spacingMedium),
                 Expanded(
@@ -64,15 +58,13 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
                     children: [
                       Text(
                         'Tournament Settings',
-                        style: AppTheme.titleText.copyWith(
-                          color: AppTheme.textLight,
-                        ),
+                        style: AppTheme.titleText.copyWith(color: Colors.white),
                       ),
                       const SizedBox(height: AppTheme.spacingTiny),
                       Text(
                         'Configure tournament behavior',
                         style: AppTheme.bodyText.copyWith(
-                          color: AppTheme.textLight.withOpacity(0.7),
+                          color: Colors.white70,
                         ),
                       ),
                     ],
@@ -87,7 +79,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
           // Schedule Section
           _buildSectionHeader('Schedule Management'),
           const SizedBox(height: AppTheme.spacingSmall),
-          
+
           Card(
             color: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
@@ -95,10 +87,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
               side: BorderSide(color: AppTheme.getBorder(context), width: 1),
             ),
             child: SwitchListTile(
-              title: const Text(
-                'Auto-sort schedule',
-                style: AppTheme.bodyText,
-              ),
+              title: const Text('Auto-sort schedule', style: AppTheme.bodyText),
               subtitle: const Text(
                 'Automatically reorder sets for optimal balance when actions are performed',
                 style: AppTheme.smallText,
@@ -109,13 +98,13 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
                   autoSort = value;
                   widget.onAutoSortChanged(value);
                 });
-                
+
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      value 
-                        ? 'Auto-sort enabled - schedule will reorder automatically'
-                        : 'Auto-sort disabled - schedule order is fixed',
+                      value
+                          ? 'Auto-sort enabled - schedule will reorder automatically'
+                          : 'Auto-sort disabled - schedule order is fixed',
                     ),
                     backgroundColor: AppTheme.successGreen,
                     duration: const Duration(seconds: 2),
@@ -127,12 +116,11 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
                 padding: const EdgeInsets.all(AppTheme.spacingSmall),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryTeal.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusSmall,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.sort,
-                  color: AppTheme.primaryTeal,
-                ),
+                child: const Icon(Icons.sort, color: AppTheme.primaryTeal),
               ),
             ),
           ),
@@ -151,17 +139,16 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
                 padding: const EdgeInsets.all(AppTheme.spacingSmall),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryTeal.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusSmall,
+                  ),
                 ),
                 child: const Icon(
                   Icons.sports_tennis,
                   color: AppTheme.primaryTeal,
                 ),
               ),
-              title: const Text(
-                'Game Format',
-                style: AppTheme.bodyText,
-              ),
+              title: const Text('Game Format', style: AppTheme.bodyText),
               subtitle: Text(
                 getGameFormatDisplayName(widget.state.gameFormat),
                 style: AppTheme.smallText,
@@ -277,7 +264,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
           // Tournament Info Section
           _buildSectionHeader('Tournament Info'),
           const SizedBox(height: AppTheme.spacingSmall),
-          
+
           _buildInfoCard(
             icon: Icons.people,
             title: 'Players',
@@ -293,7 +280,8 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
           _buildInfoCard(
             icon: Icons.check_circle,
             title: 'Completed',
-            value: '${widget.state.schedule.where((s) => s.status == 'done').length}',
+            value:
+                '${widget.state.schedule.where((s) => s.status == 'done').length}',
           ),
 
           // Online status
@@ -325,9 +313,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
       padding: const EdgeInsets.only(left: AppTheme.spacingSmall),
       child: Text(
         title,
-        style: AppTheme.labelText.copyWith(
-          color: AppTheme.primaryTeal,
-        ),
+        style: AppTheme.labelText.copyWith(color: AppTheme.primaryTeal),
       ),
     );
   }
@@ -361,12 +347,7 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
               ),
             ),
             const SizedBox(width: AppTheme.spacingMedium),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTheme.bodyText,
-              ),
-            ),
+            Expanded(child: Text(title, style: AppTheme.bodyText)),
             Text(
               value,
               style: AppTheme.bodyText.copyWith(
@@ -389,54 +370,54 @@ class _MixerSettingsScreenState extends State<MixerSettingsScreen> {
   void _showGameFormatDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.getSurface(context),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        ),
-        title: const Text(
-          'Select Game Format',
-          style: AppTheme.titleText,
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: GameFormat.values.map((format) {
-            return RadioListTile<GameFormat>(
-              title: Text(
-                getGameFormatDisplayName(format),
-                style: AppTheme.bodyText,
-              ),
-              value: format,
-              groupValue: widget.state.gameFormat,
-              activeColor: AppTheme.primaryTeal,
-              onChanged: (value) {
-                Navigator.pop(context);
-                if (value != null && widget.onGameFormatChanged != null) {
-                  widget.onGameFormatChanged!(value);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Game format changed to ${getGameFormatDisplayName(value)}',
-                      ),
-                      backgroundColor: AppTheme.successGreen,
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-            );
-          }).toList(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppTheme.primaryTeal),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: AppTheme.getSurface(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
             ),
+            title: const Text('Select Game Format', style: AppTheme.titleText),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children:
+                  GameFormat.values.map((format) {
+                    return RadioListTile<GameFormat>(
+                      title: Text(
+                        getGameFormatDisplayName(format),
+                        style: AppTheme.bodyText,
+                      ),
+                      value: format,
+                      groupValue: widget.state.gameFormat,
+                      activeColor: AppTheme.primaryTeal,
+                      onChanged: (value) {
+                        Navigator.pop(context);
+                        if (value != null &&
+                            widget.onGameFormatChanged != null) {
+                          widget.onGameFormatChanged!(value);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Game format changed to ${getGameFormatDisplayName(value)}',
+                              ),
+                              backgroundColor: AppTheme.successGreen,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  }).toList(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppTheme.primaryTeal),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 }

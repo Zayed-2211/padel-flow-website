@@ -93,6 +93,7 @@ class PadelMatch {
   int queuePriority; // Priority for queue management (higher = earlier)
   bool isOnHoldForPlayer; // NEW: Is this set waiting for a player
   String? onHoldPlayerName; // NEW: Which player is it waiting for
+  DateTime? finishedAt; // NEW: When the match was finished
 
   PadelMatch({
     required this.team1,
@@ -108,6 +109,7 @@ class PadelMatch {
     this.queuePriority = 0,
     this.isOnHoldForPlayer = false,
     this.onHoldPlayerName,
+    this.finishedAt,
   });
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +126,7 @@ class PadelMatch {
     'queuePriority': queuePriority,
     'isOnHoldForPlayer': isOnHoldForPlayer,
     'onHoldPlayerName': onHoldPlayerName,
+    'finishedAt': finishedAt?.toIso8601String(),
   };
 
   factory PadelMatch.fromJson(Map<String, dynamic> json) => PadelMatch(
@@ -143,6 +146,10 @@ class PadelMatch {
     queuePriority: json['queuePriority'] ?? 0,
     isOnHoldForPlayer: json['isOnHoldForPlayer'] ?? false,
     onHoldPlayerName: json['onHoldPlayerName'],
+    finishedAt:
+        json['finishedAt'] != null
+            ? DateTime.parse(json['finishedAt'])
+            : null,
   );
 }
 

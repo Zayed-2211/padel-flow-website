@@ -79,7 +79,7 @@ class _LiveTeamTournamentScreenState extends State<LiveTeamTournamentScreen> {
               duration: const Duration(seconds: 5),
               action: SnackBarAction(
                 label: 'Retry',
-                textColor: AppTheme.textLight,
+                textColor: Colors.white,
                 onPressed: () {
                   _debouncedService.flush();
                 },

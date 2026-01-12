@@ -64,7 +64,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
         title: Text(_getMatchTitle()),
         backgroundColor: AppTheme.primaryTeal,
@@ -85,7 +85,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             ),
             if (!_isEditing)
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert),
+                icon: Icon(Icons.more_vert),
                 onSelected: (value) {
                   if (value == 'walkover') _showWalkoverDialog();
                 },
@@ -131,9 +131,13 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.event_busy, size: 80, color: AppTheme.textSecondary),
+          Icon(
+            Icons.event_busy,
+            size: 80,
+            color: AppTheme.getTextSecondary(context),
+          ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'BYE',
             style: TextStyle(
               fontSize: 32,
@@ -144,7 +148,10 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           const SizedBox(height: 8),
           Text(
             '${_match.teamHome.teamName} advances automatically',
-            style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+            style: TextStyle(
+              fontSize: 16,
+              color: AppTheme.getTextSecondary(context),
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -157,9 +164,13 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.hourglass_empty, size: 80, color: AppTheme.warningAmber),
+          Icon(
+            Icons.hourglass_empty,
+            size: 80,
+            color: AppTheme.warningAmber,
+          ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Match Pending',
             style: TextStyle(
               fontSize: 24,
@@ -168,9 +179,12 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Waiting for previous matches to complete',
-            style: TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+            style: TextStyle(
+              fontSize: 16,
+              color: AppTheme.getTextSecondary(context),
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -213,10 +227,10 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             if (_match.result != null)
               Text(
                 '${_match.result!.setsWonHome} - ${_match.result!.setsWonAway}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryTeal,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
           ],
@@ -293,14 +307,14 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
     return Row(
       children: [
         Expanded(child: _buildTeamCard(_match.teamHome, isHomeWinner, 'HOME')),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 8.0),
           child: Text(
             'VS',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textSecondary,
+              color: AppTheme.getTextSecondary(context),
             ),
           ),
         ),
@@ -328,17 +342,17 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           children: [
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
             if (isWinner)
-              const Icon(
+              Icon(
                 Icons.emoji_events,
-                color: AppTheme.primaryTeal,
+                color: AppTheme.getTextPrimary(context),
                 size: 24,
               ),
             Text(
@@ -353,12 +367,18 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             const SizedBox(height: 8),
             Text(
               team.player1DisplayName,
-              style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.getTextSecondary(context),
+              ),
               textAlign: TextAlign.center,
             ),
             Text(
               team.player2,
-              style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.getTextSecondary(context),
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -375,7 +395,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Sets',
               style: TextStyle(
                 fontSize: 20,
@@ -406,10 +426,10 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         children: [
           Text(
             'Set ${set.setNumber}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: AppTheme.primaryTeal,
+              color: AppTheme.getTextPrimary(context),
             ),
           ),
           const SizedBox(height: 8),
@@ -423,14 +443,14 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                   index,
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
                   '-',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                   ),
                 ),
               ),
@@ -455,8 +475,8 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
-            icon: const Icon(Icons.remove_circle_outline),
-            color: AppTheme.primaryTeal,
+            icon: Icon(Icons.remove_circle_outline),
+            color: AppTheme.getTextPrimary(context),
             onPressed:
                 games > 0
                     ? () {
@@ -498,14 +518,17 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: isWinner ? AppTheme.primaryTeal : AppTheme.textLight,
+                  color:
+                      isWinner
+                          ? AppTheme.getTextPrimary(context)
+                          : AppTheme.textLight,
                 ),
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            color: AppTheme.primaryTeal,
+            icon: Icon(Icons.add_circle_outline),
+            color: AppTheme.getTextPrimary(context),
             onPressed: () {
               setState(() {
                 if (isHome) {
@@ -546,7 +569,10 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.bold,
-              color: isWinner ? AppTheme.primaryTeal : AppTheme.textLight,
+              color:
+                  isWinner
+                      ? AppTheme.getTextPrimary(context)
+                      : AppTheme.textLight,
             ),
           ),
         ),
@@ -572,7 +598,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textLight),
                 ),
               )
-              : const Text(
+              : Text(
                 'Save Result',
                 style: TextStyle(
                   fontSize: 18,
@@ -593,7 +619,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Match Statistics',
               style: TextStyle(
                 fontSize: 20,
@@ -616,10 +642,10 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             Center(
               child: Text(
                 'Winner: ${_match.result!.winner == 'home' ? _match.teamHome.teamName : _match.teamAway!.teamName}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryTeal,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
             ),
@@ -638,7 +664,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
           Expanded(
             child: Text(
               homeValue,
-              style: const TextStyle(fontSize: 16, color: AppTheme.textLight),
+              style: TextStyle(fontSize: 16, color: AppTheme.textLight),
               textAlign: TextAlign.center,
             ),
           ),
@@ -646,14 +672,14 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
             flex: 2,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: TextStyle(fontSize: 14, color: Colors.grey),
               textAlign: TextAlign.center,
             ),
           ),
           Expanded(
             child: Text(
               awayValue,
-              style: const TextStyle(fontSize: 16, color: AppTheme.textLight),
+              style: TextStyle(fontSize: 16, color: AppTheme.textLight),
               textAlign: TextAlign.center,
             ),
           ),
@@ -716,7 +742,8 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
 
     // Calculate sets needed to win
     final setsPerMatch = widget.tournament.setsPerMatch;
-    final setsToWin = (setsPerMatch / 2).ceil(); // e.g., 2 for Best of 3, 3 for Best of 5
+    final setsToWin =
+        (setsPerMatch / 2).ceil(); // e.g., 2 for Best of 3, 3 for Best of 5
 
     int setsWonHome = 0;
     int setsWonAway = 0;
@@ -917,11 +944,11 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.getCard(context),
-            title: const Text(
+            title: Text(
               'Success',
               style: TextStyle(color: AppTheme.textLight),
             ),
-            content: const Text(
+            content: Text(
               'Match result saved successfully!',
               style: TextStyle(color: AppTheme.textLight),
             ),
@@ -931,9 +958,9 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                   Navigator.of(context).pop();
                   Navigator.of(context).pop();
                 },
-                child: const Text(
+                child: Text(
                   'OK',
-                  style: TextStyle(color: AppTheme.primaryTeal),
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 ),
               ),
             ],
@@ -947,17 +974,20 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.getCard(context),
-            title: const Text('Error', style: TextStyle(color: AppTheme.errorRed)),
+            title: Text(
+              'Error',
+              style: TextStyle(color: AppTheme.errorRed),
+            ),
             content: Text(
               message,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: TextStyle(color: AppTheme.textLight),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
+                child: Text(
                   'OK',
-                  style: TextStyle(color: AppTheme.primaryTeal),
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 ),
               ),
             ],
@@ -971,13 +1001,13 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.getCard(context),
-            title: const Text(
+            title: Text(
               'Set Walkover',
               style: TextStyle(color: AppTheme.textLight),
             ),
-            content: const Text(
+            content: Text(
               'Who forfeited? The other team will be awarded the win.',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
             actions: [
               TextButton(
@@ -987,7 +1017,7 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                 },
                 child: Text(
                   'Home (${_match.teamHome.teamName})',
-                  style: const TextStyle(color: AppTheme.errorRed),
+                  style: TextStyle(color: AppTheme.errorRed),
                 ),
               ),
               if (_match.teamAway != null)
@@ -998,12 +1028,12 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
                   },
                   child: Text(
                     'Away (${_match.teamAway!.teamName})',
-                    style: const TextStyle(color: AppTheme.errorRed),
+                    style: TextStyle(color: AppTheme.errorRed),
                   ),
                 ),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text('Cancel'),
               ),
             ],
           ),
@@ -1044,4 +1074,3 @@ class _TeamMatchDetailScreenState extends State<TeamMatchDetailScreen> {
     }
   }
 }
-

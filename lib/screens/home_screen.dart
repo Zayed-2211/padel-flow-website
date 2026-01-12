@@ -1,21 +1,27 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import '../app_theme.dart';
 import 'join_tournament_screen.dart';
 import 'tournament_history_screen.dart';
 import 'settings_screen.dart';
 import 'team_tournament_setup_screen.dart';
+import '../widgets/gradient_dialog.dart';
 import '../services/auth_service.dart';
 import '../services/session_management_service.dart';
+import '../utils/error_handling_utils.dart';
 import 'mixer_setup_screen.dart';
 import '../models/mixer_tournament_models.dart';
 import 'package:provider/provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../providers/pro_provider.dart';
 import '../models/sponsor_model.dart';
 import '../services/sponsor_service.dart';
 import 'sponsor_management_screen.dart';
 import 'sponsor_detail_screen.dart';
+import 'group_detail_screen.dart';
+import 'profile_screen.dart';
 import 'pro_details_screen.dart';
 import '../widgets/subscription/pro_info_dialog.dart';
 
@@ -57,7 +63,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _validateSession() async {
     if (!_authService.isSignedIn) return;
 
-    final result = await _authService.validateSession();
+    final proProvider = Provider.of<ProProvider>(context, listen: false);
+    final result = await _authService.validateSession(
+      proProvider.getMaxDevices(),
+    );
 
     if (result == SessionValidationResult.invalidatedByAnotherDevice) {
       // Force logout and show message
@@ -127,22 +136,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await _authService.signOut();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Signed out successfully'),
-            backgroundColor: AppTheme.successGreen,
-          ),
-        );
+        AppTheme.showSuccess(context, 'Signed out successfully');
         setState(() {}); // Refresh UI
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Sign out failed: $e'),
-            backgroundColor: AppTheme.errorRed,
-          ),
-        );
+        AppTheme.showError(context, 'Sign out failed: $e');
       }
     }
   }
@@ -161,12 +160,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Consumer<ProProvider>(
             builder: (context, proProvider, _) {
               return IconButton(
-                icon: Icon(
-                  Icons.stars_rounded,
-                  color:
-                      proProvider.isPro || proProvider.isAdmin
-                          ? AppTheme.primaryTeal
-                          : AppTheme.textSecondary,
+                icon: const FaIcon(
+                  FontAwesomeIcons.crown,
+                  color: AppTheme.premiumGold,
+                  size: 22,
                 ),
                 onPressed: () {
                   if (proProvider.isPro || proProvider.isAdmin) {
@@ -191,7 +188,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           // Settings button
           IconButton(
-            icon: const Icon(Icons.settings, color: AppTheme.textSecondary),
+            icon: Icon(
+              Icons.settings,
+              color: AppTheme.getTextSecondary(context),
+            ),
             onPressed:
                 () => Navigator.push(
                   context,
@@ -659,7 +659,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               color:
                                   isActive
                                       ? AppTheme.primaryTeal
-                                      : AppTheme.borderGray,
+                                      : AppTheme.getBorder(context),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           );
@@ -816,13 +816,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
             child: Row(
               children: [
-                Icon(icon, size: 26, color: AppTheme.textLight),
+                Icon(icon, size: 26, color: Colors.white),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     label,
                     style: const TextStyle(
-                      color: AppTheme.textLight,
+                      color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       shadows: [
@@ -835,11 +835,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: AppTheme.textLight.withOpacity(0.7),
-                ),
+                Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white70),
               ],
             ),
           ),
@@ -849,85 +845,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showAccountMenu() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder:
-          (context) => Container(
-            decoration: BoxDecoration(
-              color: AppTheme.getCard(context),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Drag handle
-                    Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: AppTheme.getTextSecondary(
-                          context,
-                        ).withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: AppTheme.primaryTeal,
-                        child: Text(
-                          (_authService.currentUserName ??
-                                  _authService.currentUserEmail ??
-                                  'U')[0]
-                              .toUpperCase(),
-                          style: const TextStyle(
-                            color: AppTheme.textLight,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        _authService.currentUserName ?? 'User',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.getTextPrimary(context),
-                        ),
-                      ),
-                      subtitle: Text(
-                        _authService.currentUserEmail ?? '',
-                        style: TextStyle(
-                          color: AppTheme.getTextSecondary(context),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Divider(color: AppTheme.getBorder(context)),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.logout,
-                        color: AppTheme.errorRed,
-                      ),
-                      title: const Text(
-                        'Sign Out',
-                        style: TextStyle(color: AppTheme.errorRed),
-                      ),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _handleSignOut();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ProfileScreen()),
     );
   }
 }
@@ -944,12 +864,12 @@ class _LoginDialogState extends State<_LoginDialog> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   late final TextEditingController _nameController;
-  late final TextEditingController _ageController;
   final AuthService _authService = AuthService();
   bool _isSignUp = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
   String _selectedGender = 'Male';
+  DateTime? _birthdate;
 
   @override
   void initState() {
@@ -957,7 +877,6 @@ class _LoginDialogState extends State<_LoginDialog> {
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
     _nameController = TextEditingController();
-    _ageController = TextEditingController();
   }
 
   @override
@@ -965,7 +884,6 @@ class _LoginDialogState extends State<_LoginDialog> {
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
-    _ageController.dispose();
     super.dispose();
   }
 
@@ -975,22 +893,12 @@ class _LoginDialogState extends State<_LoginDialog> {
     // Validation
     if (_emailController.text.trim().isEmpty ||
         _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill in all required fields'),
-          backgroundColor: AppTheme.errorRed,
-        ),
-      );
+      AppTheme.showError(context, 'Please fill in all required fields');
       return;
     }
 
     if (_isSignUp && _nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your name'),
-          backgroundColor: AppTheme.errorRed,
-        ),
-      );
+      AppTheme.showError(context, 'Please enter your name');
       return;
     }
 
@@ -998,16 +906,11 @@ class _LoginDialogState extends State<_LoginDialog> {
 
     try {
       if (_isSignUp) {
-        int? age;
-        if (_ageController.text.isNotEmpty) {
-          age = int.tryParse(_ageController.text);
-        }
-
         await _authService.signUpWithEmail(
           _emailController.text.trim(),
           _passwordController.text,
           _nameController.text.trim(),
-          age: age,
+          birthdate: _birthdate,
           gender: _selectedGender,
         );
       } else {
@@ -1018,23 +921,21 @@ class _LoginDialogState extends State<_LoginDialog> {
       }
       if (mounted) {
         Navigator.pop(context); // Close dialog on success
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Welcome, ${_authService.currentUserName ?? _authService.currentUserEmail}!',
-            ),
-            backgroundColor: AppTheme.successGreen,
-          ),
+        AppTheme.showSuccess(
+          context,
+          'Welcome, ${_authService.currentUserName ?? _authService.currentUserEmail}!',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: AppTheme.errorRed,
-          ),
-        );
+        String errorMessage = e.toString();
+        if (e is FirebaseAuthException) {
+          errorMessage = ErrorHandlingUtils.getFriendlyAuthError(e.code);
+        } else {
+          errorMessage = ErrorHandlingUtils.getFriendlyAuthError(errorMessage);
+        }
+
+        AppTheme.showError(context, errorMessage);
       }
     } finally {
       if (mounted) {
@@ -1046,11 +947,9 @@ class _LoginDialogState extends State<_LoginDialog> {
   Future<void> _handleForgotPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your email address to reset password'),
-          backgroundColor: AppTheme.warningAmber,
-        ),
+      AppTheme.showInfo(
+        context,
+        'Please enter your email address to reset password',
       );
       return;
     }
@@ -1058,216 +957,416 @@ class _LoginDialogState extends State<_LoginDialog> {
     try {
       await _authService.sendPasswordResetEmail(email);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password reset email sent! Check your inbox.'),
-            backgroundColor: AppTheme.successGreen,
-          ),
+        AppTheme.showSuccess(
+          context,
+          'Password reset email sent! Check your inbox.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: AppTheme.errorRed,
-          ),
+        AppTheme.showError(context, 'Error: ${e.toString()}');
+      }
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    if (_isLoading) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final result = await _authService.signInWithGoogle();
+
+      if (!mounted) return;
+
+      if (!result.success) {
+        if (result.errorMessage != 'Sign-in cancelled') {
+          AppTheme.showError(
+            context,
+            ErrorHandlingUtils.getFriendlyGoogleError(
+              result.errorMessage ?? 'Unknown error',
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      if (result.isNewUser) {
+        // Close login dialog and show profile completion dialog
+        Navigator.pop(context);
+
+        // ignore: use_build_context_synchronously
+        final profileCompleted = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (context) => _ProfileCompletionDialog(
+                initialName: _authService.currentUser?.displayName ?? '',
+              ),
         );
+
+        if (profileCompleted == true && mounted) {
+          AppTheme.showSuccess(
+            context,
+            'Welcome, ${_authService.currentUserName ?? _authService.currentUserEmail}!',
+          );
+        }
+      } else {
+        // Existing user - close dialog
+        Navigator.pop(context);
+        AppTheme.showSuccess(
+          context,
+          'Welcome back, ${_authService.currentUserName ?? _authService.currentUserEmail}!',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppTheme.showError(context, 'Error: ${e.toString()}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final mediaQuery = MediaQuery.of(context);
+    final keyboardHeight = mediaQuery.viewInsets.bottom;
+
+    // Adaptive padding when keyboard is visible
+    final verticalPadding = keyboardHeight > 0 ? 8.0 : 24.0;
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 450,
-          maxHeight: screenHeight * 0.85, // Max 85% of screen height
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors:
-                  AppTheme.isDark(context)
-                      ? [AppTheme.cardDark, AppTheme.surfaceDark]
-                      : [AppTheme.surfaceLight, AppTheme.cardLight],
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: verticalPadding,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Container(
+            constraints: BoxConstraints(
+              maxWidth: 450,
+              maxHeight: constraints.maxHeight,
             ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryTeal.withOpacity(0.3),
-                blurRadius: 20,
-                spreadRadius: 2,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors:
+                    AppTheme.isDark(context)
+                        ? [AppTheme.cardDark, AppTheme.surfaceDark]
+                        : [AppTheme.surfaceLight, AppTheme.cardLight],
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Header with icon
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          AppTheme.primaryTeal,
-                          AppTheme.primaryTealDark,
-                        ],
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primaryTeal.withOpacity(0.3),
+                  blurRadius: 20,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Compact Header
+                      const SizedBox(height: 8),
+                      Text(
+                        _isSignUp ? 'Create Account' : 'Welcome Back',
+                        style: TextStyle(
+                          color: AppTheme.getTextPrimary(context),
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.person,
-                      size: 40,
-                      color: AppTheme.textLight,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _isSignUp ? 'Create Account' : 'Welcome Back',
-                    style: AppTheme.heroText.copyWith(
-                      color: AppTheme.getTextPrimary(context),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _isSignUp
-                        ? 'Join the Padel community'
-                        : 'Sign in to continue',
-                    style: TextStyle(
-                      color: AppTheme.getTextSecondary(context),
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isSignUp
+                            ? 'Join the Padel community'
+                            : 'Sign in to continue',
+                        style: TextStyle(
+                          color: AppTheme.getTextSecondary(context),
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
 
-                  // Form fields
-                  if (_isSignUp) ...[
-                    _buildTextField(
-                      controller: _nameController,
-                      label: 'Full Name',
-                      icon: Icons.person_outline,
-                      textCapitalization: TextCapitalization.words,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildTextField(
-                            controller: _ageController,
-                            label: 'Age',
-                            icon: Icons.cake_outlined,
-                            keyboardType: TextInputType.number,
+                      // Google Sign-In Button (at top)
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _handleGoogleSignIn,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryTeal,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: Colors.white.withOpacity(0.2),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const FaIcon(
+                                FontAwesomeIcons.google,
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 12),
+                              const Flexible(
+                                child: Text(
+                                  'Sign in with Google',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                    letterSpacing: 0.5,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildGenderDropdown()),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildTextField(
-                    controller: _emailController,
-                    label: 'Email',
-                    icon: Icons.email_outlined,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _passwordController,
-                    label: 'Password',
-                    icon: Icons.lock_outline,
-                    obscureText: _obscurePassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                        color: AppTheme.textSecondary,
                       ),
-                      onPressed:
-                          () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+
+                      const SizedBox(height: 16),
+
+                      // Divider with "or"
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Divider(color: AppTheme.getBorder(context)),
                           ),
-                    ),
-                  ),
-                  if (!_isSignUp)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _handleForgotPassword,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'or',
+                              style: TextStyle(
+                                color: AppTheme.getTextSecondary(context),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Divider(color: AppTheme.getBorder(context)),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Form fields
+                      if (_isSignUp) ...[
+                        _buildTextField(
+                          controller: _nameController,
+                          label: 'Full Name',
+                          icon: Icons.person_outline,
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () async {
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: DateTime(2000),
+                                    firstDate: DateTime(1900),
+                                    lastDate: DateTime.now(),
+                                    builder: (context, child) {
+                                      return Theme(
+                                        data:
+                                            AppTheme.isDark(context)
+                                                ? ThemeData.dark()
+                                                : ThemeData.light(),
+                                        child: child!,
+                                      );
+                                    },
+                                  );
+                                  if (picked != null) {
+                                    setState(() => _birthdate = picked);
+                                  }
+                                },
+                                child: Container(
+                                  height: 56, // Match standard input height
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.getSurface(context),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppTheme.primaryTeal.withOpacity(
+                                        0.3,
+                                      ),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.cake_outlined,
+                                        color: AppTheme.primaryTeal.withOpacity(
+                                          0.8,
+                                        ),
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          _birthdate != null
+                                              ? DateFormat(
+                                                'MMM d, yyyy',
+                                              ).format(_birthdate!)
+                                              : 'Birthdate',
+                                          style: TextStyle(
+                                            color:
+                                                _birthdate != null
+                                                    ? AppTheme.getTextPrimary(
+                                                      context,
+                                                    )
+                                                    : AppTheme.getTextSecondary(
+                                                      context,
+                                                    ),
+                                            fontSize: 15,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: _buildGenderDropdown()),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      _buildTextField(
+                        controller: _emailController,
+                        label: 'Email',
+                        icon: Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildTextField(
+                        controller: _passwordController,
+                        label: 'Password',
+                        icon: Icons.lock_outline,
+                        obscureText: _obscurePassword,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                            color: AppTheme.getTextSecondary(context),
+                          ),
+                          onPressed:
+                              () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                        ),
+                      ),
+                      if (!_isSignUp)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _handleForgotPassword,
+                            child: Text(
+                              'Forgot Password?',
+                              style: TextStyle(
+                                color: AppTheme.primaryTeal.withOpacity(0.8),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 16),
+
+                      // Submit button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryTeal,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: Colors.white.withOpacity(0.2),
+                                width: 1,
+                              ),
+                            ),
+                            elevation: 0,
+                          ),
+                          child:
+                              _isLoading
+                                  ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                  : Text(
+                                    _isSignUp ? 'Sign Up' : 'Sign In',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Toggle sign up/sign in
+                      TextButton(
+                        onPressed: () => setState(() => _isSignUp = !_isSignUp),
                         child: Text(
-                          'Forgot Password?',
+                          _isSignUp
+                              ? 'Already have an account? Sign In'
+                              : 'Don\'t have an account? Sign Up',
                           style: TextStyle(
-                            color: AppTheme.primaryTeal.withOpacity(0.8),
+                            color: AppTheme.getPrimary(context),
                             fontSize: 14,
                           ),
                         ),
                       ),
-                    )
-                  else
-                    const SizedBox(height: 24),
-
-                  // Submit button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryTeal,
-                        foregroundColor: AppTheme.textLight,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child:
-                          _isLoading
-                              ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppTheme.textLight,
-                                ),
-                              )
-                              : Text(
-                                _isSignUp ? 'Sign Up' : 'Sign In',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                    ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Toggle sign up/sign in
-                  TextButton(
-                    onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                    child: Text(
-                      _isSignUp
-                          ? 'Already have an account? Sign In'
-                          : 'Don\'t have an account? Sign Up',
-                      style: const TextStyle(color: AppTheme.primaryTeal),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1281,26 +1380,62 @@ class _LoginDialogState extends State<_LoginDialog> {
     Widget? suffixIcon,
     TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
-      textCapitalization: textCapitalization,
-      style: TextStyle(color: AppTheme.getTextPrimary(context)),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
-        prefixIcon: Icon(icon, color: AppTheme.primaryTeal),
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: AppTheme.getSurface(context),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: controller,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        textCapitalization: textCapitalization,
+        style: TextStyle(
+          color: AppTheme.getTextPrimary(context),
+          fontSize: 15, // Slightly larger input text
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppTheme.primaryTeal, width: 2),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: TextStyle(
+            color: AppTheme.getTextSecondary(context),
+            fontSize: 14,
+          ),
+          prefixIcon: Icon(
+            icon,
+            color: AppTheme.primaryTeal.withOpacity(0.8),
+            size: 20,
+          ),
+          suffixIcon: suffixIcon,
+          filled: true,
+          fillColor: AppTheme.getSurface(context),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: AppTheme.primaryTeal.withOpacity(0.3),
+              width: 1,
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: AppTheme.primaryTeal.withOpacity(0.3),
+              width: 1,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppTheme.primaryTeal, width: 2),
+          ),
         ),
       ),
     );
@@ -1321,16 +1456,23 @@ class _LoginDialogState extends State<_LoginDialog> {
           dropdownColor: AppTheme.getSurface(context),
           style: TextStyle(color: AppTheme.getTextPrimary(context)),
           items:
-              ['Male', 'Female'].map((String value) {
+              ['Male', 'Female', 'Prefer not to say'].map((String value) {
+                IconData icon;
+                switch (value) {
+                  case 'Male':
+                    icon = Icons.male;
+                    break;
+                  case 'Female':
+                    icon = Icons.female;
+                    break;
+                  default:
+                    icon = Icons.person_outline;
+                }
                 return DropdownMenuItem<String>(
                   value: value,
                   child: Row(
                     children: [
-                      Icon(
-                        value == 'Male' ? Icons.male : Icons.female,
-                        color: AppTheme.primaryTeal,
-                        size: 20,
-                      ),
+                      Icon(icon, color: AppTheme.primaryTeal, size: 20),
                       const SizedBox(width: 8),
                       Text(value),
                     ],
@@ -1343,6 +1485,269 @@ class _LoginDialogState extends State<_LoginDialog> {
             }
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Profile Completion Dialog for Google Sign-In users
+class _ProfileCompletionDialog extends StatefulWidget {
+  final String initialName;
+
+  const _ProfileCompletionDialog({required this.initialName});
+
+  @override
+  State<_ProfileCompletionDialog> createState() =>
+      _ProfileCompletionDialogState();
+}
+
+class _ProfileCompletionDialogState extends State<_ProfileCompletionDialog> {
+  late final TextEditingController _nameController;
+  final AuthService _authService = AuthService();
+  String _selectedGender = 'Prefer not to say';
+  bool _isLoading = false;
+  DateTime? _birthdate;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_nameController.text.trim().isEmpty) {
+      AppTheme.showError(context, 'Please enter your name');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final success = await _authService.completeGoogleSignUpProfile(
+        displayName: _nameController.text.trim(),
+        birthdate: _birthdate,
+        gender: _selectedGender,
+      );
+
+      if (mounted) {
+        Navigator.pop(context, success);
+      }
+    } catch (e) {
+      if (mounted) {
+        AppTheme.showError(context, 'Error: ${e.toString()}');
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GradientDialog(
+      title: 'Complete Your Profile',
+      subtitle: 'Tell us a bit about yourself',
+      maxWidth: 450,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Name Field (required)
+          TextField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            style: TextStyle(color: AppTheme.getTextPrimary(context)),
+            decoration: InputDecoration(
+              labelText: 'Full Name *',
+              labelStyle: TextStyle(
+                color: AppTheme.getTextSecondary(context),
+                fontSize: 14,
+              ),
+              prefixIcon: const Icon(
+                Icons.person_outline,
+                color: AppTheme.primaryTeal,
+              ),
+              filled: true,
+              fillColor: AppTheme.getSurface(context),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: AppTheme.primaryTeal,
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Birthdate Picker
+          InkWell(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: DateTime(2000),
+                firstDate: DateTime(1900),
+                lastDate: DateTime.now(),
+                builder: (context, child) {
+                  return Theme(
+                    data:
+                        AppTheme.isDark(context)
+                            ? ThemeData.dark()
+                            : ThemeData.light(),
+                    child: child!,
+                  );
+                },
+              );
+              if (picked != null) {
+                setState(() => _birthdate = picked);
+              }
+            },
+            child: Container(
+              height: 56, // Match standard input height
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.getSurface(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.cake_outlined, color: AppTheme.primaryTeal),
+                  const SizedBox(width: 12),
+                  Text(
+                    _birthdate != null
+                        ? DateFormat('MMM d, yyyy').format(_birthdate!)
+                        : 'Birthdate (Optional)',
+                    style: TextStyle(
+                      color:
+                          _birthdate != null
+                              ? AppTheme.getTextPrimary(context)
+                              : AppTheme.getTextSecondary(context),
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Gender Dropdown
+          Container(
+            height: 56, // Match standard input height
+            decoration: BoxDecoration(
+              color: AppTheme.getSurface(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _selectedGender,
+                isExpanded: true,
+                icon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: AppTheme.primaryTeal,
+                ),
+                dropdownColor: AppTheme.getSurface(context),
+                style: TextStyle(
+                  color: AppTheme.getTextPrimary(context),
+                  fontSize: 14,
+                ),
+                items:
+                    ['Male', 'Female', 'Prefer not to say'].map((String value) {
+                      IconData icon;
+                      switch (value) {
+                        case 'Male':
+                          icon = Icons.male;
+                          break;
+                        case 'Female':
+                          icon = Icons.female;
+                          break;
+                        default:
+                          icon = Icons.person_outline;
+                      }
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Row(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ), // Align with prefix icon
+                              child: Icon(
+                                icon,
+                                color: AppTheme.primaryTeal,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              // Use Expanded to prevent overflow
+                              child: Text(
+                                value,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16, // Match text field font size
+                                  color: AppTheme.getTextPrimary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                onChanged: (String? newValue) {
+                  if (newValue != null) {
+                    setState(() => _selectedGender = newValue);
+                  }
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Submit Button
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryTeal,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              child:
+                  _isLoading
+                      ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                      : const Text(
+                        'Continue',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
       ),
     );
   }

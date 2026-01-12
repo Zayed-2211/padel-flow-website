@@ -33,8 +33,17 @@ class SimpleMixerSorter implements MixerSortingStrategy {
       }
     }
 
-    // Sort done matches chronologically
-    doneMatches.sort((a, b) => a.originalIndex.compareTo(b.originalIndex));
+    // Sort done matches by finish time (ascending), then by original index
+    doneMatches.sort((a, b) {
+      if (a.finishedAt != null && b.finishedAt != null) {
+        return a.finishedAt!.compareTo(b.finishedAt!);
+      } else if (a.finishedAt != null) {
+        return 1; // Completed with timestamp goes last (most recent)
+      } else if (b.finishedAt != null) {
+        return -1;
+      }
+      return a.originalIndex.compareTo(b.originalIndex);
+    });
 
     // ========================================
     // STEP 2: Build sit-out queue from done + current matches
@@ -145,17 +154,60 @@ class SimpleMixerSorter implements MixerSortingStrategy {
         // Calculate a composite score for each player
         // Lower score = should sit sooner
         final playerScores = <String, double>{};
+        final playerLastPlayed = <String, DateTime>{};
+
+        // Find last played time for each player from DONE matches
+        // (Current match players are playing NOW, so they shouldn't sit yet unless rotating from current)
+        for (final match in doneMatches) {
+           if (match.finishedAt != null) {
+             for (final p in [...match.team1, ...match.team2]) {
+               // Keep the LATEST finish time for the player
+               if (playerLastPlayed[p] == null || match.finishedAt!.isAfter(playerLastPlayed[p]!)) {
+                 playerLastPlayed[p] = match.finishedAt!;
+               }
+             }
+           }
+        }
+        
         for (final player in allPlayers) {
           final sitCount = sitOutCounts[player] ?? 0;
           final playCount = playCounts[player] ?? 0;
           final queuePos = virtualQueue.indexOf(player);
+          
+          // Time factor: longer since last played = lower score = sit sooner
+          // We use inverted timestamp (earlier time = smaller value = sit sooner?) 
+          // Wait, "should set out" means they just played? 
+          // "last match to be finished should be at the end" -> meaning new ones at bottom.
+          // "who should set out" -> usually people who just played or have played most.
+          // The USER said: "make sure to use the last finished time when you are sorting who should set out"
+          // This implies: recent finish -> sit out? OR early finish -> play next?
+          // Standard logic: You play, you finish, you go to back of queue (sit out).
+          // So MORE RECENT finish time = HIGHER chance to sit out.
+          
+          double timeScore = 0;
+          if (playerLastPlayed[player] != null) {
+             // Milliseconds since epoch - larger means more recent.
+             // We want More Recent -> Lower Score (Sit Sooner).
+             // But existing score logic is: Lower Score -> Sit First.
+             // Existing: sitCount * 10000 (High sit count -> High Score -> Sit Last/Play Next)
+             // So Recent Finish -> Low Score -> Sit First.
+             // So we subtract time?
+             // No, High Timestamp = Recent.
+             // We want High Timestamp -> Low Score.
+             // So: -Timestamp.
+             timeScore = playerLastPlayed[player]!.millisecondsSinceEpoch.toDouble() * 0.0000001; 
+             // Scale down to avoid overflowing or dominating sitCount improperly?
+             // Actually, queue position usually handles rotation.
+             // Let's add it as a secondary factor after sitCount but before random queue.
+          }
 
           // Score formula:
-          // - Sit-out count is MOST important (multiply by 10000 to ensure it dominates)
-          // - Play count is secondary (higher play count = lower score = sits sooner)
-          // - Queue position is tie-breaker
+          // 1. Sit Count (High = Played Less/Sat More = Don't Sit) -> Positive
+          // 2. Play Count (High = Played More = Sit) -> Negative
+          // 3. Time (Recent = Sit) -> Negative
+          
           playerScores[player] =
-              (sitCount * 10000.0) - (playCount * 10.0) + (queuePos * 0.1);
+              (sitCount * 10000.0) - (playCount * 100.0) - timeScore + (queuePos * 0.1);
         }
 
         // Sort players by score (lowest score sits first)

@@ -221,4 +221,26 @@ class MixerFirebaseService {
       print('Error decrementing connection: $e');
     }
   }
+  /// Delete a tournament from Firestore (Creator/Admin only)
+  Future<void> deleteTournament(String gameCode) async {
+    try {
+      await _firestore.collection('tournaments').doc(gameCode).delete();
+      print('Tournament $gameCode deleted from Firestore');
+    } catch (e) {
+      print('Error deleting tournament: $e');
+      rethrow;
+    }
+  }
+
+  /// Check if a tournament exists in Firestore
+  Future<bool> checkTournamentExists(String gameCode) async {
+    try {
+      final doc =
+          await _firestore.collection('tournaments').doc(gameCode).get();
+      return doc.exists;
+    } catch (e) {
+      print('Error checking tournament existence: $e');
+      return false;
+    }
+  }
 }

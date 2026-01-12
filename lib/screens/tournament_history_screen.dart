@@ -20,6 +20,9 @@ import '../models/unified_tournament.dart';
 import '../widgets/history/tournament_history_card.dart';
 import '../widgets/history/delete_filter_dialog.dart';
 import '../config/online_tournament_config.dart';
+import 'package:provider/provider.dart';
+import '../providers/pro_provider.dart';
+import '../services/auth_service.dart';
 
 class TournamentHistoryScreen extends StatefulWidget {
   const TournamentHistoryScreen({super.key});
@@ -198,6 +201,80 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
     } catch (e) {
       if (kDebugMode) print('❌ Error loading team tournaments: $e');
     }
+
+    // ==================== CLOUD SYNC LOGIC ====================
+    try {
+      final authService = AuthService();
+      final proProvider = Provider.of<ProProvider>(context, listen: false);
+
+      // Only sync if user is signed in (Pro check is good, but any signed in user has a list)
+      if (authService.isSignedIn) {
+        if (kDebugMode) print('☁️ Starting Cloud Sync...');
+        final cloudTournaments = await authService.getUserTournaments();
+
+        for (var cloudItem in cloudTournaments) {
+          final String gameCode = cloudItem['tournamentId'];
+          final String type = cloudItem['type'] ?? 'mixer';
+
+          if (type == 'mixer') {
+            // Check if we already have it locally
+            final bool existsLocally = tournaments.any(
+              (t) => t.gameCode == gameCode,
+            );
+
+            // Fetch from Firestore to check existence/get fresh data
+            final mixerService = MixerFirebaseService();
+            final docData = await mixerService.getTournament(gameCode);
+
+            if (docData != null) {
+              // Tournament exists in cloud
+              final tournament = TournamentState.fromJson(
+                docData['tournamentData'],
+              );
+              // Ensure game code is set
+              tournament.gameCode = gameCode;
+
+              // Restore Role from Cloud List if needed
+              if (cloudItem['role'] != null) {
+                // We could rely on cloudItem['role'], but let's check the doc's userRoles too
+                final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+                if (currentUserId != null &&
+                    tournament.userRoles.containsKey(currentUserId)) {
+                  tournament.userRole = tournament.userRoles[currentUserId];
+                } else {
+                  tournament.userRole = cloudItem['role'];
+                }
+              }
+
+              if (!existsLocally) {
+                // Add to local list
+                tournaments.add(UnifiedTournament.fromMixer(tournament));
+                if (kDebugMode)
+                  print('📥 Synced new mixer tournament: $gameCode');
+
+                // Also save to SharedPreferences so it persists offline next time
+                _saveToLocalHistory(tournament);
+              }
+            } else {
+              // Tournament DOES NOT exist in cloud (Zombie)
+              // It was deleted by creator. Remove from our list.
+              if (kDebugMode)
+                print(
+                  '🧟 Found Zombie tournament: $gameCode - Removing from user list',
+                );
+              await authService.removeTournamentFromUser(gameCode);
+
+              // Also remove from local list if it was there
+              tournaments.removeWhere((t) => t.gameCode == gameCode);
+            }
+          }
+          // TODO: Implement Team Tournament Sync if needed (similar logic)
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) print('⚠️ Cloud Sync Error: $e');
+    }
+    // ==========================================================
 
     // Remove duplicates based on tournament ID and type
     final Map<String, UnifiedTournament> uniqueTournaments = {};
@@ -536,20 +613,137 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
     }
   }
 
-  Future<void> _showDeleteHistoryDialog() async {
-    await showDialog(
+  Future<void> _saveToLocalHistory(TournamentState tournament) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final historyStr = prefs.getString('padelTournamentsHistory');
+      List<Map<String, dynamic>> history = [];
+      if (historyStr != null) {
+        final historyJson = jsonDecode(historyStr) as List;
+        history = historyJson.map((h) => h as Map<String, dynamic>).toList();
+      }
+
+      // Update or Add
+      final existingIndex = history.indexWhere((h) {
+        try {
+          final t = TournamentState.fromJson(h);
+          return t.id == tournament.id;
+        } catch (_) {
+          return false;
+        }
+      });
+
+      if (existingIndex != -1) {
+        history[existingIndex] = tournament.toJson();
+      } else {
+        history.add(tournament.toJson());
+      }
+
+      await prefs.setString('padelTournamentsHistory', jsonEncode(history));
+    } catch (e) {
+      print('Error saving to local history: $e');
+    }
+  }
+
+  Future<void> _deleteTournament(UnifiedTournament unified) async {
+    final authService = AuthService();
+    final mixerService = MixerFirebaseService();
+
+    // 1. Check if Creator + Online (Delete from Cloud)
+    if (unified.gameCode != null && unified.type == 'mixer') {
+      final tournament = unified.tournament as TournamentState;
+      // Check if we are Admin/Creator
+      // Note: tournament.userRole might be 'Admin', check actual creatorId if possible or rely on role
+      final isCreator =
+          tournament.userRole == 'Admin' ||
+          (tournament.creatorEmail != null &&
+              tournament.creatorEmail == authService.currentUserEmail);
+
+      if (isCreator) {
+        try {
+          await mixerService.deleteTournament(unified.gameCode!);
+          print('🗑️ Deleted tournament from Cloud: ${unified.gameCode}');
+        } catch (e) {
+          print('⚠️ Failed to delete from cloud (might already be gone): $e');
+        }
+      } else {
+        // Joiner: Just remove from my list
+        print('👋 Leaving tournament: ${unified.gameCode}');
+      }
+
+      // Remove from User Profile List (for everyone)
+      await authService.removeTournamentFromUser(unified.gameCode!);
+    }
+
+    // 2. Remove from Local Storage (Always)
+    final prefs = await SharedPreferences.getInstance();
+
+    if (unified.type == 'mixer') {
+      // Remove from History List
+      final historyStr = prefs.getString('padelTournamentsHistory');
+      if (historyStr != null) {
+        List<dynamic> history = jsonDecode(historyStr);
+        history.removeWhere((item) {
+          final t = TournamentState.fromJson(item);
+          return t.id == unified.id; // ID Match
+        });
+        await prefs.setString('padelTournamentsHistory', jsonEncode(history));
+      }
+
+      // If Active, Clear Active
+      if (_isActiveTournament(unified)) {
+        await prefs.remove('padelTournamentState');
+        setState(() {
+          _activeMixerTournamentId = null;
+        });
+      }
+    } else {
+      // Team Tournament Deletion
+      await TeamTournamentStorage().deleteFromHistory(unified.id!);
+      // Logic for Active Team removal is inside storage service usually, or we handle it:
+      if (_isActiveTournament(unified)) {
+        setState(() {
+          _activeTeamTournamentId = null;
+        });
+      }
+    }
+
+    // 3. Refresh UI
+    _loadAllTournaments();
+  }
+
+  void _showDeleteHistoryDialog() {
+    // We are passing a callback to the dialog, but the dialog currently handles deletion internally via 'onDelete' callback which just reloads?
+    // Let's look at DeleteFilterDialog.
+    // It seems DeleteFilterDialog might be doing the deletion itself?
+    // User requested: "Delete from history" -> logic.
+    // I will replace the dialog usage with a direct call if the dialog allows valid selection,
+    // OR likely the dialog calls 'onDelete' AFTER it deletes.
+    // WAIT: The previous code passed `onDelete: () { _loadAllTournaments(); }`.
+    // This implies `DeleteFilterDialog` *does* the deletion.
+    // I need to modify `DeleteFilterDialog` to call `_deleteTournament` or handle the logic there.
+
+    // Actually, to avoid changing `DeleteFilterDialog` too much, I will pass the deletion logic TO it if possible,
+    // or better, I will assume the user wants me to fix the logic *wherever it is*.
+
+    showDialog(
       context: context,
       builder:
           (context) => DeleteFilterDialog(
             allTournaments: allTournaments,
             favoriteTournamentIds: favoriteTournamentIds,
             onDelete: () {
+              // This runs after dialog deletes stuff.
+              // But wait, the dialog needs to know *how* to delete to support "Creator Delete".
+              // The dialog probably just clears SharedPreferences.
+              // I MUST MODIFY DeleteFilterDialog to support this new logic.
               _loadAllTournaments();
             },
           ),
     );
   }
 
+  // Existing build method...
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -743,9 +937,9 @@ class _TournamentHistoryScreenState extends State<TournamentHistoryScreen> {
           _applyFilters();
         },
         selectedColor: AppTheme.primaryTeal,
-        checkmarkColor: AppTheme.textLight,
+        checkmarkColor: Colors.white,
         labelStyle: TextStyle(
-          color: isSelected ? AppTheme.textLight : AppTheme.textLight,
+          color: isSelected ? Colors.white : Colors.white,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),

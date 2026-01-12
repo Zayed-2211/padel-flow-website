@@ -12,10 +12,13 @@ class StageDetailScreen extends StatefulWidget {
   final int setsPerMatch;
   final GamesFormat gamesFormat;
   final Function(Stage) onStageUpdated;
+
   /// Can edit schedule (date, time, status) - true for editors
   final bool canEditSchedule;
+
   /// Can edit results - true for editors when tournament started
   final bool canEditResults;
+
   /// Is tournament in draft mode
   final bool isDraft;
 
@@ -32,7 +35,7 @@ class StageDetailScreen extends StatefulWidget {
 
   /// Effective schedule edit permission (viewers get false)
   bool get effectiveCanEditSchedule => canEditSchedule;
-  
+
   /// Effective results edit permission (viewers get false)
   bool get effectiveCanEditResults => canEditResults;
 
@@ -69,7 +72,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     final totalMatches = _stage.matches.length;
 
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
         backgroundColor: AppTheme.getSurface(context),
         title: Column(
@@ -77,23 +80,23 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           children: [
             Text(
               _stage.stageName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
             Text(
               '$completedMatches/$totalMatches completed',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
               ),
             ),
           ],
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          icon: Icon(Icons.arrow_back, color: AppTheme.getTextPrimary(context)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -147,10 +150,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                 const SizedBox(width: 12),
                 Text(
                   _stage.stageName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ],
@@ -176,9 +179,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
             // Progress text
             Text(
               '$completedMatches of $totalMatches matches completed',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
               ),
             ),
           ],
@@ -224,7 +227,8 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
     // Check if teams are placeholders
     final isHomePlaceholder = match.teamHome.teamId < 0;
-    final isAwayPlaceholder = match.teamAway == null || match.teamAway!.teamId < 0;
+    final isAwayPlaceholder =
+        match.teamAway == null || match.teamAway!.teamId < 0;
     final bothPlaceholders = isHomePlaceholder && isAwayPlaceholder;
 
     // Special handling for BYE matches
@@ -252,35 +256,38 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                 children: [
                   // Match number
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryTeal.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       matchLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.primaryTeal,
                       ),
                     ),
                   ),
-                  
+
                   // Pairing info (A1 vs B2)
                   if (pairingInfo != null) ...[
                     const SizedBox(width: 8),
                     Text(
                       pairingInfo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                     ),
                   ],
-                  
+
                   const Spacer(),
-                  
+
                   // Status badge
                   _buildMatchStatusBadge(match.status),
                 ],
@@ -300,7 +307,8 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                       const SizedBox(width: 4),
                       Text(
                         [
-                          if (match.scheduledDate != null) _formatDate(match.scheduledDate!),
+                          if (match.scheduledDate != null)
+                            _formatDate(match.scheduledDate!),
                           if (match.scheduledTime != null) match.scheduledTime!,
                         ].join(' • '),
                         style: TextStyle(
@@ -337,30 +345,34 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                     // VS or Score
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: isFinished && match.result != null
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryTeal.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primaryTeal,
+                      child:
+                          isFinished && match.result != null
+                              ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primaryTeal.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primaryTeal,
+                                  ),
+                                ),
+                              )
+                              : Text(
+                                'vs',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.getTextSecondary(context),
                                 ),
                               ),
-                            )
-                          : const Text(
-                              'vs',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
                     ),
 
                     // Team 2
@@ -379,7 +391,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
               ),
 
               // Dependency info for placeholder matches
-              if (bothPlaceholders && match.dependsOn != null && match.dependsOn!.isNotEmpty)
+              if (bothPlaceholders &&
+                  match.dependsOn != null &&
+                  match.dependsOn!.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(
@@ -425,10 +439,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                               ),
                               child: Text(
                                 '${set.gamesHome}-${set.gamesAway}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
+                                  color: AppTheme.getTextPrimary(context),
                                 ),
                               ),
                             ),
@@ -443,17 +457,17 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.arrow_upward,
                         size: 12,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         'Winners from matches ${match.dependsOn!.join(", ")}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -462,7 +476,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                 ),
 
               // Action buttons - Edit uses schedule permission, Results uses results permission
-              if ((widget.effectiveCanEditSchedule || widget.effectiveCanEditResults) && !isHomePlaceholder && !isAwayPlaceholder) ...[
+              if ((widget.effectiveCanEditSchedule ||
+                      widget.effectiveCanEditResults) &&
+                  !isHomePlaceholder &&
+                  !isAwayPlaceholder) ...[
                 const SizedBox(height: 12),
                 const Divider(color: AppTheme.borderGray),
                 Row(
@@ -480,8 +497,13 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                           ),
                         ),
                       ),
-                    if (widget.effectiveCanEditSchedule && widget.effectiveCanEditResults)
-                      Container(width: 1, height: 24, color: AppTheme.borderGray),
+                    if (widget.effectiveCanEditSchedule &&
+                        widget.effectiveCanEditResults)
+                      Container(
+                        width: 1,
+                        height: 24,
+                        color: AppTheme.borderGray,
+                      ),
                     if (widget.effectiveCanEditResults)
                       Expanded(
                         child: TextButton(
@@ -605,7 +627,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                 Expanded(
                   child: Text(
                     'Match ${match.matchId}',
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: AppTheme.textPrimary),
                   ),
                 ),
                 AppTheme.buildMatchStatusBadge(match.status),
@@ -634,18 +656,18 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                     const SizedBox(height: 20),
                     const Divider(color: AppTheme.borderGray),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Match Result',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Center(
                       child: Text(
                         '${match.result!.setsWonHome} - ${match.result!.setsWonAway}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.primaryTeal,
@@ -670,9 +692,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                               ),
                               child: Text(
                                 '${set.gamesHome}-${set.gamesAway}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
+                                  color: AppTheme.getTextPrimary(context),
                                 ),
                               ),
                             );
@@ -689,16 +711,16 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                     if (match.scheduledDate != null)
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.calendar_today,
                             size: 16,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             _formatDate(match.scheduledDate!),
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
+                            style: TextStyle(
+                              color: AppTheme.getTextSecondary(context),
                             ),
                           ),
                         ],
@@ -708,16 +730,16 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.access_time,
                               size: 16,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.getTextSecondary(context),
                             ),
                             const SizedBox(width: 8),
                             Text(
                               match.scheduledTime!,
-                              style: const TextStyle(
-                                color: AppTheme.textSecondary,
+                              style: TextStyle(
+                                color: AppTheme.getTextSecondary(context),
                               ),
                             ),
                           ],
@@ -750,7 +772,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Center(
-          child: Text('Waiting...', style: TextStyle(color: AppTheme.textSecondary)),
+          child: Text(
+            'Waiting...',
+            style: TextStyle(color: AppTheme.textSecondary),
+          ),
         ),
       );
     }
@@ -765,17 +790,17 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
         children: [
           Text(
             team.teamName,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              color: AppTheme.textPrimary,
+              color: AppTheme.getTextPrimary(context),
             ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
             '${team.player1DisplayName} & ${team.player2DisplayName}',
-            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
@@ -792,7 +817,9 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
     // Use centralized service for status calculation
     final updatedStage = _stage.copyWith(matches: updatedMatches);
-    final finalStage = StatusCalculationService.updateStageWithStatus(updatedStage);
+    final finalStage = StatusCalculationService.updateStageWithStatus(
+      updatedStage,
+    );
 
     setState(() {
       _stage = finalStage;
@@ -800,8 +827,6 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
 
     widget.onStageUpdated(finalStage);
   }
-
-
 
   /// Build a column for team display
   Widget _buildTeamColumn(
@@ -815,14 +840,15 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     if (team == null || isPlaceholder) {
       // Placeholder team
       return Column(
-        crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
           Text(
             dependsOnMatch != null ? 'Winner M$dependsOnMatch' : 'Waiting',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
-              color: AppTheme.textSecondary,
+              color: AppTheme.getTextSecondary(context),
             ),
             textAlign: alignRight ? TextAlign.right : TextAlign.left,
           ),
@@ -836,7 +862,8 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     if (isLoser) teamColor = AppTheme.loserColor;
 
     return Column(
-      crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment:
+          alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         Text(
           team.teamName,
@@ -851,12 +878,12 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
         const SizedBox(height: 2),
         Text(
           team.player1DisplayName,
-          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
           textAlign: alignRight ? TextAlign.right : TextAlign.left,
         ),
         Text(
           team.player2,
-          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
           textAlign: alignRight ? TextAlign.right : TextAlign.left,
         ),
       ],
@@ -872,9 +899,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppTheme.successGreen.withOpacity(0.3),
-          ),
+          border: Border.all(color: AppTheme.successGreen.withOpacity(0.3)),
         ),
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -888,7 +913,7 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
               ),
               child: Text(
                 matchLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppTheme.successGreen,
@@ -900,10 +925,10 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
             Expanded(
               child: Text(
                 match.teamHome.teamName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
             ),
@@ -936,7 +961,6 @@ class _StageDetailScreenState extends State<StageDetailScreen> {
     }
     return match.dependsOn![index];
   }
-
 
   /// Get team color based on match result (green for winner, red for loser)
   Color _getTeamColor(TeamMatch match, bool isHomeTeam) {

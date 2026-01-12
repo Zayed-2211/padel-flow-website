@@ -53,9 +53,7 @@ class TournamentCompletionDialog extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(16),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Row(
                 children: [
@@ -90,7 +88,11 @@ class TournamentCompletionDialog extends StatelessWidget {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: AppTheme.textSecondary, size: 20),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppTheme.textSecondary,
+                      size: 20,
+                    ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
@@ -439,7 +441,7 @@ class TournamentCompletionDialog extends StatelessWidget {
           Expanded(
             child: Text(
               standing.team.teamName,
-              style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+              style: const TextStyle(fontSize: 13, color: AppTheme.textLight),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -487,7 +489,7 @@ class TournamentCompletedBanner extends StatelessWidget {
               color: const Color(0xFF1A3A2A), // Dark green tint
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: AppTheme.successGreen.withOpacity(0.5), 
+                color: AppTheme.successGreen.withOpacity(0.5),
                 width: 1.5,
               ),
             ),
@@ -507,7 +509,7 @@ class TournamentCompletedBanner extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                
+
                 // Winner info
                 Expanded(
                   child: Column(
@@ -536,7 +538,7 @@ class TournamentCompletedBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                
+
                 // Arrow to indicate clickable
                 Container(
                   padding: const EdgeInsets.all(6),
@@ -561,11 +563,12 @@ class TournamentCompletedBanner extends StatelessWidget {
   void _showResultsDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => TournamentResultsDialog(
-        tournament: tournament,
-        canUndo: canUndo,
-        onUndo: onUndo,
-      ),
+      builder:
+          (context) => TournamentResultsDialog(
+            tournament: tournament,
+            canUndo: canUndo,
+            onUndo: onUndo,
+          ),
     );
   }
 }
@@ -585,7 +588,9 @@ class TournamentResultsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final standings = TournamentCompletionService.calculateFinalStandings(tournament);
+    final standings = TournamentCompletionService.calculateFinalStandings(
+      tournament,
+    );
     final winner = standings.isNotEmpty ? standings.first : null;
     final runnerUp = standings.length > 1 ? standings[1] : null;
     final thirdPlace = standings.length > 2 ? standings[2] : null;
@@ -623,7 +628,11 @@ class TournamentResultsDialog extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.emoji_events, color: AppTheme.finalGold, size: 32),
+                  const Icon(
+                    Icons.emoji_events,
+                    color: AppTheme.finalGold,
+                    size: 32,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -650,7 +659,10 @@ class TournamentResultsDialog extends StatelessWidget {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: AppTheme.textSecondary),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -692,7 +704,9 @@ class TournamentResultsDialog extends StatelessWidget {
                   label: const Text('Undo Finalization'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.warningAmber,
-                    side: BorderSide(color: AppTheme.warningAmber.withOpacity(0.5)),
+                    side: BorderSide(
+                      color: AppTheme.warningAmber.withOpacity(0.5),
+                    ),
                   ),
                 ),
               )
@@ -725,12 +739,12 @@ class TournamentResultsDialog extends StatelessWidget {
   }
 
   Widget _buildPodiumItem(
-    FinalStanding standing, 
-    String medal, 
+    FinalStanding standing,
+    String medal,
     double height,
-    Color color, 
-    {bool isWinner = false}
-  ) {
+    Color color, {
+    bool isWinner = false,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -806,10 +820,7 @@ class TournamentResultsDialog extends StatelessWidget {
           Expanded(
             child: Text(
               standing.team.teamName,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppTheme.textPrimary,
-              ),
+              style: const TextStyle(fontSize: 14, color: AppTheme.textLight),
               overflow: TextOverflow.ellipsis,
             ),
           ),

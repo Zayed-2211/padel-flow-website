@@ -59,5 +59,13 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+
 # Old docs
 old_docs/
+docs old/
+
+# Heap dumps
+*.hprof
+
+# Firebase
+.firebase/

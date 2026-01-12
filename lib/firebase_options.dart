@@ -50,11 +50,11 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyABhk_jhNXcTPZoqXGIDd1s1m2cYATxwTc',
-    appId: '1:1018949565832:android:af453fc074453269d44e3d',
-    messagingSenderId: '1018949565832',
-    projectId: 'padel-flow',
-    storageBucket: 'padel-flow.firebasestorage.app',
+    apiKey: 'AIzaSyB9DjHCblRlt85RgedTvN33uqLs_0xtPrI',
+    appId: '1:213378733892:android:c784bf1cb595c17e122911',
+    messagingSenderId: '213378733892',
+    projectId: 'padel-flow-production',
+    storageBucket: 'padel-flow-production.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

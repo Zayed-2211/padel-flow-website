@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app_theme.dart';
 import 'mixer_tournament_screen.dart';
@@ -178,6 +179,46 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
 
         // Show loading dialog
         if (mounted) {
+          // Check for monthly limit first
+          final proProvider = Provider.of<ProProvider>(context, listen: false);
+          final maxTournaments = proProvider.getMaxTournaments();
+
+          if (maxTournaments != -1) {
+            // -1 is unlimited
+            // Count tournaments created this month
+            final userTournaments = await AuthService().getUserTournaments();
+            final now = DateTime.now();
+            int currentMonthCount = 0;
+
+            for (final t in userTournaments) {
+              if (t['joinedAt'] is Timestamp) {
+                final joinedAt = (t['joinedAt'] as Timestamp).toDate();
+                if (joinedAt.year == now.year && joinedAt.month == now.month) {
+                  // Only count tournaments where they are 'admin' (creator) and it is online type (mixer or team)
+                  // AuthService only stores if role is present.
+                  if (t['role'] == 'Admin') {
+                    currentMonthCount++;
+                  }
+                }
+              }
+            }
+
+            if (currentMonthCount >= maxTournaments) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Limit reached: You can only create $maxTournaments online tournaments per month.',
+                    ),
+                    backgroundColor: AppTheme.errorRed,
+                  ),
+                );
+              }
+              setState(() => _isCreatingTournament = false);
+              return;
+            }
+          }
+
           showDialog(
             context: context,
             barrierDismissible: false,
@@ -258,6 +299,20 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
 
           print('✅ Online tournament created with game code: $gameCode');
 
+          // Sync to User Profile
+          try {
+            print('🔄 Syncing tournament to user profile...');
+            await AuthService().addTournamentToUser(
+              gameCode,
+              'Admin', // Creator is admin
+              'mixer',
+            );
+            print('✅ Synced to user profile');
+          } catch (e) {
+            print('⚠️ Error syncing to user profile: $e');
+            // Non-blocking error
+          }
+
           // Close loading dialog
           if (mounted) Navigator.pop(context);
 
@@ -268,7 +323,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                   children: [
                     const Icon(
                       Icons.check_circle,
-                      color: AppTheme.textLight,
+                      color: Colors.white,
                       size: 20,
                     ),
                     const SizedBox(width: 12),
@@ -276,7 +331,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                       child: Text(
                         'Tournament created! Code: $gameCode',
                         style: const TextStyle(
-                          color: AppTheme.textLight,
+                          color: Colors.white,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -309,17 +364,13 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
               SnackBar(
                 content: Row(
                   children: [
-                    const Icon(
-                      Icons.warning,
-                      color: AppTheme.textLight,
-                      size: 20,
-                    ),
+                    const Icon(Icons.warning, color: Colors.white, size: 20),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Failed to create online. Created offline instead.',
                         style: TextStyle(
-                          color: AppTheme.textLight,
+                          color: Colors.white,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -351,12 +402,12 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
             SnackBar(
               content: Row(
                 children: const [
-                  Icon(Icons.check_circle, color: AppTheme.textLight, size: 20),
+                  Icon(Icons.check_circle, color: Colors.white, size: 20),
                   SizedBox(width: 12),
                   Text(
                     'Tournament created!',
                     style: TextStyle(
-                      color: AppTheme.textLight,
+                      color: Colors.white,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1049,7 +1100,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                             color:
                                 playerCount > 4
                                     ? AppTheme.primaryTeal
-                                    : AppTheme.textSecondary,
+                                    : AppTheme.getTextSecondary(context),
                             iconSize: 32,
                           ),
                           Text(
@@ -1064,7 +1115,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                             color:
                                 playerCount < 7
                                     ? AppTheme.primaryTeal
-                                    : AppTheme.textSecondary,
+                                    : AppTheme.getTextSecondary(context),
                             iconSize: 32,
                           ),
                         ],
@@ -1190,7 +1241,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                           });
                         },
                         activeColor: AppTheme.primaryTeal,
-                        checkColor: AppTheme.backgroundDark,
+                        checkColor: Colors.white,
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
@@ -1232,7 +1283,7 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                                 });
                               },
                               activeColor: AppTheme.primaryTeal,
-                              checkColor: AppTheme.backgroundDark,
+                              checkColor: Colors.white,
                             ),
 
                             // Access Mode Selection (conditional - only for online)
@@ -1243,7 +1294,9 @@ class _MixerSetupScreenState extends State<MixerSetupScreen> {
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                 ),
-                                color: AppTheme.borderGray.withOpacity(0.3),
+                                color: AppTheme.getBorder(
+                                  context,
+                                ).withOpacity(0.3),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(16.0),

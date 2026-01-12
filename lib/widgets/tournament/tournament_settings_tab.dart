@@ -27,7 +27,7 @@ class TournamentSettingsTab extends StatefulWidget {
 class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
-  
+
   // Format settings state
   late TeamTournamentType _selectedType;
   late GamesFormat _selectedGamesFormat;
@@ -35,7 +35,6 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   late String _groupSizePref;
   late int _teamsAdvance;
   late int _matchesPerPairing;
-  
 
   @override
   void initState() {
@@ -46,7 +45,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
     _descriptionController = TextEditingController(
       text: widget.tournament.descriptionEn ?? '',
     );
-    
+
     _selectedType = widget.tournament.tournamentType;
     _selectedGamesFormat = widget.tournament.gamesFormat;
     _selectedSets = widget.tournament.setsPerMatch;
@@ -68,15 +67,13 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
     if (oldWidget.tournament.tournamentId != widget.tournament.tournamentId) {
       _nameController.text = widget.tournament.tournamentName;
       _descriptionController.text = widget.tournament.descriptionEn ?? '';
-      
+
       _selectedType = widget.tournament.tournamentType;
       _selectedGamesFormat = widget.tournament.gamesFormat;
       _selectedSets = widget.tournament.setsPerMatch;
       _groupSizePref = widget.tournament.groupSizePreference;
       _teamsAdvance = widget.tournament.teamsAdvancePerGroup;
       _matchesPerPairing = widget.tournament.matchesPerPairing;
-      
-
     }
   }
 
@@ -155,8 +152,6 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
           _buildSectionHeader('Schedule', Icons.calendar_today),
           const SizedBox(height: 12),
           _buildScheduleCard(),
-
-
 
           const SizedBox(height: 24),
         ],
@@ -246,7 +241,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
               style: const TextStyle(color: AppTheme.textLight),
               decoration: InputDecoration(
                 hintText: 'Enter tournament name',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 border: OutlineInputBorder(
@@ -276,7 +271,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'Enter description',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 border: OutlineInputBorder(
@@ -346,10 +341,14 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                         items: const ['prefer3', 'prefer4', 'mix'],
                         labelBuilder: (v) {
                           switch (v) {
-                            case 'prefer3': return '3 teams';
-                            case 'prefer4': return '4 teams';
-                            case 'mix': return 'Auto (Mix)';
-                            default: return v;
+                            case 'prefer3':
+                              return '3 teams';
+                            case 'prefer4':
+                              return '4 teams';
+                            case 'mix':
+                              return 'Auto (Mix)';
+                            default:
+                              return v;
                           }
                         },
                         onChanged: (val) {
@@ -384,8 +383,11 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
               else ...[
                 _buildDetailRow(
                   'Group Size',
-                  _groupSizePref == 'prefer3' ? '3 teams per group' : 
-                  _groupSizePref == 'prefer4' ? '4 teams per group' : 'Auto (Mix)',
+                  _groupSizePref == 'prefer3'
+                      ? '3 teams per group'
+                      : _groupSizePref == 'prefer4'
+                      ? '4 teams per group'
+                      : 'Auto (Mix)',
                   locked: isLocked,
                 ),
                 const Divider(height: 24, color: AppTheme.backgroundDark),
@@ -435,7 +437,7 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
               ),
 
             const Divider(height: 24, color: AppTheme.backgroundDark),
-            
+
             if (!isLocked)
               _buildDropdown<GamesFormat>(
                 label: 'Games Format',
@@ -489,12 +491,16 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   }
 
   Widget _buildScheduleCard() {
-    final dateText = widget.tournament.scheduledDate != null
-        ? DateFormat('EEE, d MMM yyyy').format(widget.tournament.scheduledDate!)
-        : 'Not set';
+    final dateText =
+        widget.tournament.scheduledDate != null
+            ? DateFormat(
+              'EEE, d MMM yyyy',
+            ).format(widget.tournament.scheduledDate!)
+            : 'Not set';
     final timeText = widget.tournament.scheduledTime ?? 'Not set';
-    final hasSchedule = widget.tournament.scheduledDate != null || 
-                        widget.tournament.scheduledTime != null;
+    final hasSchedule =
+        widget.tournament.scheduledDate != null ||
+        widget.tournament.scheduledTime != null;
 
     return Card(
       color: AppTheme.surfaceDark,
@@ -525,9 +531,10 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: hasSchedule
-                          ? AppTheme.textLight
-                          : AppTheme.textSecondary,
+                      color:
+                          hasSchedule
+                              ? AppTheme.textLight
+                              : AppTheme.textSecondary,
                     ),
                   ),
                   if (hasSchedule) ...[
@@ -563,11 +570,18 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
             if (locked)
               const Padding(
                 padding: EdgeInsets.only(right: 6),
-                child: Icon(Icons.lock, color: AppTheme.textSecondary, size: 14),
+                child: Icon(
+                  Icons.lock,
+                  color: AppTheme.textSecondary,
+                  size: 14,
+                ),
               ),
             Text(
               label,
-              style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.getTextSecondary(context),
+              ),
             ),
           ],
         ),
@@ -586,14 +600,16 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   /// Auto-save settings when changed
   void _autoSave() {
     if (widget.onSave == null) return;
-    
+
     final updated = widget.tournament.copyWith(
-      tournamentName: _nameController.text.trim().isNotEmpty 
-          ? _nameController.text.trim() 
-          : widget.tournament.tournamentName,
-      descriptionEn: _descriptionController.text.trim().isNotEmpty
-          ? _descriptionController.text.trim()
-          : null,
+      tournamentName:
+          _nameController.text.trim().isNotEmpty
+              ? _nameController.text.trim()
+              : widget.tournament.tournamentName,
+      descriptionEn:
+          _descriptionController.text.trim().isNotEmpty
+              ? _descriptionController.text.trim()
+              : null,
       tournamentType: _selectedType,
       gamesFormat: _selectedGamesFormat,
       setsPerMatch: _selectedSets,
@@ -651,12 +667,13 @@ class _TournamentSettingsTabState extends State<TournamentSettingsTab> {
   void _openScheduleDialog() {
     showDialog(
       context: context,
-      builder: (context) => TournamentScheduleDialog(
-        tournament: widget.tournament,
-        onSave: (updated) {
-          widget.onSave?.call(updated);
-        },
-      ),
+      builder:
+          (context) => TournamentScheduleDialog(
+            tournament: widget.tournament,
+            onSave: (updated) {
+              widget.onSave?.call(updated);
+            },
+          ),
     );
   }
 

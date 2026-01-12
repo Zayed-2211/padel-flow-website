@@ -81,7 +81,9 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
                           value: status,
                           child: Text(
                             status.displayName,
-                            style: const TextStyle(color: AppTheme.textPrimary),
+                            style: TextStyle(
+                              color: AppTheme.getTextPrimary(context),
+                            ),
                           ),
                         );
                       }).toList(),
@@ -330,7 +332,7 @@ class _RoundEditDialogState extends State<RoundEditDialog> {
               scheduledTime: timeString,
             );
           }
-          
+
           // Auto-update match status based on date/time for non-finished matches
           MatchStatus matchStatus = match.status;
 

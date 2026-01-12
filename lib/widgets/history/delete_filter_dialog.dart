@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../app_theme.dart';
 import '../../models/unified_tournament.dart';
 import '../../models/mixer_tournament_models.dart';
 import '../../services/team_tournament_storage.dart';
+import '../../services/mixer_firebase_service.dart';
+import '../../services/auth_service.dart';
 
 class DeleteFilterDialog extends StatefulWidget {
   final List<UnifiedTournament> allTournaments;
@@ -449,45 +452,75 @@ class _DeleteFilterDialogState extends State<DeleteFilterDialog> {
               .cast<int>()
               .toSet();
 
-      // Delete mixer tournaments from history
-      if (mixerIdsToDelete.isNotEmpty) {
-        final historyStr = prefs.getString('padelTournamentsHistory');
-        if (historyStr != null) {
-          final historyJson = jsonDecode(historyStr) as List;
-          final remainingHistory =
-              historyJson.where((item) {
-                try {
-                  final t = TournamentState.fromJson(item);
-                  return t.id == null || !mixerIdsToDelete.contains(t.id);
-                } catch (e) {
-                  return true; // Keep if error parsing
+      // Delete mixer tournaments
+      if (mixerToDelete.isNotEmpty) {
+          final authService = AuthService();
+          final mixerService = MixerFirebaseService();
+          final currentUserEmail = authService.currentUserEmail;
+
+          for (final unified in mixerToDelete) {
+             // 1. Cloud Deletion (if Creator & Online)
+             if (unified.gameCode != null) {
+                // We need to check if this user is the creator.
+                // We don't have the full TournamentState easily accessible if we just have UnifiedTournament wrapper
+                // unless we cast it.
+                if (unified.tournament is TournamentState) {
+                   final t = unified.tournament as TournamentState;
+                   // Check if Creator
+                   // Note: We might not have 'Admin' role in t.userRole if it wasn't synced perfectly, 
+                   // so we check creatorEmail/Id if available, or fallback to local role.
+                   final isCreator = (t.creatorEmail != null && t.creatorEmail == currentUserEmail) || 
+                                     t.userRole == 'Admin';
+                   
+                   if (isCreator) {
+                      try {
+                         await mixerService.deleteTournament(unified.gameCode!);
+                         if (kDebugMode) print('🗑️ Cloud delete: ${unified.gameCode}');
+                      } catch (e) {
+                         if (kDebugMode) print('⚠️ Cloud delete failed: $e');
+                      }
+                   }
                 }
-              }).toList();
-
-          if (remainingHistory.isEmpty) {
-            await prefs.remove('padelTournamentsHistory');
-          } else {
-            await prefs.setString(
-              'padelTournamentsHistory',
-              jsonEncode(remainingHistory),
-            );
+                // Always remove from User Profile
+                await authService.removeTournamentFromUser(unified.gameCode!);
+             }
           }
-        }
 
-        // Check if active mixer tournament should be deleted
-        final activeStr = prefs.getString('padelTournamentState');
-        if (activeStr != null) {
-          try {
-            final activeJson = jsonDecode(activeStr);
-            final activeTournament = TournamentState.fromJson(activeJson);
-            if (activeTournament.id != null &&
-                mixerIdsToDelete.contains(activeTournament.id)) {
-              await prefs.remove('padelTournamentState');
+          // 2. Local Deletion
+          final historyStr = prefs.getString('padelTournamentsHistory');
+          if (historyStr != null) {
+            final historyJson = jsonDecode(historyStr) as List;
+            final remainingHistory =
+                historyJson.where((item) {
+                  try {
+                    final t = TournamentState.fromJson(item);
+                    return t.id == null || !mixerIdsToDelete.contains(t.id);
+                  } catch (e) {
+                    return true;
+                  }
+                }).toList();
+
+            if (remainingHistory.isEmpty) {
+              await prefs.remove('padelTournamentsHistory');
+            } else {
+              await prefs.setString(
+                'padelTournamentsHistory',
+                jsonEncode(remainingHistory),
+              );
             }
-          } catch (e) {
-            if (kDebugMode) print('Error checking active mixer tournament: $e');
           }
-        }
+          
+          // Clear active if matches
+          final activeStr = prefs.getString('padelTournamentState');
+          if (activeStr != null) {
+            try {
+              final activeJson = jsonDecode(activeStr);
+              final activeTournament = TournamentState.fromJson(activeJson);
+              if (activeTournament.id != null && mixerIdsToDelete.contains(activeTournament.id)) {
+                 await prefs.remove('padelTournamentState');
+              }
+            } catch (e) { }
+          }
       }
 
       // Delete team tournaments from history

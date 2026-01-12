@@ -731,7 +731,10 @@ class _LiveMixerScreenState extends State<LiveMixerScreen> {
       case 'skipped':
         cardColor = AppTheme.getSurface(context).withOpacity(0.5);
         borderColor = AppTheme.borderGray;
-        statusWidget = _buildStatusChip('SKIPPED', AppTheme.textSecondary);
+        statusWidget = _buildStatusChip(
+          'SKIPPED',
+          AppTheme.getTextSecondary(context),
+        );
         break;
 
       default: // upcoming

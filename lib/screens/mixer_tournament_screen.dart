@@ -70,7 +70,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(message),
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.errorRed,
               duration: const Duration(seconds: 5),
             ),
           );
@@ -813,7 +813,21 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
 
     final match = state!.schedule[index];
 
-    if (action == 'win') {
+    if (action == 'skip') {
+      setState(() {
+        match.status = 'skipped';
+        match.finishedAt =
+            null; // Clear finish time so it resets if played later
+        // ... (existing logic)
+      });
+    } else if (action == 'reset') {
+      setState(() {
+        match.status = 'upcoming'; // Or whatever reset does
+        match.finishedAt = null;
+        match.winner = null;
+        match.gamesCount = 0;
+      });
+    } else if (action == 'win') {
       // Show dialog to select games count (2-13)
       // Get available game counts based on format
       final availableGameCounts = getAvailableGameCounts(state!.gameFormat);
@@ -906,6 +920,9 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
         match.gamesCount = gamesCount;
         match.status = 'done';
         match.winner = team;
+
+        // Set finish time if not already set (preserves original finish time on edits)
+        match.finishedAt ??= DateTime.now();
 
         // Ensure serving order is calculated if not already
         if (match.servingOrder == null || match.servingOrder!.isEmpty) {
@@ -1531,7 +1548,7 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
                   'FILTERED',
                   style: AppTheme.smallText.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                     fontSize: 11,
                     letterSpacing: 0.5,
                   ),

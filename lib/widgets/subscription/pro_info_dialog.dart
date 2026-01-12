@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app_theme.dart';
 import '../../providers/pro_provider.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../screens/pro_details_screen.dart';
 
 /// Quick info dialog showing Pro plan benefits
@@ -14,15 +15,36 @@ class ProInfoDialog extends StatelessWidget {
     final proProvider = context.watch<ProProvider>();
     final offering = proProvider.offerings?.current;
     final package = offering?.availablePackages.firstOrNull;
-    final priceString = package?.storeProduct.priceString ?? '\$6.99';
+    // Fallback if no internet or RevenueCat error
+    final priceString = package?.storeProduct.priceString ?? '\$3.99';
+    final period = ' / month';
 
     return Dialog(
-      backgroundColor: AppTheme.getCard(context),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.borderRadiusLarge),
-      ),
+      backgroundColor: Colors.transparent, // Transparent to show custom glow
+      insetPadding: const EdgeInsets.all(16),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(maxWidth: 500), // Wider
+        decoration: BoxDecoration(
+          color: const Color(0xFF121212), // Deep dark background for gold contrast
+          borderRadius: BorderRadius.circular(AppTheme.borderRadiusLarge),
+          border: Border.all(
+            color: AppTheme.premiumGold, 
+            width: 2, // Golden Outline
+          ),
+          boxShadow: [
+            // Golden Glow Effect
+            BoxShadow(
+              color: AppTheme.premiumGold.withOpacity(0.3),
+              blurRadius: 24,
+              spreadRadius: 4,
+            ),
+            BoxShadow(
+              color: AppTheme.premiumGold.withOpacity(0.1),
+              blurRadius: 40,
+              spreadRadius: 10,
+            ),
+          ],
+        ),
         padding: const EdgeInsets.all(AppTheme.spacingLarge),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -33,18 +55,22 @@ class ProInfoDialog extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppTheme.primaryTeal.withOpacity(0.2),
-                    AppTheme.primaryTeal.withOpacity(0.1),
+                    AppTheme.premiumGold.withOpacity(0.2),
+                    AppTheme.premiumGold.withOpacity(0.1),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppTheme.premiumGold.withOpacity(0.3),
+                  width: 1,
+                ),
               ),
-              child: const Icon(
-                Icons.stars_rounded,
+              child: const FaIcon(
+                FontAwesomeIcons.crown,
                 size: 48,
-                color: AppTheme.primaryTeal,
+                color: AppTheme.premiumGold,
               ),
             ),
             const SizedBox(height: AppTheme.spacingMedium),
@@ -54,64 +80,143 @@ class ProInfoDialog extends StatelessWidget {
               'Upgrade to Pro',
               style: TextStyle(
                 fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.getTextPrimary(context),
+                fontWeight: FontWeight.w900,
+                color: AppTheme.premiumGold, 
+                shadows: [
+                    BoxShadow(
+                      color: AppTheme.premiumGold.withOpacity(0.3),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                    ),
+                  ],
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppTheme.spacingSmall),
 
-            // Price
+            // Price Container with visual hierarchy
             Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.spacingMedium,
-                vertical: AppTheme.spacingSmall,
+                vertical: AppTheme.spacingMedium,
               ),
               decoration: BoxDecoration(
-                color: AppTheme.primaryTeal.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
+                // subtle gradient background
+                gradient: LinearGradient(
+                  colors: [
+                    AppTheme.premiumGold.withOpacity(0.15),
+                    AppTheme.premiumGold.withOpacity(0.05),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppTheme.primaryTeal.withOpacity(0.3),
+                  color: AppTheme.premiumGold.withOpacity(0.3),
                 ),
               ),
-              child: Text(
-                '$priceString/month',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryTeal,
-                ),
+              child: Column(
+                children: [
+                  // 1. Premium Badge (Pill shape)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.premiumGold,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.premiumGold.withOpacity(0.4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Text(
+                      'LIMITED TIME OFFER',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF1A1A1A), // Dark contrast on Gold
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // 2. Pricing Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      // Old Price (Muted, Slashed)
+                      Text(
+                        '\$6.99',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: Colors.white38,
+                          decorationThickness: 2,
+                          color: Colors.white38,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      
+                      // New Price (Hero)
+                      Text(
+                        package?.storeProduct.priceString.replaceAll(RegExp(r'\.00$'), '') ?? '\$3.99',
+                        style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: -1,
+                          height: 1,
+                        ),
+                      ),
+                      
+                      // Period
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          '/mo',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.premiumGold.withOpacity(0.8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppTheme.spacingLarge),
+            const SizedBox(height: AppTheme.spacingLarge),
 
+            // Key features
             // Key features
             _buildFeature(
               context,
-              Icons.emoji_events,
-              'Team Tournaments',
+              Icons.emoji_events_rounded,
+              'Team Tournament',
               'Round Robin, Knockout & Group formats',
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             _buildFeature(
               context,
-              Icons.cloud_queue,
-              'Online Tournaments',
-              'Share tournaments with real-time sync',
+              Icons.cloud_sync_rounded,
+              '15 Online Tournaments',
+              'Share tournaments with real-time sync for mixer and team',
             ),
             const SizedBox(height: AppTheme.spacingMedium),
             _buildFeature(
               context,
-              Icons.groups,
-              'Up to 16 Players',
-              'Free plan limited to 7 players',
-            ),
-            const SizedBox(height: AppTheme.spacingMedium),
-            _buildFeature(
-              context,
-              Icons.event,
-              '20 Tournaments/Month',
-              'Free plan limited to 3 tournaments',
+              Icons.devices_rounded,
+              '2 Active Devices',
+              'Login on 2 devices simultaneously',
             ),
             const SizedBox(height: AppTheme.spacingLarge),
 
@@ -130,8 +235,8 @@ class ProInfoDialog extends StatelessWidget {
                       );
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primaryTeal,
-                      side: const BorderSide(color: AppTheme.primaryTeal),
+                      foregroundColor: AppTheme.premiumGold,
+                      side: const BorderSide(color: AppTheme.premiumGold),
                       padding: const EdgeInsets.symmetric(
                         vertical: AppTheme.spacingMedium,
                       ),
@@ -166,7 +271,21 @@ class ProInfoDialog extends StatelessWidget {
                                 }
                               }
                             },
-                    style: AppTheme.primaryButton(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.premiumGold,
+                      foregroundColor: Colors.black, // Dark text on gold
+                      disabledBackgroundColor: AppTheme.premiumGold.withOpacity(0.3),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppTheme.spacingMedium,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.borderRadiusMedium,
+                        ),
+                      ),
+                      elevation: 4,
+                      shadowColor: AppTheme.premiumGold.withOpacity(0.5),
+                    ),
                     child:
                         proProvider.isLoading
                             ? const SizedBox(
@@ -175,11 +294,14 @@ class ProInfoDialog extends StatelessWidget {
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
+                                  Colors.black,
                                 ),
                               ),
                             )
-                            : const Text('Subscribe'),
+                            : const Text(
+                                'Subscribe',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
                   ),
                 ),
               ],
@@ -212,10 +334,10 @@ class ProInfoDialog extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppTheme.primaryTeal.withOpacity(0.1),
+            color: AppTheme.premiumGold.withOpacity(0.1),
             borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
           ),
-          child: Icon(icon, color: AppTheme.primaryTeal, size: 20),
+          child: Icon(icon, color: AppTheme.premiumGold, size: 20),
         ),
         const SizedBox(width: AppTheme.spacingMedium),
         Expanded(

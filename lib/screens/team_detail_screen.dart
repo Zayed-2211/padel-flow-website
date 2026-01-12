@@ -24,15 +24,15 @@ class TeamDetailScreen extends StatelessWidget {
     final headToHead = _calculateHeadToHead();
 
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
         backgroundColor: AppTheme.getSurface(context),
         title: Text(
           team.teamName,
-          style: const TextStyle(color: AppTheme.textPrimary),
+          style: TextStyle(color: AppTheme.getTextPrimary(context)),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          icon: Icon(Icons.arrow_back, color: AppTheme.getTextPrimary(context)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -57,7 +57,10 @@ class TeamDetailScreen extends StatelessWidget {
             _buildHeadToHead(context, headToHead),
 
             // Match History
-            _buildMatchHistory(context, teamStats['matches'] as List<TeamMatch>),
+            _buildMatchHistory(
+              context,
+              teamStats['matches'] as List<TeamMatch>,
+            ),
 
             // Player Stats
             _buildPlayerStats(context, teamStats),
@@ -66,7 +69,6 @@ class TeamDetailScreen extends StatelessWidget {
       ),
     );
   }
-
 
   /// Build overall statistics card with modern grid design
   Widget _buildOverallStats(BuildContext context, Map<String, dynamic> stats) {
@@ -91,12 +93,12 @@ class TeamDetailScreen extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Overall Stats',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.getTextPrimary(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -111,7 +113,7 @@ class TeamDetailScreen extends StatelessWidget {
                       ),
                       child: Text(
                         'Rank #$rank',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.primaryTeal,
@@ -133,18 +135,18 @@ class TeamDetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         '$points',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.successGreen,
                         ),
                       ),
-                      const Text(
+                      Text(
                         'POINTS',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                           letterSpacing: 1.0,
                         ),
                       ),
@@ -162,11 +164,11 @@ class TeamDetailScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Win Rate',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                     ),
                     Text(
@@ -174,9 +176,10 @@ class TeamDetailScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: winRate >= 50
-                            ? AppTheme.successGreen
-                            : AppTheme.warningAmber,
+                        color:
+                            winRate >= 50
+                                ? AppTheme.successGreen
+                                : AppTheme.warningAmber,
                       ),
                     ),
                   ],
@@ -259,8 +262,14 @@ class TeamDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildGridStatItem(BuildContext context, String label, String value,
-      String subValue, IconData icon, Color color) {
+  Widget _buildGridStatItem(
+    BuildContext context,
+    String label,
+    String value,
+    String subValue,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -276,9 +285,9 @@ class TeamDetailScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
               ),
             ],
@@ -286,10 +295,10 @@ class TeamDetailScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: AppTheme.getTextPrimary(context),
             ),
           ),
           const SizedBox(height: 2),
@@ -307,7 +316,6 @@ class TeamDetailScreen extends StatelessWidget {
       ),
     );
   }
-
 
   /// Build all matches section (includes past and upcoming)
   Widget _buildMatchHistory(BuildContext context, List<TeamMatch> matches) {
@@ -342,18 +350,20 @@ class TeamDetailScreen extends StatelessWidget {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'All Matches',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            ...sortedMatches.map((match) => _buildMatchHistoryItem(context, match)),
+            ...sortedMatches.map(
+              (match) => _buildMatchHistoryItem(context, match),
+            ),
           ],
         ),
       ),
@@ -400,10 +410,10 @@ class TeamDetailScreen extends StatelessWidget {
                   // Use stage name for knockout, round number otherwise
                   match.stage != null && match.stage!.isNotEmpty
                       ? match.stage!
-                      : match.roundNumber != null 
-                          ? 'Round ${match.roundNumber}'
-                          : 'Match',
-                  style: const TextStyle(
+                      : match.roundNumber != null
+                      ? 'Round ${match.roundNumber}'
+                      : 'Match',
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.primaryTeal,
@@ -415,9 +425,9 @@ class TeamDetailScreen extends StatelessWidget {
               if (match.scheduledDate != null) ...[
                 Text(
                   DateFormat('d MMM').format(match.scheduledDate!),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -426,9 +436,9 @@ class TeamDetailScreen extends StatelessWidget {
               if (match.scheduledTime != null)
                 Text(
                   match.scheduledTime!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppTheme.textSecondary,
+                    color: AppTheme.getTextSecondary(context),
                   ),
                 ),
               const Spacer(),
@@ -450,15 +460,17 @@ class TeamDetailScreen extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           fontStyle: FontStyle.italic,
-                          color: AppTheme.errorRed, // Light red/salmon per user request
+                          color:
+                              AppTheme
+                                  .errorRed, // Light red/salmon per user request
                         ),
                       ),
                       TextSpan(
                         text: opponent?.teamName ?? "Waiting...",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: AppTheme.getTextPrimary(context),
                         ),
                       ),
                     ],
@@ -535,7 +547,10 @@ class TeamDetailScreen extends StatelessWidget {
   }
 
   /// Build head-to-head records
-  Widget _buildHeadToHead(BuildContext context, Map<String, Map<String, dynamic>> headToHead) {
+  Widget _buildHeadToHead(
+    BuildContext context,
+    Map<String, Map<String, dynamic>> headToHead,
+  ) {
     if (headToHead.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -548,12 +563,12 @@ class TeamDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Head-to-Head Records',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -586,10 +601,10 @@ class TeamDetailScreen extends StatelessWidget {
           Expanded(
             child: Text(
               opponentName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
           ),
@@ -633,12 +648,12 @@ class TeamDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Player Information',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -651,7 +666,11 @@ class TeamDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildPlayerInfo(BuildContext context, String playerName, int playerNumber) {
+  Widget _buildPlayerInfo(
+    BuildContext context,
+    String playerName,
+    int playerNumber,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -664,7 +683,7 @@ class TeamDetailScreen extends StatelessWidget {
             backgroundColor: AppTheme.primaryTeal,
             child: Text(
               '$playerNumber',
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.textLight,
                 fontWeight: FontWeight.bold,
               ),
@@ -674,10 +693,10 @@ class TeamDetailScreen extends StatelessWidget {
           Expanded(
             child: Text(
               playerName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textPrimary,
+                color: AppTheme.getTextPrimary(context),
               ),
             ),
           ),
@@ -691,7 +710,7 @@ class TeamDetailScreen extends StatelessWidget {
     final allMatches = <TeamMatch>[];
 
     // Collect all matches for this team from ALL tournament sources
-    
+
     // 1. Regular rounds (Round Robin)
     if (tournament.rounds != null) {
       for (final round in tournament.rounds!) {
@@ -703,7 +722,7 @@ class TeamDetailScreen extends StatelessWidget {
         }
       }
     }
-    
+
     // 2. Group matches (Group+Knockout stage - groups)
     if (tournament.groups != null) {
       for (final group in tournament.groups!) {
@@ -717,7 +736,7 @@ class TeamDetailScreen extends StatelessWidget {
         }
       }
     }
-    
+
     // 3. Knockout stages (Knockout and Group+Knockout)
     if (tournament.stages != null) {
       for (final stage in tournament.stages!) {
@@ -895,9 +914,9 @@ class TeamDetailScreen extends StatelessWidget {
 
       final isHome = match.teamHome.teamId == team.teamId;
       final isAway = match.teamAway?.teamId == team.teamId;
-      
+
       if (!isHome && !isAway) continue;
-      
+
       final opponent = isHome ? match.teamAway : match.teamHome;
       if (opponent == null) continue;
 
@@ -1030,7 +1049,7 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
   String _generateTeamName() {
     final p1 = _player1Controller.text.trim();
     final p2 = _player2Controller.text.trim();
-    
+
     if (p1.isNotEmpty && p2.isNotEmpty) {
       return '$p1 & $p2';
     } else if (p1.isNotEmpty) {
@@ -1073,12 +1092,12 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
               children: [
                 const Icon(Icons.edit, color: AppTheme.primaryTeal),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Edit Team',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ],
@@ -1088,11 +1107,11 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
             // Player 1
             TextField(
               controller: _player1Controller,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: TextStyle(color: AppTheme.textLight),
               maxLength: maxPlayerNameLength,
               decoration: InputDecoration(
                 hintText: 'Player 1',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 counterText: '',
@@ -1100,18 +1119,22 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.person, color: AppTheme.primaryTeal, size: 20),
+                prefixIcon: const Icon(
+                  Icons.person,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            
+
             // & separator
             Center(
               child: Text(
                 '&',
                 style: TextStyle(
-                  color: AppTheme.textSecondary.withAlpha(150),
+                  color: AppTheme.getTextSecondary(context).withAlpha(150),
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1122,11 +1145,11 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
             // Player 2
             TextField(
               controller: _player2Controller,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: TextStyle(color: AppTheme.textLight),
               maxLength: maxPlayerNameLength,
               decoration: InputDecoration(
                 hintText: 'Player 2',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
+                hintStyle: TextStyle(color: AppTheme.getTextSecondary(context)),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 counterText: '',
@@ -1134,13 +1157,17 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.person_outline, color: AppTheme.primaryTeal, size: 20),
+                prefixIcon: const Icon(
+                  Icons.person_outline,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Preview of generated team name
             Container(
               width: double.infinity,
@@ -1156,14 +1183,14 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
                   Text(
                     'Team Name:',
                     style: TextStyle(
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                       fontSize: 11,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     _generateTeamName(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.textLight,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -1188,11 +1215,11 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Cancel',
                       style: TextStyle(
                         fontSize: 16,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                     ),
                   ),
@@ -1208,7 +1235,7 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Save',
                       style: TextStyle(
                         fontSize: 16,
@@ -1226,4 +1253,3 @@ class _EditTeamDialogState extends State<_EditTeamDialog> {
     );
   }
 }
-

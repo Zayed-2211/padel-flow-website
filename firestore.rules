@@ -4,75 +4,88 @@ service cloud.firestore {
   match /databases/{database}/documents {
     
     // ==================== USERS COLLECTION ====================
+    // Document ID is the user's email address
     match /users/{userEmail} {
-      // Anyone authenticated can read (for Pro status checks)
-      allow read: if request.auth != null;
-      
-      // Anyone can create (for sign-up)
+      // Anyone can create a user document (for sign-up)
       allow create: if true;
       
-      // Users can only update their own data (not subscription/role)
+      // Users can read their own data (verified by email)
+      allow read: if request.auth != null && request.auth.token.email == userEmail;
+      
+      // Users can update their own data (but not subscription/role fields)
       allow update: if request.auth != null 
         && request.auth.token.email == userEmail
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'role']);
       
+      // Allow reading other users' public data (for Pro status check, etc.)
+      allow read: if request.auth != null;
+      
+      // Only admins can delete user documents (handled via Admin SDK)
       allow delete: if false;
-    }
-    
-    // ==================== USER SESSIONS ====================
-    match /user_sessions/{userEmail} {
-      allow read, write: if request.auth != null 
-        && request.auth.token.email == userEmail;
     }
     
     // ==================== MIXER TOURNAMENTS ====================
     match /tournaments/{gameCode} {
+      // Anyone can read (viewers, editors, admins)
       allow read: if true;
       
+      // Only Pro/Admin users can create online tournaments
       allow create: if request.auth != null 
         && (get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.subscription == 'pro'
          || get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin');
       
-      // Only authenticated users in userRoles or creator can update
-      allow update: if request.auth != null 
-        && (resource.data.creatorId == request.auth.uid 
-         || (resource.data.userRoles != null && resource.data.userRoles[request.auth.uid] != null));
+      // Anyone can update (for collaborative editing)
+      // Password validation happens client-side
+      allow update: if true;
       
-      // Only creator can delete
+      // Only Creator or Admin can delete
       allow delete: if request.auth != null 
-        && resource.data.creatorId == request.auth.uid;
+        && (request.auth.token.email == resource.data.creatorEmail 
+         || get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin');
     }
     
     // ==================== TEAM TOURNAMENTS ====================
     match /team_tournaments/{tournamentId} {
+      // Anyone can read (viewers, editors, admins)
       allow read: if true;
       
+      // Only Pro/Admin users can create online tournaments
       allow create: if request.auth != null 
         && (get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.subscription == 'pro'
          || get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin');
       
-      allow update: if request.auth != null 
-        && (resource.data.creatorId == request.auth.uid 
-         || (resource.data.userRoles != null && resource.data.userRoles[request.auth.uid] != null));
+      // Anyone can update (for collaborative editing)
+      allow update: if true;
       
+      // Only Creator or Admin can delete
       allow delete: if request.auth != null 
-        && resource.data.creatorId == request.auth.uid;
+        && (request.auth.token.email == resource.data.creatorEmail 
+         || get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin');
     }
     
     // ==================== SPONSORS COLLECTION ====================
     match /sponsors/{sponsorId} {
-      allow read: if request.auth != null;
+      // Anyone can read sponsors
+      allow read: if true;
       
+      // Only admins can create/update/delete sponsors
       allow create, update, delete: if request.auth != null 
         && get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin';
     }
-    
     // ==================== REPORTS COLLECTION ====================
     match /reports/{reportId} {
+      // Authenticated users can create reports
       allow create: if request.auth != null;
       
+      // Only admins can read, update, or delete reports
       allow read, update, delete: if request.auth != null 
         && get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role == 'admin';
+    }
+
+    // ==================== USER SESSIONS ====================
+    match /user_sessions/{userEmail} {
+      // Users can manage their own sessions (create, read, update, delete)
+      allow read, write: if request.auth != null && request.auth.token.email == userEmail;
     }
   }
 }

@@ -29,10 +29,10 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
         title: const Text('Join Team Tournament'),
-        backgroundColor: AppTheme.backgroundDark,
+        backgroundColor: AppTheme.getBackground(context),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppTheme.spacingLarge),
@@ -49,7 +49,10 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.info_outline, color: AppTheme.infoBlue),
+                        const Icon(
+                          Icons.info_outline,
+                          color: AppTheme.infoBlue,
+                        ),
                         const SizedBox(width: AppTheme.spacingSmall),
                         Text(
                           'Team Tournament',
@@ -62,12 +65,14 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                     const SizedBox(height: AppTheme.spacingSmall),
                     Text(
                       'Enter the 8-digit tournament code (XXXX-XXXX format)',
-                      style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                      style: AppTheme.bodyText.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
                     Text(
                       'If a password is set, enter it to become an editor. Otherwise, you\'ll join as a viewer.',
-                      style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                      style: AppTheme.smallText.copyWith(
+                        color: AppTheme.getTextSecondary(context),
+                      ),
                     ),
                   ],
                 ),
@@ -78,14 +83,14 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
             // Tournament code input
             TextField(
               controller: _codeController,
-              decoration: AppTheme.inputDecoration(
-                hint: 'XXXX-XXXX',
-              ).copyWith(
+              decoration: AppTheme.inputDecoration(hint: 'XXXX-XXXX').copyWith(
                 prefixIcon: const Icon(Icons.tag, color: AppTheme.primaryTeal),
                 labelText: 'Tournament Code',
-                labelStyle: const TextStyle(color: AppTheme.textSecondary),
+                labelStyle: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
+                ),
               ),
-              style: const TextStyle(color: AppTheme.textLight),
+              style: const TextStyle(color: Colors.white),
               textCapitalization: TextCapitalization.characters,
               maxLength: 9, // 8 digits + 1 hyphen
               onChanged: (value) {
@@ -109,11 +114,16 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
               decoration: AppTheme.inputDecoration(
                 hint: 'Password (optional)',
               ).copyWith(
-                prefixIcon: const Icon(Icons.lock_outline, color: AppTheme.primaryTeal),
+                prefixIcon: const Icon(
+                  Icons.lock_outline,
+                  color: AppTheme.primaryTeal,
+                ),
                 labelText: 'Editor Password',
-                labelStyle: const TextStyle(color: AppTheme.textSecondary),
+                labelStyle: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
+                ),
               ),
-              style: const TextStyle(color: AppTheme.textLight),
+              style: const TextStyle(color: Colors.white),
               obscureText: true,
               onChanged: (value) {
                 setState(() {
@@ -139,13 +149,16 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: AppTheme.bodyText.copyWith(color: AppTheme.errorRed),
+                        style: AppTheme.bodyText.copyWith(
+                          color: AppTheme.errorRed,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            if (_errorMessage != null) const SizedBox(height: AppTheme.spacingMedium),
+            if (_errorMessage != null)
+              const SizedBox(height: AppTheme.spacingMedium),
 
             // Join button
             ElevatedButton(
@@ -157,23 +170,26 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.textLight),
+              child:
+                  _isLoading
+                      ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppTheme.textLight,
+                          ),
+                        ),
+                      )
+                      : const Text(
+                        'Join Tournament',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
-                    )
-                  : const Text(
-                      'Join Tournament',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textLight,
-                      ),
-                    ),
             ),
           ],
         ),
@@ -220,7 +236,7 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
       // Check password if provided
       final storedPassword = tournamentData['editorPassword'] as String?;
       final allowEditors = tournamentData['allowEditors'] as bool? ?? false;
-      
+
       String userRole;
       if (storedPassword != null && storedPassword.isNotEmpty) {
         // Password is set
@@ -246,11 +262,12 @@ class _TeamTournamentJoinScreenState extends State<TeamTournamentJoinScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => LiveTeamTournamentScreen(
-              tournamentCode: code,
-              userRole: userRole,
-              isCreator: false,
-            ),
+            builder:
+                (context) => LiveTeamTournamentScreen(
+                  tournamentCode: code,
+                  userRole: userRole,
+                  isCreator: false,
+                ),
           ),
         );
       }

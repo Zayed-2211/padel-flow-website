@@ -21,7 +21,7 @@ class ProProvider extends ChangeNotifier {
   /// Get maximum tournaments per month based on plan
   int getMaxTournaments() {
     if (_isAdmin) return -1; // Unlimited
-    return _isPro ? 20 : 3;
+    return _isPro ? 15 : 3;
   }
 
   /// Get maximum players per tournament based on plan
@@ -33,7 +33,7 @@ class ProProvider extends ChangeNotifier {
   /// Get maximum active devices based on plan
   int getMaxDevices() {
     if (_isAdmin) return -1; // Unlimited
-    return _isPro ? 3 : 2;
+    return _isPro ? 2 : 1;
   }
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -66,9 +66,9 @@ class ProProvider extends ChangeNotifier {
       // TODO: USER_ACTION - Replace with your actual RevenueCat API Keys
       // You can get these from the RevenueCat Dashboard -> API Keys
       if (Platform.isAndroid) {
-        // API Key from RevenueCat (Padel Flow)
+        // API Key from RevenueCat (Padel Flow Production)
         await Purchases.configure(
-          PurchasesConfiguration('goog_ksjyrnvpdlLgCmtGVpCWOcWFFboR'),
+          PurchasesConfiguration('goog_hopIhRuosWGAqSimLQlWxaNGHIu'),
         );
       } else if (Platform.isIOS) {
         // API Key from RevenueCat (Padel Flow)
@@ -99,11 +99,15 @@ class ProProvider extends ChangeNotifier {
     }
 
     try {
+      // TEMPORARY: Make all users pro during January 2026
+      final now = DateTime.now();
+      final isJanuary2026 = now.year == 2026 && now.month == 1;
+
       // 1. Check Firestore (Admin / Legacy Pro)
       // Use email as document ID (matches Firestore rules)
       final userEmail = user.email;
       if (userEmail == null) {
-        _isPro = false;
+        _isPro = isJanuary2026; // Pro if January 2026
         _isAdmin = false;
         notifyListeners();
         return;
@@ -129,10 +133,10 @@ class ProProvider extends ChangeNotifier {
         print('Error getting customer info: $e');
       }
 
-      _isPro = firestorePro || revenueCatPro;
+      _isPro = firestorePro || revenueCatPro || isJanuary2026;
 
       print(
-        'Status Updated - Pro: $_isPro (Firestore: $firestorePro, RC: $revenueCatPro), Admin: $_isAdmin',
+        'Status Updated - Pro: $_isPro (Firestore: $firestorePro, RC: $revenueCatPro, Jan2026: $isJanuary2026), Admin: $_isAdmin',
       );
     } catch (e) {
       print('Error checking Pro status: $e');
@@ -169,13 +173,8 @@ class ProProvider extends ChangeNotifier {
 
       if (isPro) {
         _isPro = true;
-        // Optional: Sync to Firestore for backup/legacy
-        if (_auth.currentUser?.email != null) {
-          _firestore.collection('users').doc(_auth.currentUser!.email!).update({
-            'subscription': 'pro', // Mark as pro in DB too
-            'lastPurchase': FieldValue.serverTimestamp(),
-          });
-        }
+        // NOTE: We do NOT sync to Firestore here because rules forbid it.
+        // We rely on RevenueCat as the source of truth.
       }
 
       return isPro;
@@ -199,12 +198,8 @@ class ProProvider extends ChangeNotifier {
 
       if (isPro) {
         _isPro = true;
-        // Sync to Firestore
-        if (_auth.currentUser?.email != null) {
-          _firestore.collection('users').doc(_auth.currentUser!.email!).update({
-            'subscription': 'pro',
-          });
-        }
+        // NOTE: We do NOT sync to Firestore here because rules forbid it.
+        // We rely on RevenueCat as the source of truth.
       }
 
       return isPro;

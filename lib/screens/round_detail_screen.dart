@@ -13,10 +13,13 @@ class RoundDetailScreen extends StatefulWidget {
   final int setsPerMatch;
   final GamesFormat gamesFormat;
   final Function(Round) onRoundUpdated;
+
   /// Can edit schedule (date, time, status) - true for editors in draft mode
   final bool canEditSchedule;
+
   /// Can edit results - true for editors when tournament is started
   final bool canEditResults;
+
   /// Is tournament in draft mode
   final bool isDraft;
 
@@ -33,7 +36,7 @@ class RoundDetailScreen extends StatefulWidget {
 
   /// Effective schedule edit permission (viewers get false)
   bool get effectiveCanEditSchedule => canEditSchedule;
-  
+
   /// Effective results edit permission (viewers get false)
   bool get effectiveCanEditResults => canEditResults;
 
@@ -71,10 +74,10 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
         backgroundColor: AppTheme.getSurface(context),
         title: Text(
           _round.roundName,
-          style: const TextStyle(color: AppTheme.textPrimary),
+          style: TextStyle(color: AppTheme.getTextPrimary(context)),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTheme.textPrimary),
+          icon: Icon(Icons.arrow_back, color: AppTheme.getTextPrimary(context)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -95,10 +98,12 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           Expanded(
             child:
                 _round.matches.isEmpty
-                    ? const Center(
+                    ? Center(
                       child: Text(
                         'No matches in this round',
-                        style: TextStyle(color: AppTheme.textSecondary),
+                        style: TextStyle(
+                          color: AppTheme.getTextSecondary(context),
+                        ),
                       ),
                     )
                     : ListView.builder(
@@ -138,9 +143,9 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
               const SizedBox(width: 8),
               Text(
                 _formatDate(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
               const SizedBox(width: 16),
@@ -152,9 +157,9 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
               const SizedBox(width: 8),
               Text(
                 _formatTime(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
             ],
@@ -165,13 +170,15 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              widget.effectiveCanEditSchedule ? _buildStatusBadgeButton() : _buildStatusBadge(),
+              widget.effectiveCanEditSchedule
+                  ? _buildStatusBadgeButton()
+                  : _buildStatusBadge(),
               Text(
                 _round.progress,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary,
+                  color: AppTheme.getTextPrimary(context),
                 ),
               ),
             ],
@@ -222,9 +229,9 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.getSurface(context),
-            title: const Text(
+            title: Text(
               'Change Round Status',
-              style: TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -296,7 +303,10 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                 // Date/Time in styled container
                 if (match.scheduledDate != null || match.scheduledTime != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppTheme.withOpacity(AppTheme.primaryTeal, 0.1),
                       borderRadius: BorderRadius.circular(6),
@@ -307,24 +317,35 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.schedule, size: 12, color: AppTheme.primaryTeal),
+                        const Icon(
+                          Icons.schedule,
+                          size: 12,
+                          color: AppTheme.primaryTeal,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           match.scheduledDate != null
                               ? DateFormat('d MMM').format(match.scheduledDate!)
                               : '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppTheme.textPrimary,
+                            color: AppTheme.getTextPrimary(context),
                           ),
                         ),
-                        if (match.scheduledDate != null && match.scheduledTime != null)
-                          const Text(' • ', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                        if (match.scheduledDate != null &&
+                            match.scheduledTime != null)
+                          Text(
+                            ' • ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.getTextSecondary(context),
+                            ),
+                          ),
                         Text(
                           match.scheduledTime ?? '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppTheme.textPrimary,
+                            color: AppTheme.getTextPrimary(context),
                           ),
                         ),
                       ],
@@ -354,17 +375,17 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                       const SizedBox(height: 4),
                       Text(
                         match.teamHome.player1DisplayName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                         ),
                         textAlign: TextAlign.center,
                       ),
                       Text(
                         match.teamHome.player2,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -373,14 +394,14 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                 ),
 
                 // VS
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     'V.S',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ),
@@ -402,17 +423,17 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                       const SizedBox(height: 4),
                       Text(
                         match.teamAway?.player1DisplayName ?? '',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                         ),
                         textAlign: TextAlign.center,
                       ),
                       Text(
                         match.teamAway?.player2 ?? '',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.getTextSecondary(context),
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -435,10 +456,10 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
                           '${set.gamesHome}-${set.gamesAway}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: AppTheme.getTextPrimary(context),
                           ),
                         ),
                       );
@@ -450,14 +471,15 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
             const Divider(color: AppTheme.borderGray),
 
             // Action buttons - Edit uses schedule permission, Results uses results permission
-            if (widget.effectiveCanEditSchedule || widget.effectiveCanEditResults)
+            if (widget.effectiveCanEditSchedule ||
+                widget.effectiveCanEditResults)
               Row(
                 children: [
                   if (widget.effectiveCanEditSchedule)
                     Expanded(
                       child: TextButton(
                         onPressed: () => _editMatch(match),
-                        child: const Text(
+                        child: Text(
                           'EDIT',
                           style: TextStyle(
                             color: AppTheme.primaryTeal,
@@ -466,13 +488,14 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
                         ),
                       ),
                     ),
-                  if (widget.effectiveCanEditSchedule && widget.effectiveCanEditResults)
+                  if (widget.effectiveCanEditSchedule &&
+                      widget.effectiveCanEditResults)
                     Container(width: 1, height: 24, color: AppTheme.borderGray),
                   if (widget.effectiveCanEditResults)
                     Expanded(
                       child: TextButton(
                         onPressed: () => _addResults(match),
-                        child: const Text(
+                        child: Text(
                           'Add Results',
                           style: TextStyle(
                             color: AppTheme.primaryTeal,
@@ -564,7 +587,9 @@ class _RoundDetailScreenState extends State<RoundDetailScreen> {
 
     // Use centralized service for status calculation
     final updatedRound = _round.copyWith(matches: updatedMatches);
-    final finalRound = StatusCalculationService.updateRoundWithStatus(updatedRound);
+    final finalRound = StatusCalculationService.updateRoundWithStatus(
+      updatedRound,
+    );
 
     setState(() {
       _round = finalRound;

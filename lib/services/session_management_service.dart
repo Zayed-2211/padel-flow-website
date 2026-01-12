@@ -1,8 +1,10 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../providers/pro_provider.dart';
 
 /// Service to manage single active session per user account
 /// Prevents multiple users from using the same account simultaneously
@@ -34,29 +36,66 @@ class SessionManagementService {
   bool get _isSignedIn =>
       _auth.currentUser != null && !(_auth.currentUser?.isAnonymous ?? true);
 
-  /// Create a new session when user logs in
-  /// Returns the session token
-  Future<String?> createSession() async {
+  /// Create a new session with device limit enforcement
+  Future<String?> createSession(int maxDevices) async {
     if (!_isSignedIn || _userEmail == null) return null;
 
     try {
-      // Generate new session token
-      _currentSessionToken = _generateSessionToken();
+      final docRef = _firestore.collection(_sessionCollection).doc(_userEmail);
+      final doc = await docRef.get();
 
-      // Store in Firebase
-      await _firestore.collection(_sessionCollection).doc(_userEmail).set({
-        'sessionToken': _currentSessionToken,
-        'createdAt': FieldValue.serverTimestamp(),
-        'lastActive': FieldValue.serverTimestamp(),
+      List<dynamic> activeSessions = [];
+      if (doc.exists && doc.data()!.containsKey('active_sessions')) {
+        activeSessions = List.from(doc.data()!['active_sessions']);
+      }
+
+      // Generate new token
+      _currentSessionToken = _generateSessionToken();
+      final newSession = {
+        'token': _currentSessionToken,
+        'createdAt': DateTime.now().toIso8601String(),
+        'lastActive': DateTime.now().toIso8601String(),
         'deviceInfo': await _getDeviceInfo(),
+      };
+
+      // Add new session
+      activeSessions.add(newSession);
+
+      // Enforce limit: Remove oldest sessions if over limit
+      // Sort by lastActive descending (newest first) to easily keep top N
+      activeSessions.sort((a, b) {
+         final timeA = DateTime.tryParse(a['lastActive']) ?? DateTime.now();
+         final timeB = DateTime.tryParse(b['lastActive']) ?? DateTime.now();
+         return timeB.compareTo(timeA); 
       });
+
+      if (maxDevices > -1 && activeSessions.length > maxDevices) {
+        // Keep only the most recent 'maxDevices' sessions, ensuring the *new* one is kept 
+        // (it should be at top since lastActive is now).
+        // Actually, we just added it, so it's fresh.
+        activeSessions = activeSessions.sublist(0, maxDevices);
+      }
+      
+      // Ensure our new session is still in list (it should be since it's newest)
+      final sessionExists = activeSessions.any((s) => s['token'] == _currentSessionToken);
+      if (!sessionExists && activeSessions.isNotEmpty) {
+          // Edge case: if sorting failed or something, force replace last one
+          activeSessions.removeLast();
+          activeSessions.add(newSession);
+      }
+
+      // Save back to Firestore
+      await docRef.set({
+        'active_sessions': activeSessions,
+        'lastUpdated': FieldValue.serverTimestamp(),
+      }); // Use set with merge if we wanted partial updates, but here we rewrite the list
 
       // Store locally
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_sessionTokenKey, _currentSessionToken!);
 
       if (kDebugMode) {
-        print('🔐 Session created for ${_userEmail}');
+        print('🔐 Session created. Active sessions: ${activeSessions.length}');
       }
 
       return _currentSessionToken;
@@ -68,75 +107,73 @@ class SessionManagementService {
     }
   }
 
-  /// Validate current session against Firebase
-  /// Returns true if session is valid, false if another device logged in
-  Future<SessionValidationResult> validateSession() async {
+  /// Validate current session against Firebase list
+  Future<SessionValidationResult> validateSession(int maxDevices) async {
     if (!_isSignedIn || _userEmail == null) {
       return SessionValidationResult.notSignedIn;
     }
 
     try {
-      // Get local session token
       final prefs = await SharedPreferences.getInstance();
       final localToken = prefs.getString(_sessionTokenKey);
 
       if (localToken == null) {
-        // No local token - this is a fresh login, create session
-        await createSession();
+        await createSession(maxDevices);
         return SessionValidationResult.valid;
       }
 
-      // Get remote session token
-      final doc =
-          await _firestore.collection(_sessionCollection).doc(_userEmail).get();
+      final doc = await _firestore.collection(_sessionCollection).doc(_userEmail).get();
 
       if (!doc.exists) {
-        // No remote session - create one
-        await createSession();
+        await createSession(maxDevices);
         return SessionValidationResult.valid;
       }
-
-      final remoteToken = doc.data()?['sessionToken'] as String?;
-
-      if (remoteToken == null) {
-        // No remote token - create session
-        await createSession();
-        return SessionValidationResult.valid;
+      
+      // legacy support: check if doc has old 'sessionToken' field
+      if (doc.data()!.containsKey('sessionToken')) {
+          // Migrating from old single-session structure
+          // Wipe it and create new
+          await createSession(maxDevices);
+          return SessionValidationResult.valid;
       }
 
-      // Compare tokens
-      if (localToken == remoteToken) {
-        // Session is valid - update last active
-        await _updateLastActive();
+      final List<dynamic> sessions = 
+          doc.data()!.containsKey('active_sessions') 
+          ? List.from(doc.data()!['active_sessions']) 
+          : [];
+
+      // Check if our token exists in the list
+      final matchingSessionIndex = sessions.indexWhere((s) => s['token'] == localToken);
+
+      if (matchingSessionIndex != -1) {
+        // Valid. Update its lastActive time.
+        sessions[matchingSessionIndex]['lastActive'] = DateTime.now().toIso8601String();
+        // Update Firestore asynchronously
+        _updateSessionsList(sessions);
         return SessionValidationResult.valid;
       } else {
-        // Another device logged in - session invalid
+        // Token not found in active list -> KICKED
         if (kDebugMode) {
-          print('⚠️ Session invalidated - another device logged in');
+            print('⚠️ Session invalidated - device limit exceeded');
         }
         return SessionValidationResult.invalidatedByAnotherDevice;
       }
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error validating session: $e');
-      }
-      // On error, allow access (fail open for better UX)
-      return SessionValidationResult.valid;
+      if (kDebugMode) print('❌ Error validating session: $e');
+      return SessionValidationResult.valid; // Fail open
     }
   }
 
-  /// Update last active timestamp
-  Future<void> _updateLastActive() async {
-    if (!_isSignedIn || _userEmail == null) return;
-
-    try {
-      await _firestore.collection(_sessionCollection).doc(_userEmail).update({
-        'lastActive': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      // Ignore errors - not critical
-    }
+  Future<void> _updateSessionsList(List<dynamic> sessions) async {
+      try {
+        await _firestore.collection(_sessionCollection).doc(_userEmail).update({
+            'active_sessions': sessions,
+            'lastUpdated': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {}
   }
+
+
 
   /// Clear session on logout
   Future<void> clearSession() async {

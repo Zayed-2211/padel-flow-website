@@ -167,7 +167,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             // Tournament Name
             Text(
               'Tournament Name',
-              style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.getTextSecondary(context),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -195,7 +198,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             // Description
             Text(
               'Description (Optional)',
-              style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.getTextSecondary(context),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -265,7 +271,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 14, color: AppTheme.getTextSecondary(context)),
+          style: TextStyle(
+            fontSize: 14,
+            color: AppTheme.getTextSecondary(context),
+          ),
         ),
         Text(
           value,
@@ -338,7 +347,11 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
                   ],
                 ),
               ),
-              Icon(Icons.edit, color: AppTheme.getTextSecondary(context), size: 20),
+              Icon(
+                Icons.edit,
+                color: AppTheme.getTextSecondary(context),
+                size: 20,
+              ),
             ],
           ),
         ),
@@ -438,7 +451,11 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.check_circle, color: AppTheme.getTextPrimary(context), size: 20),
+            Icon(
+              Icons.check_circle,
+              color: AppTheme.getTextPrimary(context),
+              size: 20,
+            ),
             SizedBox(width: 12),
             Text(
               'Settings saved',
@@ -611,8 +628,10 @@ class _TournamentSettingsScreenState extends State<TournamentSettingsScreen> {
             // Also update the stage itself if applicable
             return stage.copyWith(
               matches: updatedMatches,
-              scheduledDate: stageShouldUpdate ? _scheduledDate : stage.scheduledDate,
-              scheduledTime: stageShouldUpdate ? _scheduledTime : stage.scheduledTime,
+              scheduledDate:
+                  stageShouldUpdate ? _scheduledDate : stage.scheduledDate,
+              scheduledTime:
+                  stageShouldUpdate ? _scheduledTime : stage.scheduledTime,
             );
           }).toList();
     }
@@ -803,7 +822,7 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                   ),
                   child: const Text(
                     'Apply',
-                    style: TextStyle(color: AppTheme.textLight),
+                    style: TextStyle(color: Colors.white),
                   ),
                 ),
               ],
@@ -854,7 +873,9 @@ class _ScheduleDialogState extends State<_ScheduleDialog> {
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color:
-                          isSet ? AppTheme.getTextPrimary(context) : AppTheme.getTextSecondary(context),
+                          isSet
+                              ? AppTheme.getTextPrimary(context)
+                              : AppTheme.getTextSecondary(context),
                     ),
                   ),
                 ],

@@ -30,7 +30,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       _scheduledTime = _parseTimeString(widget.group.scheduledTime!);
     }
   }
-  
+
   /// Parse time string to TimeOfDay - handles multiple formats
   TimeOfDay? _parseTimeString(String timeStr) {
     try {
@@ -44,7 +44,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
           );
         }
       }
-      
+
       // Try 12-hour format (e.g., "5:30 PM")
       final amPmParts = timeStr.split(' ');
       if (amPmParts.length == 2) {
@@ -53,23 +53,23 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
           int hour = int.parse(timeParts[0]);
           final minute = int.parse(timeParts[1]);
           final isPM = amPmParts[1].toUpperCase() == 'PM';
-          
+
           if (hour == 12) {
             hour = isPM ? 12 : 0;
           } else if (isPM) {
             hour += 12;
           }
-          
+
           return TimeOfDay(hour: hour, minute: minute);
         }
       }
-      
+
       return null;
     } catch (e) {
       return null;
     }
   }
-  
+
   /// Format TimeOfDay to "5:30 PM" AM/PM format
   String _formatTimeToAmPm(TimeOfDay time) {
     final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
@@ -81,10 +81,10 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       title: Text(
         'Edit ${widget.group.groupName}',
-        style: const TextStyle(color: AppTheme.textPrimary),
+        style: TextStyle(color: AppTheme.getTextPrimary(context)),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -122,7 +122,9 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                       value: status,
                       child: Text(
                         _getStatusText(status),
-                        style: const TextStyle(color: AppTheme.textPrimary),
+                        style: TextStyle(
+                          color: AppTheme.getTextPrimary(context),
+                        ),
                       ),
                     );
                   }).toList(),

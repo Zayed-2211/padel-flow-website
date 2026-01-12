@@ -185,16 +185,13 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundDark,
+      backgroundColor: AppTheme.getBackground(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.backgroundDark,
+        backgroundColor: AppTheme.getBackground(context),
         elevation: 0,
         title: Text(
           _tournament.tournamentName,
-          style: AppTheme.titleText.copyWith(
-            color: AppTheme.textLight,
-            fontSize: 20,
-          ),
+          style: AppTheme.titleText.copyWith(color: Colors.white, fontSize: 20),
         ),
         actions: [
           // Trophy button for completed tournament - opens standings
@@ -206,7 +203,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             ),
           if (!widget.isOffline)
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: AppTheme.textLight),
+              icon: const Icon(Icons.more_vert, color: Colors.white),
               onSelected: (value) {
                 if (value == 'share') {
                   _shareTournament();
@@ -338,7 +335,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.emoji_events, color: AppTheme.textLight),
+            const Icon(Icons.emoji_events, color: Colors.white),
             const SizedBox(width: 12),
             const Text('Tournament finalized! 🎉'),
           ],
@@ -357,13 +354,13 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       builder:
           (context) => AlertDialog(
             backgroundColor: AppTheme.getCard(context),
-            title: const Text(
+            title: Text(
               'Undo Finalization?',
-              style: TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.getTextPrimary(context)),
             ),
-            content: const Text(
+            content: Text(
               'This will revert the tournament to active status. You can finalize it again later.',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
             actions: [
               TextButton(
@@ -424,7 +421,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 const SizedBox(width: 12),
                 const Text(
                   'Start Tournament?',
-                  style: TextStyle(color: AppTheme.textLight),
+                  style: TextStyle(color: Colors.white),
                 ),
               ],
             ),
@@ -434,7 +431,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               children: [
                 Text(
                   'Once started, you won\'t be able to:',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: AppTheme.getTextSecondary(context)),
                 ),
                 const SizedBox(height: 12),
                 _buildWarningRow(Icons.group_remove, 'Add or remove teams'),
@@ -446,7 +443,10 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 const SizedBox(height: 16),
                 Text(
                   'You can still swap teams for unplayed matches and disqualify teams during the tournament.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  style: TextStyle(
+                    color: AppTheme.getTextSecondary(context),
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -455,7 +455,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 onPressed: () => Navigator.pop(context),
                 child: Text(
                   'Cancel',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: AppTheme.getTextSecondary(context)),
                 ),
               ),
               ElevatedButton.icon(
@@ -467,7 +467,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 label: const Text('Start'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryTeal,
-                  foregroundColor: AppTheme.backgroundDark,
+                  foregroundColor: AppTheme.getBackground(context),
                 ),
               ),
             ],
@@ -482,7 +482,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         children: [
           Icon(icon, color: AppTheme.warningAmber, size: 16),
           const SizedBox(width: 8),
-          Text(text, style: TextStyle(color: AppTheme.textLight, fontSize: 13)),
+          Text(text, style: TextStyle(color: Colors.white, fontSize: 13)),
         ],
       ),
     );
@@ -516,16 +516,12 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(
-                Icons.check_circle,
-                color: AppTheme.textLight,
-                size: 18,
-              ),
+              const Icon(Icons.check_circle, color: Colors.white, size: 18),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
                   'Tournament started! Good luck!',
-                  style: TextStyle(color: AppTheme.textLight),
+                  style: TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -912,15 +908,15 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
       barrierDismissible: false,
       builder:
           (context) => AlertDialog(
-            backgroundColor: AppTheme.backgroundDark,
+            backgroundColor: AppTheme.getBackground(context),
             title: Row(
               children: [
                 Icon(Icons.warning, color: Colors.orange, size: 28),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Tie-Breakers Required',
                   style: TextStyle(
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -930,16 +926,22 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Cannot qualify teams to knockout stage yet.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 16),
+                  style: TextStyle(
+                    color: AppTheme.getTextSecondary(context),
+                    fontSize: 16,
+                  ),
                 ),
-                const SizedBox(height: 16),
-                const Text(
+                SizedBox(height: 16),
+                Text(
                   'The following groups have ties that affect qualification:',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                  style: TextStyle(
+                    color: AppTheme.getTextSecondary(context),
+                    fontSize: 14,
+                  ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 ...groupsWithTies.map((groupName) {
                   final analysis = tieAnalysis[groupName]!;
                   final tieType =
@@ -961,8 +963,8 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                         Expanded(
                           child: Text(
                             '$groupName: $tieType ($teamCount teams)',
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
+                            style: TextStyle(
+                              color: AppTheme.getTextPrimary(context),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -1048,7 +1050,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                     SizedBox(height: 16),
                     Text(
                       'Regenerating matches...',
-                      style: TextStyle(color: AppTheme.textLight),
+                      style: TextStyle(color: Colors.white),
                     ),
                   ],
                 ),
@@ -1061,7 +1063,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
             child: FloatingActionButton.extended(
               onPressed: _isRegenerating ? null : _showAddTeamDialog,
               backgroundColor: AppTheme.primaryTeal,
-              foregroundColor: AppTheme.backgroundDark,
+              foregroundColor: AppTheme.getBackground(context),
               icon: const Icon(Icons.group_add),
               label: const Text('Add Team'),
             ),
@@ -1145,20 +1147,20 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 const SizedBox(width: 12),
                 const Text(
                   'Remove Team?',
-                  style: TextStyle(color: AppTheme.textLight),
+                  style: TextStyle(color: Colors.white),
                 ),
               ],
             ),
             content: Text(
               'Are you sure you want to remove "${team.teamName}" from the tournament?\n\nThis will regenerate all matches.',
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   'Cancel',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                  style: TextStyle(color: AppTheme.getTextSecondary(context)),
                 ),
               ),
               ElevatedButton(
@@ -1168,7 +1170,7 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.errorRed,
-                  foregroundColor: AppTheme.textLight,
+                  foregroundColor: Colors.white,
                 ),
                 child: const Text('Remove'),
               ),
@@ -1491,14 +1493,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                         children: [
                           const Icon(
                             Icons.warning,
-                            color: AppTheme.textLight,
+                            color: Colors.white,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               '${dqTeam.teamName} has been disqualified',
-                              style: const TextStyle(color: AppTheme.textLight),
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ),
                         ],
@@ -1734,14 +1736,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                         children: [
                           const Icon(
                             Icons.check_circle,
-                            color: AppTheme.textLight,
+                            color: Colors.white,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Swapped ${teamA.teamName} with ${teamB.teamName}',
-                              style: const TextStyle(color: AppTheme.textLight),
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ),
                         ],
@@ -1794,14 +1796,14 @@ class _TeamTournamentScreenState extends State<TeamTournamentScreen>
                         children: [
                           const Icon(
                             Icons.warning,
-                            color: AppTheme.textLight,
+                            color: Colors.white,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               '${team.teamName} has been disqualified',
-                              style: const TextStyle(color: AppTheme.textLight),
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ),
                         ],
@@ -1905,12 +1907,12 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
               children: [
                 const Icon(Icons.share, color: AppTheme.primaryTeal),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Share Tournament',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
+                    color: AppTheme.getTextPrimary(context),
                   ),
                 ),
               ],
@@ -1918,12 +1920,12 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
             const SizedBox(height: 24),
 
             // Tournament Code
-            const Text(
+            Text(
               'Tournament Code',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppTheme.textSecondary,
+                color: AppTheme.getTextSecondary(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1970,12 +1972,12 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
             // Editor Password (only for admin/editor)
             if (widget.isAdminOrEditor) ...[
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Editor Password',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: AppTheme.textSecondary,
+                  color: AppTheme.getTextSecondary(context),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1999,11 +2001,11 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                           ),
                         )
                         : _editorPassword == null || _editorPassword!.isEmpty
-                        ? const Text(
+                        ? Text(
                           'No password set',
                           style: TextStyle(
                             fontSize: 14,
-                            color: AppTheme.textSecondary,
+                            color: AppTheme.getTextSecondary(context),
                             fontStyle: FontStyle.italic,
                           ),
                         )
@@ -2014,10 +2016,10 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                                 _showPassword
                                     ? _editorPassword!
                                     : '•' * _editorPassword!.length,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
+                                  color: AppTheme.getTextPrimary(context),
                                 ),
                               ),
                             ),
@@ -2062,7 +2064,7 @@ class _ShareTournamentDialogState extends State<_ShareTournamentDialog> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                   ),
                 ),
               ),

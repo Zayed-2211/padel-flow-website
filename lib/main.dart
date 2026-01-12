@@ -60,9 +60,63 @@ class PadelManagerApp extends StatelessWidget {
           theme: AppTheme.lightTheme(),
           darkTheme: AppTheme.darkTheme(),
           themeMode: themeProvider.flutterThemeMode,
-          home: const HomeScreen(),
+          home: const BackNavigationWrapper(child: HomeScreen()),
         );
       },
+    );
+  }
+}
+
+class BackNavigationWrapper extends StatefulWidget {
+  final Widget child;
+
+  const BackNavigationWrapper({super.key, required this.child});
+
+  @override
+  State<BackNavigationWrapper> createState() => _BackNavigationWrapperState();
+}
+
+class _BackNavigationWrapperState extends State<BackNavigationWrapper> {
+  DateTime? _lastBackPress;
+
+  Future<bool> _onWillPop() async {
+    final now = DateTime.now();
+
+    // If last back press was within 2 seconds, allow exit
+    if (_lastBackPress != null &&
+        now.difference(_lastBackPress!) < const Duration(seconds: 2)) {
+      return true;
+    }
+
+    // Otherwise, show message and record time
+    _lastBackPress = now;
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Press back again to exit'),
+          duration: const Duration(seconds: 2),
+          backgroundColor: AppTheme.primaryTeal,
+        ),
+      );
+    }
+
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (bool didPop) async {
+        if (didPop) return;
+
+        final shouldPop = await _onWillPop();
+        if (shouldPop && mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: widget.child,
     );
   }
 }

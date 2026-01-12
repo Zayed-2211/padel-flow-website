@@ -4,11 +4,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/mixer_tournament_models.dart';
 import '../services/auth_service.dart';
 import '../app_theme.dart';
-import '../providers/theme_provider.dart';
 import '../providers/pro_provider.dart';
 import '../screens/pro_details_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -23,9 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     // Watch ThemeProvider for theme changes
-    final themeProvider = context.watch<ThemeProvider>();
     final proProvider = context.watch<ProProvider>();
-    final isDark = themeProvider.isDarkMode(context);
     final user = FirebaseAuth.instance.currentUser;
     final isSignedIn = user != null && !user.isAnonymous;
 
@@ -36,6 +35,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           // Subscription Section
           if (isSignedIn) ...[
+            _buildSectionHeader('Profile'),
+            const SizedBox(height: AppTheme.spacingSmall),
+            _buildActionCard(
+              context: context,
+              icon: Icons.person_outline,
+              title: 'My Profile',
+              subtitle: 'Manage your personal information',
+              onTap:
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                  ),
+            ),
+            const SizedBox(height: AppTheme.spacingLarge),
+
             _buildSectionHeader('Subscription'),
             const SizedBox(height: AppTheme.spacingSmall),
             _buildProSubscriptionCard(context, proProvider),
@@ -225,19 +239,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String subtitle,
     required VoidCallback onTap,
     bool isDestructive = false,
+    Color? iconColor,
   }) {
-    final isDark = context.read<ThemeProvider>().isDarkMode(context);
-
     return Card(
       margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-      color: isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
+      color: AppTheme.getSurface(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
         side: BorderSide(
           color:
               isDestructive
                   ? AppTheme.errorRed.withOpacity(0.5)
-                  : (isDark ? AppTheme.borderGray : AppTheme.borderLight),
+                  : AppTheme.getBorder(context),
           width: 1,
         ),
       ),
@@ -254,7 +267,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color:
                       isDestructive
                           ? AppTheme.errorRed.withOpacity(0.1)
-                          : (isDark ? AppTheme.cardDark : AppTheme.cardLight),
+                          : (iconColor != null
+                              ? iconColor.withOpacity(0.1)
+                              : AppTheme.getCard(context)),
                   borderRadius: BorderRadius.circular(
                     AppTheme.borderRadiusSmall,
                   ),
@@ -264,9 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color:
                       isDestructive
                           ? AppTheme.errorRed
-                          : (isDark
-                              ? AppTheme.textSecondary
-                              : AppTheme.textSecondaryLight),
+                          : (iconColor ?? AppTheme.getTextSecondary(context)),
                   size: 24,
                 ),
               ),
@@ -281,9 +294,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color:
                             isDestructive
                                 ? AppTheme.errorRed
-                                : (isDark
-                                    ? AppTheme.textPrimary
-                                    : AppTheme.textPrimaryLight),
+                                : AppTheme.getTextPrimary(context),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -291,10 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color:
-                            isDark
-                                ? AppTheme.textSecondary
-                                : AppTheme.textSecondaryLight,
+                        color: AppTheme.getTextSecondary(context),
                         fontSize: 12,
                       ),
                     ),
@@ -304,10 +312,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icon(
                 Icons.arrow_forward_ios,
                 size: 16,
-                color:
-                    isDark
-                        ? AppTheme.textSecondary
-                        : AppTheme.textSecondaryLight,
+                color: AppTheme.getTextSecondary(context),
               ),
             ],
           ),
@@ -336,17 +341,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String title,
     required String value,
   }) {
-    final isDark = context.watch<ThemeProvider>().isDarkMode(context);
-
     return Card(
       margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-      color: isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
+      color: AppTheme.getSurface(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-        side: BorderSide(
-          color: isDark ? AppTheme.borderGray : AppTheme.borderLight,
-          width: 1,
-        ),
+        side: BorderSide(color: AppTheme.getBorder(context), width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMedium),
@@ -355,15 +355,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(AppTheme.spacingSmall),
               decoration: BoxDecoration(
-                color: isDark ? AppTheme.cardDark : AppTheme.cardLight,
+                color: AppTheme.getCard(context),
                 borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
               ),
               child: Icon(
                 icon,
-                color:
-                    isDark
-                        ? AppTheme.textSecondary
-                        : AppTheme.textSecondaryLight,
+                color: AppTheme.getTextSecondary(context),
                 size: 24,
               ),
             ),
@@ -371,20 +368,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  color:
-                      isDark ? AppTheme.textPrimary : AppTheme.textPrimaryLight,
-                ),
+                style: TextStyle(color: AppTheme.getTextPrimary(context)),
               ),
             ),
             Text(
               value,
-              style: TextStyle(
-                color:
-                    isDark
-                        ? AppTheme.textSecondary
-                        : AppTheme.textSecondaryLight,
-              ),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
           ],
         ),
@@ -396,7 +385,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     BuildContext context,
     ProProvider proProvider,
   ) {
-    final isDark = context.read<ThemeProvider>().isDarkMode(context);
     final isPro = proProvider.isPro;
     final isAdmin = proProvider.isAdmin;
 
@@ -404,7 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Admin status card
       return Card(
         margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-        color: isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
+        color: AppTheme.getSurface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
           side: BorderSide(
@@ -438,10 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'Admin Account',
                       style: TextStyle(
-                        color:
-                            isDark
-                                ? AppTheme.textPrimary
-                                : AppTheme.textPrimaryLight,
+                        color: AppTheme.getTextPrimary(context),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -450,10 +435,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'You have full access to all features',
                       style: TextStyle(
-                        color:
-                            isDark
-                                ? AppTheme.textSecondary
-                                : AppTheme.textSecondaryLight,
+                        color: AppTheme.getTextSecondary(context),
                         fontSize: 12,
                       ),
                     ),
@@ -502,7 +484,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           return Card(
             margin: const EdgeInsets.only(bottom: AppTheme.spacingSmall),
-            color: isDark ? AppTheme.surfaceDark : AppTheme.surfaceLight,
+            color: AppTheme.getSurface(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
               side: BorderSide(
@@ -546,10 +528,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Text(
                                 'Pro Subscription',
                                 style: TextStyle(
-                                  color:
-                                      isDark
-                                          ? AppTheme.textPrimary
-                                          : AppTheme.textPrimaryLight,
+                                  color: AppTheme.getTextPrimary(context),
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
                                 ),
@@ -579,10 +558,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             renewalText,
                             style: TextStyle(
-                              color:
-                                  isDark
-                                      ? AppTheme.textSecondary
-                                      : AppTheme.textSecondaryLight,
+                              color: AppTheme.getTextSecondary(context),
                               fontSize: 12,
                             ),
                           ),
@@ -592,10 +568,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(
                       Icons.arrow_forward_ios,
                       size: 16,
-                      color:
-                          isDark
-                              ? AppTheme.textSecondary
-                              : AppTheme.textSecondaryLight,
+                      color: AppTheme.getTextSecondary(context),
                     ),
                   ],
                 ),
@@ -608,7 +581,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Free user - show upgrade option
       return _buildActionCard(
         context: context,
-        icon: Icons.stars_rounded,
+        icon: FontAwesomeIcons.crown,
+        iconColor: AppTheme.premiumGold,
         title: 'Upgrade to Pro',
         subtitle: 'Unlock all features with monthly subscription',
         onTap: () {

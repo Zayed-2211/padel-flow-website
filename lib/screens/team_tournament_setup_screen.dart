@@ -37,7 +37,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
   int _numberOfTeams = 8; // Default to 8 teams
   bool _createOnline = false;
   String _editorPassword = '';
-  
+
   // Group configuration (for Group+Knockout)
   String _groupSizePreference = 'prefer4';
   int _teamsAdvancePerGroup = 2;
@@ -112,15 +112,15 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               children: [
                 Icon(Icons.warning_amber_rounded, color: AppTheme.warningAmber),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Discard Changes?',
-                  style: TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 ),
               ],
             ),
-            content: const Text(
+            content: Text(
               'Are you sure you want to go back? All your tournament setup will be lost.',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
             actions: [
               TextButton(
@@ -140,7 +140,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
                 child: const Text(
                   'Discard',
-                  style: TextStyle(color: AppTheme.textLight),
+                  style: TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -154,7 +154,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     return WillPopScope(
       onWillPop: _onWillPop,
       child: Scaffold(
-        backgroundColor: AppTheme.backgroundDark,
+        backgroundColor: AppTheme.getBackground(context),
         appBar: AppBar(
           title: const Text('Create Team Tournament'),
           backgroundColor: AppTheme.getSurface(context),
@@ -204,7 +204,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Text(
                   'Basic Information',
                   style: AppTheme.titleText.copyWith(
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                     fontSize: 16,
                   ),
                 ),
@@ -229,14 +229,22 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _tournamentNameController,
-              style: const TextStyle(color: AppTheme.textLight, fontSize: 14),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Tournament Name *',
                 labelStyle: const TextStyle(fontSize: 13),
                 hintText: 'e.g., Summer Championship 2025',
-                hintStyle: TextStyle(fontSize: 13, color: AppTheme.textSecondary.withOpacity(0.5)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.getTextSecondary(context).withOpacity(0.5),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 counterText: '',
               ),
               maxLength: 100,
@@ -250,14 +258,22 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _descriptionController,
-              style: const TextStyle(color: AppTheme.textLight, fontSize: 14),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Description (Optional)',
                 labelStyle: const TextStyle(fontSize: 13),
                 hintText: 'Describe your tournament',
-                hintStyle: TextStyle(fontSize: 13, color: AppTheme.textSecondary.withOpacity(0.5)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.getTextSecondary(context).withOpacity(0.5),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 counterText: '',
               ),
               maxLines: 2,
@@ -282,7 +298,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Text(
                   'Tournament Format',
                   style: AppTheme.titleText.copyWith(
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                     fontSize: 16,
                   ),
                 ),
@@ -311,7 +327,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<TeamTournamentType>(
               value: _tournamentType,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: const TextStyle(color: Colors.white),
               dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Tournament Type *',
@@ -337,7 +353,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                     _tournamentType = value;
                     // Improvement 3: Reset to minimum valid team count when format changes
                     if (value == TeamTournamentType.groupKnockout) {
-                      _numberOfTeams = GroupDistributionService.getMinTeamCount(_groupSizePreference);
+                      _numberOfTeams = GroupDistributionService.getMinTeamCount(
+                        _groupSizePreference,
+                      );
                     } else {
                       _numberOfTeams = 8;
                     }
@@ -346,7 +364,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 }
               },
             ),
-            
+
             // Group Stage Configuration (only for Group+Knockout)
             if (_tournamentType == TeamTournamentType.groupKnockout) ...[
               const SizedBox(height: AppTheme.spacingLarge),
@@ -354,8 +372,12 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 padding: const EdgeInsets.all(AppTheme.spacingMedium),
                 decoration: BoxDecoration(
                   color: AppTheme.getSurface(context),
-                  borderRadius: BorderRadius.circular(AppTheme.borderRadiusMedium),
-                  border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
+                  borderRadius: BorderRadius.circular(
+                    AppTheme.borderRadiusMedium,
+                  ),
+                  border: Border.all(
+                    color: AppTheme.primaryTeal.withOpacity(0.3),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,25 +401,26 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                           ),
                           padding: const EdgeInsets.all(4),
                           constraints: const BoxConstraints(),
-                          onPressed: () => _showInfoDialog(
-                            'Group Stage Settings',
-                            'TEAMS PER GROUP\n'
-                            '• 4 teams: Groups of 4 (min 8, step by 4)\n'
-                            '• 3 teams: Groups of 3 (min 6, step by 3)\n'
-                            '• Mix: Auto-optimize groups of 4 and 3 (step by 1)\n\n'
-                            'TEAMS ADVANCING\n'
-                            '• 1 team: Only group winners advance\n'
-                            '• 2 teams: Top 2 from each group advance',
-                          ),
+                          onPressed:
+                              () => _showInfoDialog(
+                                'Group Stage Settings',
+                                'TEAMS PER GROUP\n'
+                                    '• 4 teams: Groups of 4 (min 8, step by 4)\n'
+                                    '• 3 teams: Groups of 3 (min 6, step by 3)\n'
+                                    '• Mix: Auto-optimize groups of 4 and 3 (step by 1)\n\n'
+                                    'TEAMS ADVANCING\n'
+                                    '• 1 team: Only group winners advance\n'
+                                    '• 2 teams: Top 2 from each group advance',
+                              ),
                         ),
                       ],
                     ),
                     const SizedBox(height: AppTheme.spacingMedium),
-                    
+
                     // Group Size Preference
                     Text(
                       'Teams per Group',
-                      style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                      style: AppTheme.bodyText.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
                     SizedBox(
@@ -413,10 +436,11 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                           setState(() {
                             _groupSizePreference = selection.first;
                             // Adjust team count to nearest valid value
-                            _numberOfTeams = GroupDistributionService.getNearestValidTeamCount(
-                              _numberOfTeams,
-                              _groupSizePreference,
-                            );
+                            _numberOfTeams =
+                                GroupDistributionService.getNearestValidTeamCount(
+                                  _numberOfTeams,
+                                  _groupSizePreference,
+                                );
                             _initializeTeams();
                           });
                         },
@@ -433,15 +457,17 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                     // Group distribution preview
                     Text(
                       _getGroupDistributionPreview(),
-                      style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                      style: AppTheme.smallText.copyWith(
+                        color: AppTheme.getTextSecondary(context),
+                      ),
                     ),
-                    
+
                     const SizedBox(height: AppTheme.spacingMedium),
-                    
+
                     // Teams Advancing
                     Text(
                       'Teams Advancing per Group',
-                      style: AppTheme.bodyText.copyWith(color: AppTheme.textLight),
+                      style: AppTheme.bodyText.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
                     SizedBox(
@@ -453,7 +479,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                         ],
                         selected: {_teamsAdvancePerGroup},
                         onSelectionChanged: (selection) {
-                          setState(() => _teamsAdvancePerGroup = selection.first);
+                          setState(
+                            () => _teamsAdvancePerGroup = selection.first,
+                          );
                         },
                         style: ButtonStyle(
                           shape: WidgetStateProperty.all(
@@ -468,7 +496,9 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                     // Total qualifying teams info
                     Text(
                       _getKnockoutQualifyingInfo(),
-                      style: AppTheme.smallText.copyWith(color: AppTheme.textSecondary),
+                      style: AppTheme.smallText.copyWith(
+                        color: AppTheme.getTextSecondary(context),
+                      ),
                     ),
                   ],
                 ),
@@ -479,21 +509,21 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
       ),
     );
   }
-  
+
   String _getGroupDistributionPreview() {
     final sizes = GroupDistributionService.calculateGroupSizes(
       _numberOfTeams,
       _groupSizePreference,
     );
     final groupCount = sizes.length;
-    
+
     if (sizes.toSet().length == 1) {
       return '$groupCount groups of ${sizes.first} teams';
     } else {
       return '$groupCount groups: ${sizes.join(", ")} teams';
     }
   }
-  
+
   String _getKnockoutQualifyingInfo() {
     final sizes = GroupDistributionService.calculateGroupSizes(
       _numberOfTeams,
@@ -517,7 +547,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Text(
                   'Match Configuration',
                   style: AppTheme.titleText.copyWith(
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                     fontSize: 16,
                   ),
                 ),
@@ -545,7 +575,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             if (_tournamentType == TeamTournamentType.roundRobin) ...[
               DropdownButtonFormField<int>(
                 value: _matchesPerPairing,
-                style: const TextStyle(color: AppTheme.textLight),
+                style: const TextStyle(color: Colors.white),
                 dropdownColor: AppTheme.getSurface(context),
                 decoration: const InputDecoration(
                   labelText: 'Matches Per Team Pairing *',
@@ -573,7 +603,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             // Sets per match
             DropdownButtonFormField<int>(
               value: _setsPerMatch,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: const TextStyle(color: Colors.white),
               dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Sets Per Match *',
@@ -601,7 +631,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             // Games format
             DropdownButtonFormField<GamesFormat>(
               value: _gamesFormat,
-              style: const TextStyle(color: AppTheme.textLight),
+              style: const TextStyle(color: Colors.white),
               dropdownColor: AppTheme.getSurface(context),
               decoration: const InputDecoration(
                 labelText: 'Games Per Set Format *',
@@ -662,9 +692,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                   children: [
                     Text(
                       'Configure Each Set Format',
-                      style: AppTheme.bodyText.copyWith(
-                        color: AppTheme.textLight,
-                      ),
+                      style: AppTheme.bodyText.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
                     ...List.generate(_setsPerMatch, (index) {
@@ -675,7 +703,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                         ),
                         child: DropdownButtonFormField<GamesFormat>(
                           value: _mixedFormatConfig[setNumber],
-                          style: const TextStyle(color: AppTheme.textLight),
+                          style: const TextStyle(color: Colors.white),
                           dropdownColor: AppTheme.getSurface(context),
                           decoration: InputDecoration(
                             labelText: 'Set $setNumber Format',
@@ -733,7 +761,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Text(
                   'Teams & Players',
                   style: AppTheme.titleText.copyWith(
-                    color: AppTheme.textLight,
+                    color: Colors.white,
                     fontSize: 16,
                   ),
                 ),
@@ -745,12 +773,18 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: () {
-                    final step = _tournamentType == TeamTournamentType.groupKnockout
-                        ? GroupDistributionService.getTeamCountStep(_groupSizePreference)
-                        : 1;
-                    final minTeams = _tournamentType == TeamTournamentType.groupKnockout
-                        ? GroupDistributionService.getMinTeamCount(_groupSizePreference)
-                        : 3;
+                    final step =
+                        _tournamentType == TeamTournamentType.groupKnockout
+                            ? GroupDistributionService.getTeamCountStep(
+                              _groupSizePreference,
+                            )
+                            : 1;
+                    final minTeams =
+                        _tournamentType == TeamTournamentType.groupKnockout
+                            ? GroupDistributionService.getMinTeamCount(
+                              _groupSizePreference,
+                            )
+                            : 3;
                     if (_numberOfTeams - step >= minTeams) {
                       _updateTeamCount(_numberOfTeams - step);
                     }
@@ -758,11 +792,16 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.primaryTeal.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppTheme.primaryTeal.withOpacity(0.3)),
+                    border: Border.all(
+                      color: AppTheme.primaryTeal.withOpacity(0.3),
+                    ),
                   ),
                   child: Text(
                     '$_numberOfTeams',
@@ -779,9 +818,12 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: () {
-                    final step = _tournamentType == TeamTournamentType.groupKnockout
-                        ? GroupDistributionService.getTeamCountStep(_groupSizePreference)
-                        : 1;
+                    final step =
+                        _tournamentType == TeamTournamentType.groupKnockout
+                            ? GroupDistributionService.getTeamCountStep(
+                              _groupSizePreference,
+                            )
+                            : 1;
                     if (_numberOfTeams + step <= 32) {
                       _updateTeamCount(_numberOfTeams + step);
                     }
@@ -804,7 +846,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
 
   Widget _buildTeamInputCard(int index) {
     const maxPlayerNameLength = 15;
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
@@ -839,27 +881,36 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          
+
           // Player 1 field
           Expanded(
             child: SizedBox(
               height: 40,
               child: TextFormField(
                 initialValue: _teams[index]['player1'],
-                style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
+                style: const TextStyle(color: Colors.white, fontSize: 13),
                 maxLength: maxPlayerNameLength,
                 decoration: InputDecoration(
                   hintText: 'Player 1',
-                  hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
+                  hintStyle: TextStyle(
+                    color: AppTheme.getTextSecondary(context).withOpacity(0.5),
+                  ),
                   counterText: '', // Hide counter
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                    borderSide: BorderSide(
+                      color: AppTheme.borderGray.withOpacity(0.3),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                    borderSide: BorderSide(
+                      color: AppTheme.borderGray.withOpacity(0.3),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
@@ -873,39 +924,48 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               ),
             ),
           ),
-          
+
           // Separator
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
               '&',
               style: TextStyle(
-                color: AppTheme.textSecondary.withOpacity(0.6),
+                color: AppTheme.getTextSecondary(context).withOpacity(0.6),
                 fontSize: 12,
               ),
             ),
           ),
-          
+
           // Player 2 field
           Expanded(
             child: SizedBox(
               height: 40,
               child: TextFormField(
                 initialValue: _teams[index]['player2'],
-                style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
+                style: const TextStyle(color: Colors.white, fontSize: 13),
                 maxLength: maxPlayerNameLength,
                 decoration: InputDecoration(
                   hintText: 'Player 2',
-                  hintStyle: TextStyle(color: AppTheme.textSecondary.withOpacity(0.5)),
+                  hintStyle: TextStyle(
+                    color: AppTheme.getTextSecondary(context).withOpacity(0.5),
+                  ),
                   counterText: '', // Hide counter
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                    borderSide: BorderSide(
+                      color: AppTheme.borderGray.withOpacity(0.3),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: AppTheme.borderGray.withOpacity(0.3)),
+                    borderSide: BorderSide(
+                      color: AppTheme.borderGray.withOpacity(0.3),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
@@ -930,7 +990,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     if (!proProvider.canCreateOnlineTournament) {
       return const SizedBox.shrink();
     }
-    
+
     return Card(
       color: AppTheme.getCard(context),
       child: Padding(
@@ -951,9 +1011,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 Expanded(
                   child: Text(
                     'Create as Online Tournament',
-                    style: AppTheme.bodyText.copyWith(
-                      color: AppTheme.textLight,
-                    ),
+                    style: AppTheme.bodyText.copyWith(color: Colors.white),
                   ),
                 ),
               ],
@@ -986,13 +1044,13 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                       '• No password: Everyone who joins can edit\n'
                       '• With password: Correct password = Editor, No password = Viewer',
                       style: AppTheme.smallText.copyWith(
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.getTextSecondary(context),
                       ),
                     ),
                     const SizedBox(height: AppTheme.spacingMedium),
                     TextFormField(
                       controller: _editorPasswordController,
-                      style: const TextStyle(color: AppTheme.textLight),
+                      style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
                         labelText: 'Editor Password (Optional)',
                         hintText: 'Leave empty for all editors',
@@ -1021,14 +1079,14 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             onPressed: _showCancelConfirmation,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              side: const BorderSide(color: AppTheme.textSecondary),
+              side: BorderSide(color: AppTheme.getTextSecondary(context)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
           ),
         ),
@@ -1047,7 +1105,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             child: const Text(
               'Create Tournament',
               style: TextStyle(
-                color: AppTheme.textLight,
+                color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1071,15 +1129,15 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               children: [
                 Icon(Icons.warning_amber_rounded, color: AppTheme.warningAmber),
                 const SizedBox(width: 12),
-                const Text(
+                Text(
                   'Discard Changes?',
-                  style: TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.getTextPrimary(context)),
                 ),
               ],
             ),
-            content: const Text(
+            content: Text(
               'Are you sure you want to cancel? All your tournament setup will be lost.',
-              style: TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.getTextSecondary(context)),
             ),
             actions: [
               TextButton(
@@ -1102,7 +1160,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                 ),
                 child: const Text(
                   'Discard',
-                  style: TextStyle(color: AppTheme.textLight),
+                  style: TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -1120,20 +1178,26 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
     final teams = <Team>[];
     for (int i = 0; i < _teams.length; i++) {
       final teamData = _teams[i];
-      
+
       // Get raw player names (empty string if not provided)
       final p1Raw = teamData['player1']!.trim();
       final p2Raw = teamData['player2']!.trim();
-      
+
       // Truncate player names to prevent overflow (max 15 chars)
-      final p1Display = p1Raw.isEmpty ? '' : (p1Raw.length > 15 ? p1Raw.substring(0, 15) : p1Raw);
-      final p2Display = p2Raw.isEmpty ? '' : (p2Raw.length > 15 ? p2Raw.substring(0, 15) : p2Raw);
-      
+      final p1Display =
+          p1Raw.isEmpty
+              ? ''
+              : (p1Raw.length > 15 ? p1Raw.substring(0, 15) : p1Raw);
+      final p2Display =
+          p2Raw.isEmpty
+              ? ''
+              : (p2Raw.length > 15 ? p2Raw.substring(0, 15) : p2Raw);
+
       // Generate team name: always use player names format
       String teamName;
       final hasP1 = p1Display.isNotEmpty;
       final hasP2 = p2Display.isNotEmpty;
-      
+
       if (hasP1 && hasP2) {
         // Both players: "P1 & P2"
         final combined = '$p1Display & $p2Display';
@@ -1148,11 +1212,11 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         // No players: use "Team N" format
         teamName = 'Team ${i + 1}';
       }
-      
+
       // For player fields, use display name or default
       final p1Final = p1Display;
       final p2Final = p2Display;
-      
+
       teams.add(
         Team(
           teamId: i + 1,
@@ -1199,7 +1263,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
               backgroundColor: AppTheme.getCard(context),
               title: const Text(
                 'Validation Errors',
-                style: TextStyle(color: AppTheme.textLight),
+                style: TextStyle(color: Colors.white),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -1223,7 +1287,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                                     child: Text(
                                       error,
                                       style: const TextStyle(
-                                        color: AppTheme.textLight,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
@@ -1352,13 +1416,13 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: AppTheme.textLight, size: 20),
+                const Icon(Icons.check_circle, color: Colors.white, size: 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     message,
                     style: const TextStyle(
-                      color: AppTheme.textLight,
+                      color: Colors.white,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1370,7 +1434,12 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
-            margin: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
+            margin: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 80,
+            ),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -1379,17 +1448,19 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => _createOnline && tournamentCode != null
-                ? LiveTeamTournamentScreen(
-                    tournamentCode: tournamentCode,
-                    userRole: 'Admin',
-                    isCreator: true,
-                  )
-                : TeamTournamentScreen(
-                    tournament: generatedTournament,
-                    isOffline: true,
-                    userRole: 'Admin',
-                  ),
+            builder:
+                (context) =>
+                    _createOnline && tournamentCode != null
+                        ? LiveTeamTournamentScreen(
+                          tournamentCode: tournamentCode,
+                          userRole: 'Admin',
+                          isCreator: true,
+                        )
+                        : TeamTournamentScreen(
+                          tournament: generatedTournament,
+                          isOffline: true,
+                          userRole: 'Admin',
+                        ),
           ),
         );
       }
@@ -1422,7 +1493,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
             title: Text(
               title,
               style: const TextStyle(
-                color: AppTheme.textLight,
+                color: Colors.white,
                 fontWeight: FontWeight.bold,
                 fontSize: 20,
               ),
@@ -1446,7 +1517,7 @@ class _TeamTournamentSetupScreenState extends State<TeamTournamentSetupScreen> {
                         child: Text(
                           paragraph.trim(),
                           style: const TextStyle(
-                            color: AppTheme.textLight,
+                            color: Colors.white,
                             fontSize: 14,
                             height: 1.5,
                           ),

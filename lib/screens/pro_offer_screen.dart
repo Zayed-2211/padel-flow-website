@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../providers/pro_provider.dart';
 
 class ProOfferScreen extends StatelessWidget {
@@ -39,10 +40,10 @@ class ProOfferScreen extends StatelessWidget {
                           color: AppTheme.primaryTeal.withOpacity(0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.stars_rounded,
-                          size: 64,
-                          color: AppTheme.primaryTeal,
+                        child: const FaIcon(
+                          FontAwesomeIcons.crown,
+                          size: 56,
+                          color: Color(0xFFFFD700),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -186,7 +187,7 @@ class ProOfferScreen extends StatelessWidget {
                                 backgroundColor:
                                     success
                                         ? AppTheme.successGreen
-                                        : AppTheme.textSecondary,
+                                        : AppTheme.getTextSecondary(context),
                               ),
                             );
                             if (success) Navigator.pop(context);
@@ -254,9 +255,9 @@ class ProOfferScreen extends StatelessWidget {
       onTap: () => launchUrl(Uri.parse(url)),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
-          color: AppTheme.textSecondary,
+          color: AppTheme.borderGray,
           decoration: TextDecoration.underline,
         ),
       ),

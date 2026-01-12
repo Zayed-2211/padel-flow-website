@@ -41,7 +41,7 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
   String _generateTeamName() {
     final p1 = _player1Controller.text.trim();
     final p2 = _player2Controller.text.trim();
-    
+
     if (p1.isNotEmpty && p2.isNotEmpty) {
       return '$p1 & $p2';
     } else if (p1.isNotEmpty) {
@@ -54,10 +54,14 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
   }
 
   /// Get display values for player names
-  String get _player1Display => 
-      _player1Controller.text.trim().isEmpty ? 'P1' : _player1Controller.text.trim();
-  String get _player2Display => 
-      _player2Controller.text.trim().isEmpty ? 'P2' : _player2Controller.text.trim();
+  String get _player1Display =>
+      _player1Controller.text.trim().isEmpty
+          ? 'P1'
+          : _player1Controller.text.trim();
+  String get _player2Display =>
+      _player2Controller.text.trim().isEmpty
+          ? 'P2'
+          : _player2Controller.text.trim();
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +122,7 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            
+
             // Player 1 field
             TextField(
               controller: _player1Controller,
@@ -127,8 +131,12 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
               decoration: InputDecoration(
                 labelText: 'Player 1',
                 hintText: 'P1',
-                labelStyle: const TextStyle(color: AppTheme.textSecondary),
-                hintStyle: TextStyle(color: AppTheme.textSecondary.withAlpha(100)),
+                labelStyle: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
+                ),
+                hintStyle: TextStyle(
+                  color: AppTheme.textSecondary.withAlpha(100),
+                ),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 counterText: '',
@@ -136,12 +144,16 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.person, color: AppTheme.primaryTeal, size: 20),
+                prefixIcon: const Icon(
+                  Icons.person,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
-            
+
             // & separator
             Center(
               child: Text(
@@ -154,7 +166,7 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            
+
             // Player 2 field
             TextField(
               controller: _player2Controller,
@@ -163,8 +175,12 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
               decoration: InputDecoration(
                 labelText: 'Player 2',
                 hintText: 'P2',
-                labelStyle: const TextStyle(color: AppTheme.textSecondary),
-                hintStyle: TextStyle(color: AppTheme.textSecondary.withAlpha(100)),
+                labelStyle: TextStyle(
+                  color: AppTheme.getTextSecondary(context),
+                ),
+                hintStyle: TextStyle(
+                  color: AppTheme.textSecondary.withAlpha(100),
+                ),
                 filled: true,
                 fillColor: AppTheme.backgroundDark,
                 counterText: '',
@@ -172,13 +188,17 @@ class _AddTeamDialogState extends State<AddTeamDialog> {
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.person_outline, color: AppTheme.primaryTeal, size: 20),
+                prefixIcon: const Icon(
+                  Icons.person_outline,
+                  color: AppTheme.primaryTeal,
+                  size: 20,
+                ),
               ),
               onChanged: (_) => setState(() {}),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Preview of generated team name
             Container(
               width: double.infinity,

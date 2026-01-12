@@ -46,7 +46,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
         children: [
           Text(
             'Edit Match',
-            style: const TextStyle(color: AppTheme.textPrimary),
+            style: TextStyle(color: AppTheme.getTextPrimary(context)),
           ),
           const SizedBox(height: 4),
           Text(
@@ -89,24 +89,27 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                   vertical: 8,
                 ),
               ),
-              items: [
-                MatchStatus.tbd,
-                MatchStatus.scheduled,
-                // Hide playing/finished options in draft mode
-                if (!widget.isDraft) ...[
-                  MatchStatus.playingNow,
-                  MatchStatus.finished,
-                ],
-                MatchStatus.cancelled,
-              ].map((status) {
-                return DropdownMenuItem(
-                  value: status,
-                  child: Text(
-                    status.displayName,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                  ),
-                );
-              }).toList(),
+              items:
+                  [
+                    MatchStatus.tbd,
+                    MatchStatus.scheduled,
+                    // Hide playing/finished options in draft mode
+                    if (!widget.isDraft) ...[
+                      MatchStatus.playingNow,
+                      MatchStatus.finished,
+                    ],
+                    MatchStatus.cancelled,
+                  ].map((status) {
+                    return DropdownMenuItem(
+                      value: status,
+                      child: Text(
+                        status.displayName,
+                        style: TextStyle(
+                          color: AppTheme.getTextPrimary(context),
+                        ),
+                      ),
+                    );
+                  }).toList(),
               onChanged: (value) {
                 if (value != null) {
                   setState(() => _selectedStatus = value);
@@ -126,7 +129,7 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
               ),
             ),
             const SizedBox(height: 8),
-            
+
             // Date Picker (Full Width)
             InkWell(
               onTap: _pickDate,
@@ -152,13 +155,16 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                     Expanded(
                       child: Text(
                         _selectedDate != null
-                            ? DateFormat('EEE, d MMM yyyy').format(_selectedDate!)
+                            ? DateFormat(
+                              'EEE, d MMM yyyy',
+                            ).format(_selectedDate!)
                             : 'Select Date',
                         style: TextStyle(
                           fontSize: 14,
-                          color: _selectedDate != null
-                              ? AppTheme.textPrimary
-                              : AppTheme.textSecondary,
+                          color:
+                              _selectedDate != null
+                                  ? AppTheme.textPrimary
+                                  : AppTheme.textSecondary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -167,9 +173,9 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // Time Picker (Full Width)
             InkWell(
               onTap: _pickTime,
@@ -198,9 +204,10 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
                           : 'Select Time',
                       style: TextStyle(
                         fontSize: 14,
-                        color: _selectedTime != null
-                            ? AppTheme.textPrimary
-                            : AppTheme.textSecondary,
+                        color:
+                            _selectedTime != null
+                                ? AppTheme.textPrimary
+                                : AppTheme.textSecondary,
                       ),
                     ),
                   ],
@@ -229,7 +236,6 @@ class _MatchEditDialogState extends State<MatchEditDialog> {
       ],
     );
   }
-
 
   /// Pick date
   Future<void> _pickDate() async {

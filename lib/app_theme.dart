@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
 import 'models/team_tournament_models.dart';
+import 'theme/theme.dart';
 
 /// Unified Design System for Padel Manager App
+///
+/// This class provides backward compatibility with the existing codebase
+/// while delegating to the new theme system in lib/theme/.
+///
+/// For new code, prefer using:
+/// - AppColors.current for colors
+/// - AppTextStyle for text styles
+/// - AppSpacing for spacing
+/// - AppRadius for border radius
 class AppTheme {
   // ============================================
   // COLOR PALETTE - Base Colors
@@ -25,8 +35,8 @@ class AppTheme {
   // Team Colors for Matches - Cyanish theme (TEST)
   static const Color team1Color = Color(0xFF00BCD4); // Cyan
   static const Color team2Color = Color(0xFF26C6DA); // Light cyan
-  static const Color team1Bg = Color(0xFF00ACC1);    // Darker cyan for bg
-  static const Color team2Bg = Color(0xFF4DD0E1);    // Lighter cyan for bg
+  static const Color team1Bg = Color(0xFF00ACC1); // Darker cyan for bg
+  static const Color team2Bg = Color(0xFF4DD0E1); // Lighter cyan for bg
 
   // ============================================
   // STATUS COLORS - Match/Round/Stage Status
@@ -50,6 +60,7 @@ class AppTheme {
   // ============================================
   static const Color thirdPlaceBronze = Color(0xFFCD7F32); // Bronze
   static const Color finalGold = Color(0xFFFFD700); // Gold
+  static const Color premiumGold = Color(0xFFFFD700); // Premium Gold
   static const Color semiSilver = Color(0xFFC0C0C0); // Silver
 
   // ============================================
@@ -72,8 +83,8 @@ class AppTheme {
   static const Color historyGradientEnd = Color(0xFFFF8F00);
 
   // Resume Tournament - Green gradient
-  static const Color resumeGradientStart = Color(0xFF059669);  // Emerald-600
-  static const Color resumeGradientEnd = Color(0xFF10B981);    // Emerald-500
+  static const Color resumeGradientStart = Color(0xFF059669); // Emerald-600
+  static const Color resumeGradientEnd = Color(0xFF10B981); // Emerald-500
 
   // ============================================
   // LIGHT MODE COLOR PALETTE
@@ -88,46 +99,38 @@ class AppTheme {
   // ============================================
   // THEME-AWARE COLOR GETTERS
   // ============================================
+
+  /// Get current color palette
+  static ColorPalette get palette => AppColors.current;
+
   /// Get the appropriate background color based on brightness
   static Color getBackground(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? backgroundDark
-        : backgroundLight;
+    return AppColors.current.background(context);
   }
 
   /// Get the appropriate surface color based on brightness
   static Color getSurface(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? surfaceDark
-        : surfaceLight;
+    return AppColors.current.surface(context);
   }
 
   /// Get the appropriate card color based on brightness
   static Color getCard(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? cardDark
-        : cardLight;
+    return AppColors.current.card(context);
   }
 
   /// Get the appropriate border color based on brightness
   static Color getBorder(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? borderGray
-        : borderLight;
+    return AppColors.current.border(context);
   }
 
   /// Get the appropriate primary text color based on brightness
   static Color getTextPrimary(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? textPrimary
-        : textPrimaryLight;
+    return AppColors.current.textPrimary(context);
   }
 
   /// Get the appropriate secondary text color based on brightness
   static Color getTextSecondary(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? textSecondary
-        : textSecondaryLight;
+    return AppColors.current.textSecondary(context);
   }
 
   /// Check if currently in dark mode
@@ -135,6 +138,10 @@ class AppTheme {
     return Theme.of(context).brightness == Brightness.dark;
   }
 
+  /// Get primary color from current palette
+  static Color getPrimary(BuildContext context) {
+    return AppColors.current.primary;
+  }
 
   // ============================================
   /// Creates a color with the specified opacity (0.0 to 1.0)
@@ -216,7 +223,10 @@ class AppTheme {
   }
 
   // Theme-aware secondary button
-  static ButtonStyle secondaryButtonThemed(BuildContext context, {double? fontSize}) {
+  static ButtonStyle secondaryButtonThemed(
+    BuildContext context, {
+    double? fontSize,
+  }) {
     return ElevatedButton.styleFrom(
       backgroundColor: getCard(context),
       foregroundColor: getTextPrimary(context),
@@ -292,7 +302,12 @@ class AppTheme {
   }
 
   // Input Decoration - Theme-aware version
-  static InputDecoration inputDecorationThemed(BuildContext context, {String? label, String? hint, String? errorText}) {
+  static InputDecoration inputDecorationThemed(
+    BuildContext context, {
+    String? label,
+    String? hint,
+    String? errorText,
+  }) {
     final isDarkMode = isDark(context);
     return InputDecoration(
       labelText: label,
@@ -302,11 +317,17 @@ class AppTheme {
       fillColor: isDarkMode ? surfaceDark : cardLight,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadiusSmall),
-        borderSide: BorderSide(color: getBorder(context), width: borderWidthThin),
+        borderSide: BorderSide(
+          color: getBorder(context),
+          width: borderWidthThin,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadiusSmall),
-        borderSide: BorderSide(color: getBorder(context), width: borderWidthThin),
+        borderSide: BorderSide(
+          color: getBorder(context),
+          width: borderWidthThin,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadiusSmall),
@@ -328,7 +349,11 @@ class AppTheme {
   }
 
   // Input Decoration - Legacy (for backward compatibility)
-  static InputDecoration inputDecoration({String? label, String? hint, String? errorText}) {
+  static InputDecoration inputDecoration({
+    String? label,
+    String? hint,
+    String? errorText,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -601,10 +626,16 @@ class AppTheme {
   }
 
   /// Glassmorphism decoration for team backgrounds
-  static BoxDecoration glassDecoration(BuildContext context, {Color? color, bool isWinner = false}) {
+  static BoxDecoration glassDecoration(
+    BuildContext context, {
+    Color? color,
+    bool isWinner = false,
+  }) {
     final baseColor = color ?? getSurface(context);
     return BoxDecoration(
-      color: baseColor.withOpacity(0.35), // Increased opacity for better contrast
+      color: baseColor.withOpacity(
+        0.35,
+      ), // Increased opacity for better contrast
       borderRadius: BorderRadius.circular(borderRadiusMedium),
       border: Border.all(
         color: isWinner ? successGreen : baseColor.withOpacity(0.4),
@@ -765,5 +796,83 @@ class AppTheme {
     }
 
     return buildStatusBadge(text: text, color: getRoundStatusColor(status));
+  }
+
+  // ============================================
+  // SNACKBAR / TOAST NOTIFICATIONS
+  // ============================================
+
+  /// Show a premium styled snackbar
+  static void showCustomSnackBar({
+    required BuildContext context,
+    required String message,
+    required Color color,
+    IconData? icon,
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, color: Colors.white, size: 24),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: fontSizeMedium,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: color.withOpacity(0.95),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadiusMedium),
+        ),
+        margin: const EdgeInsets.all(spacingMedium),
+        padding: const EdgeInsets.symmetric(
+          horizontal: spacingMedium,
+          vertical: spacingSmall + 4,
+        ),
+        elevation: 8,
+        duration: duration,
+      ),
+    );
+  }
+
+  /// Show success snackbar
+  static void showSuccess(BuildContext context, String message) {
+    showCustomSnackBar(
+      context: context,
+      message: message,
+      color: successGreen,
+      icon: Icons.check_circle_outline,
+    );
+  }
+
+  /// Show error snackbar
+  static void showError(BuildContext context, String message) {
+    showCustomSnackBar(
+      context: context,
+      message: message,
+      color: errorRed,
+      icon: Icons.error_outline,
+    );
+  }
+
+  /// Show info snackbar
+  static void showInfo(BuildContext context, String message) {
+    showCustomSnackBar(
+      context: context,
+      message: message,
+      color: infoBlue,
+      icon: Icons.info_outline,
+    );
   }
 }
