@@ -719,18 +719,24 @@ class _MixerTournamentScreenState extends State<MixerTournamentScreen>
       });
     }
 
-    // Sort by serving count (asc), then by serving history order
+    // Sort by serving count (asc), then by custom name rules
     playerServingData.sort((a, b) {
       final countCompare = (a['servingCount'] as int).compareTo(
         b['servingCount'] as int,
       );
       if (countCompare != 0) return countCompare;
 
-      // Tiebreaker: use position in servingHistoryOrder
-      // Earlier in history = serves first (lower index)
-      final aIndex = state!.servingHistoryOrder.indexOf(a['name'] as String);
-      final bIndex = state!.servingHistoryOrder.indexOf(b['name'] as String);
-      return aIndex.compareTo(bIndex);
+      // Tiebreaker: Custom Name Rules
+      // 1. "hazem" always first
+      // 2. Descending alphabetical (Z->A)
+      final nameA = (a['name'] as String).toLowerCase();
+      final nameB = (b['name'] as String).toLowerCase();
+      
+      if (nameA == 'hazem') return -1; // A comes first
+      if (nameB == 'hazem') return 1;  // B comes first
+      
+      // Descending sort: B compareTo A
+      return nameB.compareTo(nameA);
     });
 
     // Calculate team totals

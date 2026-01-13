@@ -361,6 +361,13 @@ class SimpleMixerSorter implements MixerSortingStrategy {
     // ========================================
     // STEP 4: Build final schedule
     // ========================================
+    // ========================================
+    // STEP 4: Build final schedule
+    // ========================================
+    // CRITICAL IMPROVEMENT: Optimize schedule to remove repeated consecutive teams
+    // Swap matches that share the same "sitters" to break repeats
+    _optimizeSchedule(sortedUpcoming);
+
     final sortedSchedule = <PadelMatch>[
       ...doneMatches,
       ...currentMatches,
@@ -371,6 +378,135 @@ class SimpleMixerSorter implements MixerSortingStrategy {
       sortedSchedule: sortedSchedule,
       updatedSitOutQueue: sitOutQueue, // Return actual queue (not virtual)
     );
+  }
+
+  /// Optimize schedule using EXHAUSTIVE PERMUTATION STRATEGY
+  ///
+  /// Logic:
+  /// 1. Group consecutive matches that share the same sit-out player(s) into "chunks".
+  /// 2. The order of chunks is FIXED (to preserve sit-out rotation fairness).
+  /// 3. The order of matches WITHIN a chunk is FLEXIBLE (same sitters = same fairness).
+  /// 4. Generate all valid permutations of matches within each chunk.
+  /// 5. Explore all combinations of chunk permutations to find the "Global Schedule"
+  ///    that minimizes consecutive team repeats.
+  void _optimizeSchedule(List<PadelMatch> schedule) {
+    if (schedule.length < 2) return;
+
+    // STEP 1: Break schedule into chunks based on sitters
+    final chunks = <List<PadelMatch>>[];
+    if (schedule.isEmpty) return;
+
+    var currentChunk = <PadelMatch>[schedule.first];
+    var currentSitters = schedule.first.sittingOut?.trim() ?? '';
+
+    for (int i = 1; i < schedule.length; i++) {
+      final match = schedule[i];
+      final sitters = match.sittingOut?.trim() ?? '';
+
+      if (sitters == currentSitters) {
+        currentChunk.add(match);
+      } else {
+        chunks.add(currentChunk);
+        currentChunk = [match];
+        currentSitters = sitters;
+      }
+    }
+    chunks.add(currentChunk);
+
+    // STEP 2: Generate permutations for each chunk
+    final chunkPermutations = <List<List<PadelMatch>>>[];
+    for (final chunk in chunks) {
+      if (chunk.length <= 1) {
+        chunkPermutations.add([chunk]);
+      } else {
+        // Limit permutations for very large chunks (unlikely in this context, but safe)
+        // 5! = 120, 6! = 720. If > 6 matches with SAME sitter, limit to random 100?
+        // User said max 15 total sets, so chunk likely max 2-4. Full perm is fine.
+        chunkPermutations.add(_getAllPermutations(chunk));
+      }
+    }
+
+    // STEP 3: Find best combination
+    // We want to pick one permutation from chunk 0, one from chunk 1, etc.
+    // to form a full schedule [chunk0_perm_x, chunk1_perm_y, ...]
+    
+    // Use a lightweight recursive solver to find best path
+    List<PadelMatch> bestSchedule = schedule;
+    int minRepeats = 9999;
+
+    void search(int chunkIndex, List<PadelMatch> currentBuild, {int currentRepeats = 0}) {
+      // Pruning: if current repeats already exceed best found, stop
+      if (currentRepeats >= minRepeats) return;
+
+      if (chunkIndex == chunks.length) {
+        // We built a full schedule
+        if (currentRepeats < minRepeats) {
+          minRepeats = currentRepeats;
+          bestSchedule = List.from(currentBuild);
+        }
+        return;
+      }
+
+      // Try all permutations for this chunk
+      final perms = chunkPermutations[chunkIndex];
+      for (final perm in perms) {
+        // Calculate added repeats caused by appending this permutation
+        int addedRepeats = 0;
+        
+        // 1. Internal repeats within the permutation itself
+        for (int i = 0; i < perm.length - 1; i++) {
+          if (_hasRepeatedTeams(perm[i], perm[i+1])) {
+             addedRepeats++;
+          }
+        }
+
+        // 2. Boundary repeat (last match of previous chunk vs first of this chunk)
+        if (currentBuild.isNotEmpty) {
+           if (_hasRepeatedTeams(currentBuild.last, perm.first)) {
+             addedRepeats++;
+           }
+        }
+
+        search(
+          chunkIndex + 1, 
+          [...currentBuild, ...perm], 
+          currentRepeats: currentRepeats + addedRepeats
+        );
+      }
+    }
+
+    // Start search
+    search(0, []);
+
+    // STEP 4: Apply best schedule
+    schedule.clear();
+    schedule.addAll(bestSchedule);
+  }
+
+  /// Helper to generate all permutations of a list
+  List<List<T>> _getAllPermutations<T>(List<T> list) {
+    if (list.isEmpty) return [[]];
+    if (list.length == 1) return [list];
+
+    final result = <List<T>>[];
+    for (int i = 0; i < list.length; i++) {
+      final element = list[i];
+      final remaining = List<T>.from(list)..removeAt(i);
+      final subPerms = _getAllPermutations(remaining);
+      for (final subPerm in subPerms) {
+        result.add([element, ...subPerm]);
+      }
+    }
+    return result;
+  }
+
+  /// Check if two matches share any exact team composition
+  bool _hasRepeatedTeams(PadelMatch m1, PadelMatch m2) {
+    final teams1 = _getTeams(m1);
+    final teams2 = _getTeams(m2);
+    
+    // Check intersection
+    return teams1.any((t1) => teams2.contains(t1));
   }
 
   /// Get the sitting player from a match

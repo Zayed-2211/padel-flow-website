@@ -72,4 +72,4 @@ docs old/
 .firebase/
 
 # Local Encryption/Secrets Backups
-
+protected_files/

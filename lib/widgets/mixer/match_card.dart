@@ -173,7 +173,7 @@ class _MixerMatchCardState extends State<MixerMatchCard> with SingleTickerProvid
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      (widget.match.setName ?? 'SET ${widget.index + 1}').toUpperCase(),
+                      (widget.match.setName ?? 'SET ${widget.match.originalIndex + 1}').toUpperCase(),
                       style: TextStyle(
                         color: AppTheme.getTextSecondary(context),
                         fontWeight: FontWeight.w700,
