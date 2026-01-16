@@ -1,0 +1,16 @@
+# Release Signing Configuration Template
+# Copy this file to key.properties and fill in your actual values
+# NEVER commit key.properties to Git!
+
+storePassword=YOUR_KEYSTORE_PASSWORD_HERE
+keyPassword=YOUR_KEY_PASSWORD_HERE
+keyAlias=upload
+storeFile=C:/Users/YourUsername/upload-keystore.jks
+
+# Instructions:
+# 1. Create your keystore using the command in RELEASE_BUILD_SETUP.md
+# 2. Copy this file to: android/key.properties
+# 3. Replace YOUR_KEYSTORE_PASSWORD_HERE with your actual password
+# 4. Replace YOUR_KEY_PASSWORD_HERE with your actual password
+# 5. Update the storeFile path to your actual keystore location
+# 6. Use forward slashes (/) in the path, not backslashes (\)

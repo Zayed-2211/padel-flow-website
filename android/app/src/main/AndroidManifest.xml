@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for Firebase and online tournaments -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Padel Manager"
+        android:label="Padel Flow"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

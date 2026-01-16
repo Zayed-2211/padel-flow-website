@@ -1,3 +1,18 @@
+# ⚠️ CRITICAL SECURITY FILES - NEVER COMMIT THESE! ⚠️
+# Losing these files means you CANNOT update your app on Play Store!
+android/key.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore
+key.properties
+
+# Firebase sensitive files
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+
 # Miscellaneous
 *.class
 *.log
@@ -43,3 +58,18 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+
+# Old docs
+old_docs/
+docs old/
+
+# Heap dumps
+*.hprof
+
+
+# Firebase
+.firebase/
+
+# Local Encryption/Secrets Backups
+protected_files/

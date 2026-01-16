@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// PRODUCTION SECURITY RULES
+// Use these rules when deploying to production for better security
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // User documents - users can only read/write their own data
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Mixer Tournament collection rules
+    match /tournaments/{gameCode} {
+      // Anyone can read if they know the game code
+      allow read: if true;
+      
+      // Anyone can create tournaments (authenticated or anonymous)
+      allow create: if true;
+      
+      // Update rules:
+      // - If user is authenticated and is the creator, allow
+      // - If allowEditsByJoiners is true, allow anyone
+      // - Otherwise, deny
+      allow update: if (
+        (request.auth != null && 
+         resource.data.creatorEmail != null && 
+         request.auth.token.email == resource.data.creatorEmail) ||
+        resource.data.allowEditsByJoiners == true
+      );
+      
+      // Delete: Only creator can delete
+      allow delete: if request.auth != null && 
+                      resource.data.creatorEmail != null &&
+                      request.auth.token.email == resource.data.creatorEmail;
+    }
+    
+    // Team Tournament collection rules
+    match /team_tournaments/{tournamentId} {
+      // Anyone can read if they know the tournament code
+      allow read: if true;
+      
+      // Anyone can create tournaments
+      allow create: if true;
+      
+      // Update rules:
+      // - If user is authenticated and is the creator, allow
+      // - If allowEditors is true, allow (password checked client-side)
+      // - Otherwise, deny
+      allow update: if (
+        (request.auth != null && 
+         resource.data.creatorEmail != null && 
+         request.auth.token.email == resource.data.creatorEmail) ||
+        (resource.data.access != null && 
+         resource.data.access.allowEditors == true)
+      );
+      
+      // Delete: Only creator can delete
+      allow delete: if request.auth != null && 
+                      resource.data.creatorEmail != null &&
+                      request.auth.token.email == resource.data.creatorEmail;
+    }
+  }
+}
